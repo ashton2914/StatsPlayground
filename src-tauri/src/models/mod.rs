@@ -16,3 +16,4 @@ pub mod table;
 pub mod tabulate;
 
 pub mod project_topology;
+pub mod msa;

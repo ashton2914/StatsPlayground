@@ -18,3 +18,4 @@ pub mod table_commands;
 pub mod tabulate_commands;
 
 pub mod project_ui_probe_commands;
+pub mod msa_commands;

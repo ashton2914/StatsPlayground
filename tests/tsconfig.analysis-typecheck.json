@@ -9,6 +9,9 @@
     "../src/components/analysis/**/*.tsx",
     "../src/types/analysis.ts",
     "../src/types/hypothesisTest.ts",
+    "../src/types/msa.ts",
+    "./msaAnalysis.test.ts",
+    "./msaMcpParity.test.ts",
     "./graphBuilderFilterTypes.typecheck.ts",
     "./analysisKindRegistry.test.ts",
     "./hypothesisTestContracts.test.ts"

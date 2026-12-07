@@ -7,6 +7,7 @@ import type {
 import type { FitYByXRequest } from "@/types/fitYByX";
 import type { FitModelRequest } from "@/types/fitModel";
 import type { HypothesisTestRequest } from "@/types/hypothesisTest";
+import type { MsaRequest, MsaResponse } from "@/types/msa";
 
 import {
   analysisExecutors,
@@ -113,6 +114,7 @@ function analysisExecutionRequestIdentity(
   item: AnalysisDocument,
   request: AnalysisExecutionRequestByKind[AnalysisKind] | null,
 ): string | null {
+  if (item.analysisKind === "msa") return analysisExecutors.msa.requestIdentity(request as MsaRequest | null);
   if (item.analysisKind === "distribution") {
     return analysisExecutors.distribution.requestIdentity(request as DistributionRequest | null);
   }
@@ -126,6 +128,7 @@ function analysisExecutionRequestIdentity(
 }
 
 function analysisDefinitionFingerprint(item: AnalysisDocument): string {
+  if (item.analysisKind === "msa") return analysisExecutors.msa.fingerprint(item);
   if (item.analysisKind === "distribution") return analysisExecutors.distribution.fingerprint(item);
   if (item.analysisKind === "fitYByX") return analysisExecutors.fitYByX.fingerprint(item);
   if (item.analysisKind === "fitModel") return analysisExecutors.fitModel.fingerprint(item);
@@ -298,7 +301,9 @@ export function createAnalysisExecutionController(
           request,
         } as AnalysisExecutionState, runningFence);
 
-        const result = item.analysisKind === "distribution"
+        const result = item.analysisKind === "msa"
+          ? await analysisExecutors.msa.compute(options, request as MsaRequest)
+          : item.analysisKind === "distribution"
           ? await analysisExecutors.distribution.compute(options, request as DistributionRequest)
           : item.analysisKind === "fitYByX"
             ? await analysisExecutors.fitYByX.compute(options, request as FitYByXRequest)
@@ -339,7 +344,9 @@ export function createAnalysisExecutionController(
           return;
         }
 
-        const responseMatches = item.analysisKind === "distribution"
+        const responseMatches = item.analysisKind === "msa"
+          ? analysisExecutors.msa.responseMatches(result as MsaResponse, request as MsaRequest)
+          : item.analysisKind === "distribution"
           ? analysisExecutors.distribution.responseMatches(
             result as AnalysisExecutionResponseByKind["distribution"],
             request as DistributionRequest,
@@ -367,7 +374,7 @@ export function createAnalysisExecutionController(
             datasetId: running.datasetId,
             configRevision: running.configRevision,
             request,
-            error: item.analysisKind === "distribution"
+            error: item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
               ? analysisExecutors.distribution.responseIdentityError
               : item.analysisKind === "fitYByX"
                 ? analysisExecutors.fitYByX.responseIdentityError
@@ -398,7 +405,7 @@ export function createAnalysisExecutionController(
           datasetId: pending.datasetId,
           configRevision: pending.configRevision,
           request,
-          error: item.analysisKind === "distribution"
+          error: item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
             ? analysisExecutors.distribution.normalizeError(error)
             : item.analysisKind === "fitYByX"
               ? analysisExecutors.fitYByX.normalizeError(error)
@@ -419,6 +426,7 @@ export async function resolveAnalysisExecutionDependencies(
   item: AnalysisDocument,
   dependencies?: UseAnalysisExecutionRuntime,
 ): Promise<AnalysisExecutionDependencies> {
+  if (item.analysisKind === "msa") return analysisExecutors.msa.resolveDependencies(dependencies);
   if (item.analysisKind === "distribution") {
     return analysisExecutors.distribution.resolveDependencies({
       compute: dependencies?.compute,
@@ -508,6 +516,7 @@ export function useAnalysisExecution(
   const computeFitYByX = dependencies?.computeFitYByX;
   const runFitModel = dependencies?.runFitModel;
   const runHypothesisTest = dependencies?.runHypothesisTest;
+  const runMsa = dependencies?.runMsa;
   const getCurrentAnalysis = dependencies?.getCurrentAnalysis;
   const getCurrentDataset = dependencies?.getCurrentDataset;
   const getDatasetGeneration = dependencies?.getDatasetGeneration;
@@ -530,6 +539,7 @@ export function useAnalysisExecution(
           computeFitYByX,
           runFitModel,
           runHypothesisTest,
+          runMsa,
           getDatasetGeneration,
         });
         if (!mounted) return;
@@ -557,6 +567,8 @@ export function useAnalysisExecution(
               ? analysisExecutors.distribution.normalizeError(error)
               : item.analysisKind === "fitYByX"
                 ? analysisExecutors.fitYByX.normalizeError(error)
+                : item.analysisKind === "msa"
+                  ? analysisExecutors.msa.normalizeError(error)
                 : item.analysisKind === "fitModel"
                   ? analysisExecutors.fitModel.normalizeError(error)
                   : analysisExecutors.hypothesisTest.normalizeError(error),
@@ -575,6 +587,7 @@ export function useAnalysisExecution(
     computeFitYByX,
     runFitModel,
     runHypothesisTest,
+    runMsa,
     datasetSignal,
     fingerprint,
     getCurrentAnalysis,

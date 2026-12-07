@@ -3,6 +3,7 @@ import type { EmbeddedGraphConfig } from "@/types/graphBuilder";
 import { cloneValue } from "@/utils/cloneValue";
 
 export type AnalysisGraphRoleByKind = {
+  msa: never;
   distribution: "overview";
   fitYByX: "main";
   fitModel: never;
@@ -24,6 +25,7 @@ interface AnalysisGraphPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisGraphPolicies = {
+  msa: null,
   distribution: {
     createPersistencePatch: (document, role, graph, updatedAt) => ({
       patch: {

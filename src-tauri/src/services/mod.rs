@@ -102,3 +102,6 @@ pub(crate) mod project_group_history;
 pub(crate) mod project_group_copy;
 
 pub(crate) mod project_group_transfer;
+pub mod msa_service;
+#[cfg(test)]
+mod msa_tests;

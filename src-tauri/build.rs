@@ -83,6 +83,12 @@ fn project_v5_source_fingerprint(root:&Path)->Result<String,String> {
 }
 
 fn main() {
+    // Unit-test executables also link native dialogs, but do not inherit the
+    // application's common-controls activation manifest.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
+        println!("cargo:rustc-link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'");
+    }
     // Force cargo to re-run this build script (which re-embeds the bundle
     // icons into the binary) whenever any file under icons/ changes.
     // Without this, `tauri dev` keeps showing a stale dock icon after the

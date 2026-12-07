@@ -21,10 +21,12 @@ import type {
 import type { AnalysisDocumentByKind, AnalysisDocumentPatch, AnalysisKind } from "@/types/analysis";
 import type { DatasetMeta } from "@/types/data";
 import type { DistributionItem } from "@/types/distribution";
+import { toMsaEditor, patchMsaDocument, type MsaEditorItem } from "./adapters/msaAnalysisAdapter";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 export type AnalysisEditorItemByKind = {
+  msa: MsaEditorItem;
   distribution: DistributionItem;
   fitYByX: FitYByXAnalysisEditorItem;
   fitModel: FitModelAnalysisEditorItem;
@@ -46,6 +48,14 @@ interface AnalysisEditorPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisEditorRegistry = {
+  msa: {
+    describe: (document, _dataset, t) => [
+      { key: "study", label: t("msa.studyLabel"), value: t(`msa.studies.${document.definition.study}`) },
+      { key: "response", label: t("msa.roles.response"), value: document.definition.roles.response.name },
+    ],
+    toEditor: toMsaEditor,
+    createPatch: patchMsaDocument,
+  },
   distribution: {
     describe: describeDistributionAnalysis,
     toEditor: toDistributionEditorItem,
@@ -68,6 +78,9 @@ export const analysisEditorRegistry = {
   },
 } satisfies { [Kind in AnalysisKind]: AnalysisEditorPolicy<Kind> | null };
 
+export function describeAnalysisDocument(
+  document: AnalysisDocumentByKind["msa"], dataset: DatasetMeta | null, translate: Translate,
+): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["hypothesisTest"],
   dataset: DatasetMeta | null,
@@ -93,6 +106,7 @@ export function describeAnalysisDocument(
   dataset: DatasetMeta | null,
   translate: Translate,
 ): AnalysisSummaryEntry[] {
+  if (document.analysisKind === "msa") return analysisEditorRegistry.msa.describe(document, dataset, translate);
   if (document.analysisKind === "distribution") {
     return analysisEditorRegistry.distribution.describe(document, dataset, translate);
   }
@@ -105,6 +119,7 @@ export function describeAnalysisDocument(
   return analysisEditorRegistry.hypothesisTest.describe(document, dataset, translate);
 }
 
+export function toAnalysisEditorItem(document: AnalysisDocumentByKind["msa"]): MsaEditorItem;
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind["hypothesisTest"],
 ): HypothesisTestAnalysisEditorItem;
@@ -120,6 +135,7 @@ export function toAnalysisEditorItem(
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind[AnalysisKind],
 ): AnalysisEditorItemByKind[AnalysisKind] {
+  if (document.analysisKind === "msa") return analysisEditorRegistry.msa.toEditor(document);
   if (document.analysisKind === "distribution") {
     return analysisEditorRegistry.distribution.toEditor(document);
   }
@@ -132,6 +148,7 @@ export function toAnalysisEditorItem(
   return analysisEditorRegistry.hypothesisTest.toEditor(document);
 }
 
+export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["msa"], submitted: MsaEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(
   document: AnalysisDocumentByKind["hypothesisTest"],
   submitted: HypothesisTestAnalysisEditorItem,
@@ -157,6 +174,7 @@ export function createAnalysisEditorPatch(
   submitted: AnalysisEditorItemByKind[AnalysisKind],
   updatedAt: string,
 ): AnalysisDocumentPatch {
+  if (document.analysisKind === "msa") return analysisEditorRegistry.msa.createPatch(document, submitted as MsaEditorItem, updatedAt);
   if (document.analysisKind === "distribution") {
     return analysisEditorRegistry.distribution.createPatch(document, submitted as DistributionItem, updatedAt);
   }

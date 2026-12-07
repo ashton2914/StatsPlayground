@@ -52,6 +52,7 @@ import { GraphBuilderView } from "./graphBuilder";
 import { GraphBuilderNewView } from "./graphBuilderNew/GraphBuilderNewView";
 import { FitYByXRoleDialog } from "./fitYByX";
 import { HypothesisTestDialog } from "./hypothesisTest";
+import { MsaDialog } from "./msa/MsaDialog";
 import {
   FitModelRoleDialog,
   type FitModelCreateDefinition,
@@ -498,6 +499,7 @@ export function Workspace() {
   const [showFitYByXDialog, setShowFitYByXDialog] = useState(false);
   const [showFitModelDialog, setShowFitModelDialog] = useState(false);
   const [showHypothesisTestDialog, setShowHypothesisTestDialog] = useState(false);
+  const [showMsaDialog, setShowMsaDialog] = useState(false);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
   const [distributionColumns, setDistributionColumns] = useState<DistributionFieldInfo[]>([]);
@@ -1223,7 +1225,7 @@ export function Workspace() {
     const requestedDatasetId = dataset.id;
     const requestEpoch = distributionEditRequestEpochRef.current + 1;
     distributionEditRequestEpochRef.current = requestEpoch;
-    if (analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest") {
+    if (analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa") {
       setEditingAnalysisId(id);
       return;
     }
@@ -2976,6 +2978,12 @@ export function Workspace() {
               >
                 {t("menu.hypothesisTest", { defaultValue: "Hypothesis Test" })}
               </div>
+              <div className="menu-sep" />
+              <details className="msa-menu-group">
+                <summary className="menu-item" onClick={(event)=>event.stopPropagation()}>{t("msa.qualityEngineering")}</summary>
+                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
+                  onClick={()=>setShowMsaDialog(true)}>{t("msa.title")}</button>
+              </details>
             </MenuDropdown>
             <MenuDropdown label={t("menu.report")}>
               <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : handleCreateReport}>{t("menu.newReport")}</div>
@@ -3330,6 +3338,7 @@ export function Workspace() {
                   graphOptions={options("graph")??graphBuilders.map((graph) => ({ id: graph.id, name: graph.name }))}
                   fitYByXOptions={options("analysis","fitYByX")??fitYByXAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   hypothesisTestOptions={options("analysis","hypothesisTest")??hypothesisTestAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
+                  msaOptions={options("analysis","msa")??analysisItems.filter((a)=>a.analysisKind==="msa").map((a)=>({id:a.id,name:a.name}))}
                   tabulateOptions={options("tabulate")??tabulates.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   distributionOptions={options("analysis","distribution")??distributionAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   onMarkdownChange={(markdown) => handleReportMarkdownChange(item.id, markdown)}
@@ -3593,6 +3602,14 @@ export function Workspace() {
         />
       )}
 
+      {showMsaDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <MsaDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`MSA ${analysisItems.filter((a) => a.analysisKind === "msa").length + 1}`}
+          onCancel={() => setShowMsaDialog(false)} onSubmit={async (name,item) => {
+            await applicationRuntime.execute({ type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:item.sourceDatasetId,draft:{name,definition:item.definition}} },{kind:"ui"});
+            setShowMsaDialog(false);
+          }} />
+      )}
       {showHypothesisTestDialog && activeDatasetId && (
         <HypothesisTestDialog
           mode="create"
@@ -3643,6 +3660,14 @@ export function Workspace() {
               onCreateDefinition={(submitted) => handleUpdateFitModelAnalysisInputs(editingAnalysis, submitted)}
             />
           );
+        }
+        if (editingAnalysis.analysisKind === "msa") {
+          return <MsaDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name,item) => {
+              await applicationRuntime.execute({type:"analysis.update",input:{analysisId:editingAnalysis.id,analysisKind:"msa",expectedConfigRevision:editingAnalysis.configRevision,draft:{definition:item.definition}}},{kind:"ui"});
+              setEditingAnalysisId(null);
+            }} />;
         }
         if (editingAnalysis.analysisKind === "hypothesisTest") {
           return (

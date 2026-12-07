@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "examples": [
+    {
+      "analysisKind": "msa",
+      "sourceDatasetId": "dataset-1",
+      "draft": {
+        "name": "Crossed gauge example",
+        "definition": {
+          "kind": "msa",
+          "study": "crossed",
+          "roles": {
+            "response": {"name":"Measurement","type":"continuous"},
+            "part": {"name":"Part","type":"nominal"},
+            "operator": {"name":"Operator","type":"nominal"},
+            "third":null,"reference":null,"order":null
+          },
+          "settings": {
+            "model":"crossed","estimator":"reml","confidenceLevel":0.95,
+            "sigmaMultiplier":6,"tolerance":null,"referenceValue":null,
+            "tolerancePortion":0.2,"historicalSigma":null,
+            "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"
+          }
+        }
+      }
+    },
+    {
+      "analysisKind": "msa",
+      "sourceDatasetId": "dataset-1",
+      "draft": {
+        "name": "Type I example",
+        "definition": {
+          "kind":"msa","study":"typeI",
+          "roles": {
+            "response":{"name":"Measurement","type":"continuous"},
+            "part":null,"operator":null,"third":null,"reference":null,"order":null
+          },
+          "settings": {
+            "model":"main","estimator":"reml","confidenceLevel":0.95,
+            "sigmaMultiplier":6,"tolerance":30,"referenceValue":10,
+            "tolerancePortion":0.2,"historicalSigma":null,
+            "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"
+          }
+        }
+      }
+    }
+  ]
+}

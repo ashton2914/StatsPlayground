@@ -434,6 +434,10 @@ mod tests {
                 CommandClass::ReadOnly,
             ),
             (
+                "commands::msa_commands::run_msa",
+                CommandClass::ReadOnly,
+            ),
+            (
                 "commands::tabulate_commands::prepare_tabulate_session",
                 CommandClass::ReadOnly,
             ),

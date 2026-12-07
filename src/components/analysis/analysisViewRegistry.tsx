@@ -12,6 +12,7 @@ import { DistributionAnalysisResults } from "./renderers/DistributionAnalysisRes
 import { FitYByXAnalysisResults } from "./renderers/FitYByXAnalysisResults";
 import { FitModelAnalysisResults } from "./renderers/FitModelAnalysisResults";
 import { HypothesisTestAnalysisResults } from "./renderers/HypothesisTestAnalysisResults";
+import { MsaAnalysisResults } from "./renderers/MsaAnalysisResults";
 import type { UseAnalysisExecutionRuntime } from "./useAnalysisExecution";
 
 export interface AnalysisViewRuntime extends UseAnalysisExecutionRuntime {
@@ -33,6 +34,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
 }
 
 export const analysisViewRegistry = {
+  msa: MsaAnalysisResults,
   distribution: DistributionAnalysisResults,
   fitYByX: FitYByXAnalysisResults,
   fitModel: FitModelAnalysisResults,

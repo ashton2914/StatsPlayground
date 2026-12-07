@@ -1,4 +1,5 @@
 import type { FieldRef } from "../graphCore/types";
+import type { MsaDefinition, MsaPresentation } from "./msa";
 
 import type { DistributionAnalysisConfig, DistributionItem } from "./distribution";
 import type { EmbeddedGraphConfig } from "./graphBuilder";
@@ -14,7 +15,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -36,6 +37,7 @@ export type AnalysisPresentation =
   | DistributionAnalysisPresentation
   | FitYByXAnalysisPresentation
   | FitModelAnalysisPresentation
+  | MsaPresentation
   | HypothesisTestAnalysisPresentation;
 
 export interface DistributionAnalysisDefinition {
@@ -127,7 +129,22 @@ export type AnalysisDocument =
   | DistributionAnalysisDocument
   | FitYByXAnalysisDocument
   | FitModelAnalysisDocument
-  | HypothesisTestAnalysisDocument;
+  | HypothesisTestAnalysisDocument
+  | MsaAnalysisDocument;
+
+export interface MsaAnalysisDocument {
+  schemaVersion: 1;
+  documentType: "analysis";
+  id: string;
+  name: string;
+  analysisKind: "msa";
+  configRevision: number;
+  source: { datasetId: string };
+  definition: MsaDefinition;
+  presentation: MsaPresentation;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type AnalysisDocumentByKind = {
   [Document in AnalysisDocument as Document["analysisKind"]]: Document;

@@ -159,6 +159,7 @@ pub fn run() {
             commands::fit_model_commands::save_fit_model_columns,
             commands::fit_y_by_x_commands::fit_y_by_x,
             commands::hypothesis_test_commands::run_hypothesis_test,
+            commands::msa_commands::run_msa,
             commands::tabulate_commands::prepare_tabulate_session,
             commands::tabulate_commands::get_tabulate_session_status,
             commands::tabulate_commands::release_tabulate_session,

@@ -1,0 +1,125 @@
+---
+name: sp-msa-analyze
+description: Use for measurement system analysis, crossed or nested gauge R&R, advanced/expanded random-effect models, destructive testing, attribute agreement, Type I Cg/Cgk, measurement bias/linearity, or stability with StatsPlayground's existing sp-mcp tools.
+---
+
+# Measurement system analysis in StatsPlayground
+
+Use the existing `statsplayground_*` tools from sp-mcp. No external analysis
+agent or service is involved. Compute statistics only through Rust execution.
+
+## Select a valid study
+
+1. Inspect the project with `statsplayground_project_inspect` and list/describe
+   the user's chosen table. Never fabricate a substitute for missing user data.
+2. Confirm measurement, part, operator, reference and chronological order roles.
+   Numeric identifiers must have nominal/ordinal column roles, not continuous.
+   All measurements are in one long-form column. Preserve missing cells as null.
+3. Confirm study/design and settings before interpreting results. The application
+   choices (confidence 0.95, study multiplier 6, Type I tolerance portion 0.2,
+   bounded REML) are explicit, not a claim about JMP's default settings.
+4. Use full tolerance USL−LSL only when supplied. Do not invent tolerance,
+   reference or historical process sigma. An absent optional value stays null.
+
+Study identities:
+
+| `study` | Design and roles |
+| --- | --- |
+| `crossed` | Two random factors, operator A and part B, full A/B crossing and interaction |
+| `advanced` | Two-factor main/crossed/two-factor-interaction/nested model |
+| `expanded` | Three random factors; requires `third` C and explicit model |
+| `destructive` | B(A), unique parts nested within operators; repeated homogeneous subsamples |
+| `attribute` | Categorical ratings; complete item/rater crossing with equal repetitions ≥2; optional categorical standard |
+| `linearityBias` | Numeric measurement and numeric known reference column, ≥2 distinct references |
+| `stability` | Numeric measurement and unique numeric chronological `order`; phase-I I–MR |
+| `typeI` | Repeated numeric measurement and scalar `referenceValue` |
+
+Factor order is **A=operator, B=part, C=third**. Expanded model effect sets:
+`main`: A,B,C; `crossed`: all main/two-/three-way interactions;
+`twoFactorInteractions`: no three-way interaction; `nested`: A,B(A),C(A,B);
+`crossedThenNested`: A,B,A*B,C(A,B);
+`nestedThenCrossed`: A,B(A),C,A*C,C*B(A).
+Nested IDs must uniquely identify their parent, not reused local labels.
+
+Gauge studies use explicit `estimator:"reml"` or `"ems"`. EMS supports only
+balanced two-factor crossed/nested models with nonnegative estimates. Negative
+EMS estimates, failed REML convergence, confounding and invalid designs return
+errors, never silently switch to ANOVA. Dense REML currently supports ≤500 rows.
+Unequal replication is supported by REML; missing factor-level combinations in
+crossed designs are rejected. Bayesian/vendor automatic method selection and
+variance-component confidence intervals are not implemented.
+
+## Create and execute
+
+Read `references/examples.json` for complete contract examples. Adapt actual
+column names, IDs and settings; examples are illustrations, not user data.
+`statsplayground_analysis_create` receives:
+
+```json
+{
+  "analysisKind": "msa",
+  "sourceDatasetId": "<observed dataset ID>",
+  "draft": {
+    "name": "Reference repeatability",
+    "definition": {
+      "kind": "msa",
+      "study": "typeI",
+      "roles": {
+        "response": {"name":"Measurement","type":"continuous"},
+        "part":null,"operator":null,"third":null,"reference":null,"order":null
+      },
+      "settings": {
+        "model":"main","estimator":"reml","confidenceLevel":0.95,
+        "sigmaMultiplier":6,"tolerance":null,"referenceValue":10,
+        "tolerancePortion":0.2,"historicalSigma":null,
+        "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"
+      }
+    }
+  }
+}
+```
+
+Reference 10 here is illustrative: use the user's known standard. Creation
+stores the definition, not results. Preserve returned `data.item.id` and
+`configRevision`. Run `statsplayground_analysis_run({"analysisId":"<returned ID>"})`.
+Require `data.state.status:"success"` and `data.state.analysisKind:"msa"`.
+Verify the result's analysis/source/generation/revision/fingerprint and study
+match the request. Do not interpret an error state inside a successful transport
+envelope. `metrics[].value:null` means unavailable, not zero; read its reason.
+
+Inspect `components` (variance, study variation, contribution/study/tolerance
+percentages, boundary), `agreements` (counts, score intervals, kappa), `points`,
+`exclusions`, `warnings`, `estimator`, iterations and convergence score.
+Boundary estimates are legitimate zero components, not convergence failures.
+
+Attribute comparisons use Cohen kappa over all repeat combinations within each
+item, overall Fleiss kappa, within-rater unanimity and unanimous between-rater
+agreement. Wilson score intervals are not cluster-adjusted. Do not claim JMP
+numeric parity for this repeat convention without matched reference evidence.
+Stability flags only points beyond phase-I 3-sigma limits; it does not implement
+subgroup charts, extra run rules, or prove stability from a small sample.
+Type I Cg=p*Tol/(k*s), Cgk=(p*Tol−2*abs(bias))/(k*s). A zero denominator is
+undefined. Linearity regresses measurement−reference on reference using OLS;
+the inference assumes independent repeated standards.
+
+## Report and persist
+
+Write source, study/design, explicit settings, exclusions, available statistics,
+assumptions and practical limitations. Do not paste a raw JSON response or apply
+an acceptance threshold unless the user supplied the decision rule.
+
+For a requested new report, use `statsplayground_report_create({})`, preserve
+returned report ID and document revision, then `statsplayground_report_update`
+with `reportId`, `expectedDocumentRevision`, and complete Markdown. Embed the
+actual analysis ID on a standalone line outside a code fence:
+
+```text
+{{sp-embed kind="msa" id="<returned analysis ID>"}}
+```
+
+Read back with `statsplayground_document_get`. Save only when a project path is
+established using `statsplayground_project_save({})`. Report path-required errors
+honestly. Updating an analysis requires `analysisId`, `analysisKind:"msa"`,
+`expectedConfigRevision` and `draft.definition` (the complete definition).
+Rerun after input changes and revise static conclusions. Never guess revisions
+or recreate duplicate documents after uncertain writes.

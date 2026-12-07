@@ -20,6 +20,7 @@ import type {
 import type { FitYByXRequest, FitYByXResponse } from "@/types/fitYByX";
 import type { FitModelRequest, FitModelResult } from "@/types/fitModel";
 import type { HypothesisTestRequest, HypothesisTestResponse } from "@/types/hypothesisTest";
+import type { MsaRequest, MsaResponse } from "@/types/msa";
 import { cloneValue } from "@/utils/cloneValue";
 
 function normalizeDistributionAnalysisForFrontend(
@@ -48,9 +49,11 @@ export interface AnalysisExecutionDependencies {
   computeFitYByX?: (request: FitYByXRequest) => Promise<FitYByXResponse>;
   runFitModel?: (request: FitModelRequest) => Promise<FitModelResult>;
   runHypothesisTest?: (request: HypothesisTestRequest) => Promise<HypothesisTestResponse>;
+  runMsa?: (request: MsaRequest) => Promise<MsaResponse>;
 }
 
 export type AnalysisExecutionRequestByKind = {
+  msa: MsaRequest;
   distribution: DistributionRequest;
   fitYByX: FitYByXRequest;
   fitModel: FitModelRequest;
@@ -58,6 +61,7 @@ export type AnalysisExecutionRequestByKind = {
 };
 
 export type AnalysisExecutionResponseByKind = {
+  msa: MsaResponse;
   distribution: DistributionReportResponse;
   fitYByX: FitYByXResponse;
   fitModel: FitModelResult;
@@ -321,6 +325,41 @@ const hypothesisTestExecutor = {
 } satisfies AnalysisExecutor<"hypothesisTest">;
 
 export const analysisExecutors = {
+  msa: {
+    createRequest: (document, generation) => ({
+      analysisKind: "msa", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runMsa) return overrides as AnalysisExecutionDependencies;
+      const [{ dataService }, { msaService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/msaService"),
+      ]);
+      return {
+        getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runMsa: overrides?.runMsa ?? msaService.run,
+      };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runMsa) throw new Error("MSA compute dependency is unavailable.");
+      return dependencies.runMsa(request);
+    },
+    responseMatches: (response, request) => response.analysisKind === request.analysisKind
+      && response.analysisId === request.analysisId && response.datasetId === request.datasetId
+      && response.generation === request.generation && response.configRevision === request.configRevision
+      && response.requestFingerprint === request.requestFingerprint && response.study === request.definition.study,
+    responseIdentityError: "MSA response identity did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   distribution: distributionExecutor,
   fitYByX: fitYByXExecutor,
   fitModel: fitModelExecutor,
@@ -352,6 +391,10 @@ export function hypothesisTestAnalysisDefinitionFingerprint(
 }
 
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["msa"],
+  generation: number,
+): AnalysisExecutionRequestByKind["msa"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["distribution"],
   generation: number,
 ): AnalysisExecutionRequestByKind["distribution"];
@@ -375,6 +418,7 @@ export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind[AnalysisKind],
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
+  if (document.analysisKind === "msa") return analysisExecutors.msa.createRequest(document, generation);
   if (document.analysisKind === "distribution") {
     return analysisExecutors.distribution.createRequest(document, generation);
   }

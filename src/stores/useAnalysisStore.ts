@@ -46,6 +46,13 @@ function applyAnalysisPatch(analysis: AnalysisDocument, patch: AnalysisDocumentP
     ...(patch.configRevision !== undefined ? { configRevision: patch.configRevision } : {}),
     ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
   };
+  if (analysis.analysisKind === "msa") {
+    return {
+      ...analysis, ...shared,
+      ...(patch.definition?.kind === "msa" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "msa-v1" ? { presentation: patch.presentation } : {}),
+    };
+  }
   if (analysis.analysisKind === "distribution") {
     return normalizeDistributionAnalysisIdentity({
       ...analysis,

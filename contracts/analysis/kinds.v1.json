@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "msa",
+      "documentSchemaVersion": 1,
+      "definitionKind": "msa",
+      "presentation": {
+        "schemaVersion": 1,
+        "layout": "msa-v1"
+      }
+    },
+    {
       "analysisKind": "distribution",
       "documentSchemaVersion": 1,
       "definitionKind": "distribution",

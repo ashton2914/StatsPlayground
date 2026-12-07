@@ -4061,7 +4061,7 @@ fn parse_report_embed_line(line: &str) -> Option<ProjectDocumentRef> {
         "table" => ProjectDocumentKind::Table,
         "graph" => ProjectDocumentKind::Graph,
         "fitYByX" => ProjectDocumentKind::Analysis,
-        "hypothesisTest" => ProjectDocumentKind::Analysis,
+        "hypothesisTest" | "msa" => ProjectDocumentKind::Analysis,
         "tabulate" => ProjectDocumentKind::Tabulate,
         "distribution" => ProjectDocumentKind::Distribution,
         _ => return None,
@@ -5694,6 +5694,15 @@ struct AnalysisValidatorContract {
 
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
     AnalysisValidatorContract {
+        analysis_kind: "msa",
+        document_schema_version: 1,
+        definition_kind: "msa",
+        presentation_schema_version: 1,
+        presentation_layout: "msa-v1",
+        validate_definition: validate_msa_analysis_definition,
+        validate_presentation: validate_msa_analysis_presentation,
+    },
+    AnalysisValidatorContract {
         analysis_kind: "distribution",
         document_schema_version: 1,
         definition_kind: "distribution",
@@ -6011,6 +6020,20 @@ fn validate_fit_model_analysis_definition(
         return Err(AppError::FileIO(format!(
             "{context} analysis definition.terms is missing a main effect"
         )));
+    }
+    Ok(())
+}
+
+fn validate_msa_analysis_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed: crate::models::msa::MsaDefinition = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid MSA definition: {e}")))?;
+    crate::services::msa_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid MSA definition: {e}")))
+}
+
+fn validate_msa_analysis_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.len() != 2 {
+        return Err(AppError::FileIO(format!("{context} MSA presentation may contain only schemaVersion and layout")));
     }
     Ok(())
 }
@@ -10542,6 +10565,37 @@ mod tests {
                 Some(contract.presentation_layout)
             );
         }
+
+    }
+
+    #[test]
+    fn msa_analysis_and_report_embed_round_trip_without_computed_output() {
+            let example: Value = serde_json::from_str(include_str!("../../../built-in-skills/sp-msa-analyze/references/examples.json")).unwrap();
+            let definition = example["examples"][1]["draft"]["definition"].clone();
+            let analysis = json!({
+                "schemaVersion":1,"documentType":"analysis","analysisKind":"msa","id":"msa-1","name":"Gauge",
+                "configRevision":1,"source":{"datasetId":"fixture"},"definition":definition,
+                "presentation":{"schemaVersion":1,"layout":"msa-v1"},
+                "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
+            });
+            validate_analysis_value(&analysis,"MSA fixture").unwrap();
+            let bundle=super::build_bundle_with_workflows(
+                "MSA".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),
+                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone()],
+                Vec::new(),Vec::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+                &HashMap::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new()
+            ).unwrap();
+            let path=std::path::PathBuf::from(format!("msa-archive-{}.spprj",uuid::Uuid::new_v4()));
+            write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
+            let reopened=read_project_file(path.to_str().unwrap()).unwrap();
+            assert_eq!(reopened.analyses,vec![analysis.clone()]);
+            assert_eq!(parse_report_embed_line("{{sp-embed kind=\"msa\" id=\"msa-1\"}}").unwrap().kind,ProjectDocumentKind::Analysis);
+            let mut bad=analysis.clone();bad["definition"]["settings"]["confidenceLevel"]=json!(1.0);
+            assert!(validate_analysis_value(&bad,"MSA invalid").is_err());
+            let mut bad=analysis;bad["definition"]["result"]=json!({"cg":1});
+            assert!(validate_analysis_value(&bad,"MSA computed").is_err());
+            std::fs::remove_file(path).unwrap();
     }
 
     #[test]

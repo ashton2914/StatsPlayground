@@ -135,6 +135,7 @@ export function createWorkspaceAnalysisGraphConfigPatch(
   if (document.analysisKind === "fitModel") {
     throw new Error("Fit Model graphs are not editable");
   }
+  if (document.analysisKind === "msa") throw new Error("MSA graphs are not editable");
   if (document.analysisKind === "hypothesisTest") {
     throw new Error("Hypothesis Test graphs are not editable");
   }

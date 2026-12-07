@@ -243,6 +243,7 @@ export interface HypothesisTestAnalysisCreateDraft {
 }
 
 export type AnalysisCreateInputByKind = {
+  msa: { analysisKind: "msa"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/msa").MsaDefinition } };
   distribution: {
     analysisKind: "distribution";
     sourceDatasetId: string;
@@ -293,6 +294,7 @@ export interface HypothesisTestAnalysisUpdateDraft {
 }
 
 export type AnalysisUpdateInputByKind = {
+  msa: { analysisId: string; analysisKind: "msa"; expectedConfigRevision: number; draft: { definition: import("@/types/msa").MsaDefinition } };
   distribution: {
     analysisId: string;
     analysisKind: "distribution";

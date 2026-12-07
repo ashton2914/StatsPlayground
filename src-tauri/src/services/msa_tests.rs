@@ -1,0 +1,594 @@
+use super::msa_service::*;
+use crate::models::msa::*;
+
+fn field(name: &str, numeric: bool) -> MsaField {
+    MsaField {
+        column_id: None,
+        name: name.into(),
+        field_type: if numeric { "continuous" } else { "nominal" }.into(),
+    }
+}
+fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
+    let grouping = matches!(
+        study,
+        MsaStudy::Crossed
+            | MsaStudy::Advanced
+            | MsaStudy::Expanded
+            | MsaStudy::Destructive
+            | MsaStudy::Attribute
+    );
+    MsaRequest {
+        analysis_kind: "msa".into(),
+        analysis_id: "msa-1".into(),
+        dataset_id: "msa-data".into(),
+        generation: 0,
+        config_revision: 1,
+        request_fingerprint: "fixture".into(),
+        definition: MsaDefinition {
+            kind: "msa".into(),
+            study,
+            roles: MsaRoles {
+                response: field("y", true),
+                part: grouping.then(|| field("part", false)),
+                operator: grouping.then(|| field("op", false)),
+                third: None,
+                reference: None,
+                order: None,
+            },
+            settings: MsaSettings {
+                model,
+                estimator: MsaEstimator::Reml,
+                confidence_level: 0.95,
+                sigma_multiplier: 6.0,
+                tolerance: Some(30.0),
+                reference_value: Some(10.0),
+                tolerance_portion: 0.2,
+                historical_sigma: Some(5.0),
+                max_iterations: 200,
+                convergence_limit: 1e-6,
+                missing_policy: "exclude".into(),
+            },
+        },
+    }
+}
+#[test]
+fn msa_service_validates_generation_types_column_identity_and_missingness() {
+    let state = crate::state::AppState::new().unwrap();
+    let mut req = request(MsaStudy::TypeI, MsaModel::Main);
+    {
+        let db = state.db.lock().unwrap();
+        db.create_empty_table(
+            &req.dataset_id,
+            "MSA service fixture",
+            &["y".into(), "label".into()],
+            &["DOUBLE".into(), "VARCHAR".into()],
+        )
+        .unwrap();
+        let table = crate::engine::duckdb_engine::DuckDbEngine::quote_identifier(
+            &crate::engine::duckdb_engine::DuckDbEngine::internal_table_name(&req.dataset_id),
+        );
+        let sql = format!("INSERT INTO {table} (_row_id,y,label) VALUES ($1,$2,'a')");
+        for (i, y) in [Some(10.0), Some(11.0), Some(12.0), None, Some(f64::NAN)]
+            .into_iter()
+            .enumerate()
+        {
+            db.conn()
+                .execute(&sql, duckdb::params![i as i64 + 1, y])
+                .unwrap();
+        }
+    }
+    let service = MsaService::new(&state);
+    let out = service.run(req.clone()).unwrap();
+    assert_eq!(out.observations, 3);
+    assert_eq!(out.exclusions.len(), 2);
+    assert_eq!(out.exclusions[0].reason, "missing");
+    assert_eq!(out.exclusions[1].reason, "nonFinite");
+    near(value(&out, "cg"), 1.0, 1e-12);
+    req.definition.settings.missing_policy = "error".into();
+    assert!(service
+        .run(req.clone())
+        .unwrap_err()
+        .to_string()
+        .contains("row 4"));
+    req.definition.settings.missing_policy = "exclude".into();
+    req.generation = 1;
+    assert!(service
+        .run(req.clone())
+        .unwrap_err()
+        .to_string()
+        .contains("stale"));
+    req.generation = 0;
+    req.definition.roles.response.column_id = Some("wrong-column".into());
+    assert!(service
+        .run(req.clone())
+        .unwrap_err()
+        .to_string()
+        .contains("identity"));
+    req.definition.roles.response.column_id = None;
+    req.definition.roles.response.name = "label".into();
+    assert!(service
+        .run(req)
+        .unwrap_err()
+        .to_string()
+        .contains("numeric"));
+}
+
+#[test]
+fn msa_expanded_balanced_crossed_models_match_orthogonal_mean_squares() {
+    let mut rows = vec![];
+    for a in [-1.0, 1.0] {
+        for b in 0..3 {
+            for c in [-1.0, 1.0] {
+                for e in [-0.5, 0.5] {
+                    let contrast = [1.0, -2.0, 1.0][b];
+                    let y = 3.0 * a
+                        + 4.0 * (b as f64 - 1.0)
+                        + 2.0 * c
+                        + a * contrast
+                        + 1.5 * a * c
+                        + (b as f64 - 1.0) * c
+                        + 0.5 * a * contrast * c
+                        + e;
+                    let mut r = row(y, &format!("p{b}"), &a.to_string(), rows.len() + 1);
+                    r.third = c.to_string();
+                    rows.push(r);
+                }
+            }
+        }
+    }
+    // Orthogonal ANOVA MS: A=216, B=128, C=96, AB=24, AC=54,
+    // BC=8, ABC=6, E=.5. Omitted interactions pool into the residual.
+    for (model, expected, residual) in [
+        (
+            MsaModel::Crossed,
+            vec![
+                ("operator", 12.0),
+                ("part", 12.75),
+                ("third", 10.0 / 3.0),
+                ("operator*part", 4.5),
+                ("operator*third", 8.0),
+                ("part*third", 0.5),
+                ("operator*part*third", 2.75),
+            ],
+            0.5,
+        ),
+        (
+            MsaModel::TwoFactorInteractions,
+            vec![
+                ("operator", 325.0 / 28.0),
+                ("part", 681.0 / 56.0),
+                ("third", 247.0 / 84.0),
+                ("operator*part", 159.0 / 28.0),
+                ("operator*third", 123.0 / 14.0),
+                ("part*third", 47.0 / 28.0),
+            ],
+            9.0 / 7.0,
+        ),
+        (
+            MsaModel::Main,
+            vec![
+                ("operator", 992.0 / 57.0),
+                ("part", 287.0 / 19.0),
+                ("third", 422.0 / 57.0),
+            ],
+            136.0 / 19.0,
+        ),
+    ] {
+        let mut req = request(MsaStudy::Expanded, model);
+        req.definition.roles.third = Some(field("third", false));
+        let out = compute(&req, &rows).unwrap();
+        for (source, v) in expected {
+            near(
+                out.components
+                    .iter()
+                    .find(|x| x.source == source)
+                    .unwrap()
+                    .variance,
+                v,
+                2e-3,
+            );
+        }
+        near(
+            out.components
+                .iter()
+                .find(|x| x.source == "repeatability")
+                .unwrap()
+                .variance,
+            residual,
+            2e-3,
+        );
+        assert!(out
+            .points
+            .iter()
+            .filter(|p| p.group == "residuals")
+            .all(|p| p.fitted == Some(0.0)));
+    }
+}
+
+#[test]
+fn msa_expanded_hierarchical_models_match_balanced_expected_mean_squares() {
+    for (model, expected) in [
+        (
+            MsaModel::Nested,
+            vec![
+                ("operator", 146.0 / 3.0),
+                ("part(operator)", 3.0),
+                ("third(operator,part)", 1.75),
+            ],
+        ),
+        (
+            MsaModel::CrossedThenNested,
+            vec![
+                ("operator", 16.0),
+                ("part", 13.0),
+                ("operator*part", 5.0),
+                ("third(operator,part)", 1.75),
+            ],
+        ),
+        (
+            MsaModel::NestedThenCrossed,
+            vec![
+                ("operator", 44.25),
+                ("part(operator)", 3.75),
+                ("third", 3.5),
+                ("operator*third", 53.0 / 6.0),
+                ("third*part(operator)", 0.25),
+            ],
+        ),
+    ] {
+        let mut rows = vec![];
+        for a in [-1.0, 1.0] {
+            for b in 0..3 {
+                for c in [-1.0, 1.0] {
+                    for e in [-0.5, 0.5] {
+                        let y = match model {
+                            MsaModel::Nested => 5.0 * a + 2.0 * (b as f64 - 1.0) + c + e,
+                            MsaModel::CrossedThenNested => {
+                                3.0 * a + 4.0 * (b as f64 - 1.0) + a * [1.0, -2.0, 1.0][b] + c + e
+                            }
+                            _ => {
+                                5.0 * a
+                                    + 2.0 * (b as f64 - 1.0)
+                                    + 2.0 * c
+                                    + 1.5 * a * c
+                                    + 0.5 * (b as f64 - 1.0) * c
+                                    + e
+                            }
+                        };
+                        let p = if model == MsaModel::CrossedThenNested {
+                            format!("p{b}")
+                        } else {
+                            format!("{a}:p{b}")
+                        };
+                        let mut r = row(y, &p, &a.to_string(), rows.len() + 1);
+                        r.third = if model == MsaModel::NestedThenCrossed {
+                            c.to_string()
+                        } else {
+                            format!("{a}:{b}:{c}")
+                        };
+                        rows.push(r);
+                    }
+                }
+            }
+        }
+        let mut req = request(MsaStudy::Expanded, model);
+        req.definition.roles.third = Some(field("third", false));
+        let out = compute(&req, &rows).unwrap();
+        for (source, v) in expected {
+            near(
+                out.components
+                    .iter()
+                    .find(|x| x.source == source)
+                    .unwrap()
+                    .variance,
+                v,
+                2e-3,
+            );
+        }
+        near(
+            out.components
+                .iter()
+                .find(|x| x.source == "repeatability")
+                .unwrap()
+                .variance,
+            0.5,
+            2e-3,
+        );
+    }
+}
+fn row(y: f64, part: &str, op: &str, id: usize) -> MsaRow {
+    MsaRow {
+        id: id.to_string(),
+        response: y.to_string(),
+        y,
+        part: part.into(),
+        operator: op.into(),
+        third: String::new(),
+        reference: None,
+        standard: None,
+        order: id as f64,
+    }
+}
+fn value(out: &MsaResponse, code: &str) -> f64 {
+    out.metrics
+        .iter()
+        .find(|m| m.code == code)
+        .unwrap()
+        .value
+        .unwrap()
+}
+fn near(actual: f64, expected: f64, tol: f64) {
+    assert!((actual - expected).abs() < tol, "{actual} != {expected}");
+}
+fn crossed() -> Vec<MsaRow> {
+    let mut rows = vec![];
+    for op in 0..2 {
+        for p in 0..3 {
+            for rep in 0..2 {
+                let sign = if op == 0 { -1.0 } else { 1.0 };
+                let y = sign * 3.0
+                    + (p as f64 - 1.0) * 4.0
+                    + sign * [1.0, -2.0, 1.0][p]
+                    + if rep == 0 { -0.5 } else { 0.5 };
+                rows.push(row(y, &format!("p{p}"), &format!("o{op}"), rows.len() + 1));
+            }
+        }
+    }
+    rows
+}
+#[test]
+fn msa_type_i_public_formula_known_answer_and_zero_variation() {
+    let req = request(MsaStudy::TypeI, MsaModel::Main);
+    let rows = [
+        row(10.0, "", "", 1),
+        row(11.0, "", "", 2),
+        row(12.0, "", "", 3),
+    ];
+    let result = compute(&req, &rows).unwrap();
+    near(value(&result, "cg"), 1.0, 1e-12);
+    near(value(&result, "cgk"), 2.0 / 3.0, 1e-12);
+    near(value(&result, "bias"), 1.0, 1e-12);
+    near(
+        value(&result, "biasLower"),
+        1.0 - 4.302652729749464 / (3.0f64).sqrt(),
+        1e-9,
+    );
+    let constant = vec![row(10.0, "", "", 1); 3];
+    let zero = compute(&req, &constant).unwrap();
+    assert!(zero
+        .metrics
+        .iter()
+        .find(|m| m.code == "cg")
+        .unwrap()
+        .value
+        .is_none());
+    assert!(zero
+        .metrics
+        .iter()
+        .find(|m| m.code == "biasPValue")
+        .unwrap()
+        .value
+        .is_none());
+}
+#[test]
+fn msa_crossed_ems_reml_match_independent_mean_square_fixture() {
+    let mut req = request(MsaStudy::Crossed, MsaModel::Crossed);
+    req.definition.settings.estimator = MsaEstimator::Ems;
+    let ems = compute(&req, &crossed()).unwrap();
+    for (name, expected) in [
+        ("operator", 16.0),
+        ("part", 13.0),
+        ("operator*part", 5.75),
+        ("repeatability", 0.5),
+    ] {
+        near(
+            ems.components
+                .iter()
+                .find(|c| c.source == name)
+                .unwrap()
+                .variance,
+            expected,
+            1e-10,
+        );
+    }
+    req.definition.settings.estimator = MsaEstimator::Reml;
+    let reml = compute(&req, &crossed()).unwrap();
+    for c in &ems.components {
+        near(
+            reml.components
+                .iter()
+                .find(|r| r.source == c.source)
+                .unwrap()
+                .variance,
+            c.variance,
+            1e-4,
+        );
+    }
+}
+#[test]
+fn msa_nested_destructive_known_mean_squares() {
+    let mut rows = vec![];
+    for op in 0..2 {
+        for part in 0..3 {
+            for rep in 0..2 {
+                let y = if op == 0 { -5.0 } else { 5.0 }
+                    + (part as f64 - 1.0) * 2.0
+                    + if rep == 0 { -0.5 } else { 0.5 };
+                rows.push(row(
+                    y,
+                    &format!("o{op}p{part}"),
+                    &format!("o{op}"),
+                    rows.len() + 1,
+                ));
+            }
+        }
+    }
+    let mut req = request(MsaStudy::Destructive, MsaModel::Nested);
+    req.definition.settings.estimator = MsaEstimator::Ems;
+    let result = compute(&req, &rows).unwrap();
+    near(result.components[0].variance, 292.0 / 6.0, 1e-10);
+    near(result.components[1].variance, 3.75, 1e-10);
+    req.definition.settings.estimator = MsaEstimator::Reml;
+    let reml = compute(&req, &rows).unwrap();
+    near(reml.components[0].variance, 292.0 / 6.0, 1e-4);
+    near(reml.components[1].variance, 3.75, 1e-4);
+}
+#[test]
+fn msa_linearity_known_ols_reference_fixture() {
+    let mut req = request(MsaStudy::LinearityBias, MsaModel::Main);
+    req.definition.roles.reference = Some(field("standard", true));
+    let mut rows = vec![];
+    for x in [0.0, 10.0, 20.0] {
+        for noise in [-1.0, 0.0, 1.0] {
+            let mut r = row(x + 2.0 + 0.1 * x + noise, "", "", rows.len() + 1);
+            r.standard = Some(x);
+            rows.push(r);
+        }
+    }
+    let result = compute(&req, &rows).unwrap();
+    near(value(&result, "slope"), 0.1, 1e-12);
+    near(value(&result, "intercept"), 2.0, 1e-12);
+    near(
+        value(&result, "residualStandardDeviation"),
+        (6.0f64 / 7.0).sqrt(),
+        1e-12,
+    );
+    near(value(&result, "linearity"), 3.0, 1e-12);
+    for r in &mut rows {
+        r.standard = Some(0.0);
+    }
+    assert!(compute(&req, &rows).is_err());
+}
+#[test]
+fn msa_stability_imr_known_answer_and_order_validation() {
+    let mut req = request(MsaStudy::Stability, MsaModel::Main);
+    req.definition.roles.order = Some(field("order", true));
+    let rows = [
+        row(10.0, "", "", 1),
+        row(12.0, "", "", 2),
+        row(11.0, "", "", 3),
+        row(13.0, "", "", 4),
+    ];
+    let result = compute(&req, &rows).unwrap();
+    near(value(&result, "mean"), 11.5, 1e-12);
+    near(value(&result, "withinSigma"), (5.0 / 3.0) / 1.128, 1e-12);
+    near(value(&result, "movingRangeUpper"), 3.267 * 5.0 / 3.0, 1e-12);
+    let mut invalid = rows.to_vec();
+    invalid[1].order = 1.0;
+    assert!(compute(&req, &invalid).is_err());
+}
+#[test]
+fn msa_attribute_cohen_fleiss_and_wilson_known_answer() {
+    let mut req = request(MsaStudy::Attribute, MsaModel::Main);
+    req.definition.roles.response = field("rating", false);
+    req.definition.roles.reference = Some(field("standard", false));
+    let mut rows = vec![];
+    // 4 items, two raters, two repeats; one discordant item. Pairwise Cohen kappa=0.5.
+    for p in 0..4 {
+        for op in 0..2 {
+            for _ in 0..2 {
+                let actual = if p < 2 || p == 2 && op == 1 {
+                    "yes"
+                } else {
+                    "no"
+                };
+                let mut r = row(0.0, &format!("p{p}"), &format!("o{op}"), rows.len() + 1);
+                r.response = actual.into();
+                r.reference = Some(if p < 2 { "yes" } else { "no" }.into());
+                rows.push(r);
+            }
+        }
+    }
+    let result = compute(&req, &rows).unwrap();
+    let pair = result
+        .agreements
+        .iter()
+        .find(|a| a.comparison.starts_with("pair:"))
+        .unwrap();
+    near(pair.kappa.unwrap(), 0.5, 1e-12);
+    near(pair.agreement, 0.75, 1e-12);
+    near(value(&result, "fleissKappa"), 29.0 / 45.0, 1e-12);
+    let within = &result.agreements[0];
+    near(within.lower, 0.5101091635454027, 1e-9);
+    let mut missing = rows.clone();
+    missing.pop();
+    assert!(compute(&req, &missing).is_err());
+}
+#[test]
+fn msa_advanced_boundary_unbalanced_and_no_silent_fallback() {
+    let mut req = request(MsaStudy::Advanced, MsaModel::Main);
+    let mut rows = crossed();
+    for (i, r) in rows.iter_mut().enumerate() {
+        r.y = (if r.operator == "o0" { -2.0 } else { 2.0 })
+            + (r.part.as_bytes()[1] - b'0') as f64 * 10.0
+            + (if i % 2 == 0 { -0.5 } else { 0.5 });
+    }
+    // Full crossed model has nonpositive interaction EMS, and must not silently switch.
+    req.definition.settings.model = MsaModel::Crossed;
+    req.definition.settings.estimator = MsaEstimator::Ems;
+    assert!(compute(&req, &rows).is_err());
+    req.definition.settings.estimator = MsaEstimator::Reml;
+    let result = compute(&req, &rows).unwrap();
+    assert!(result.components.iter().any(|c| c.boundary));
+    let mut unbalanced = crossed();
+    unbalanced.push(unbalanced[0].clone());
+    assert!(compute(&req, &unbalanced).is_ok());
+    req.definition.settings.max_iterations = 1;
+    assert!(compute(&req, &crossed())
+        .unwrap_err()
+        .to_string()
+        .contains("did not converge"));
+}
+#[test]
+fn msa_expanded_effect_sets_are_not_crossed_proxies() {
+    for model in [
+        MsaModel::Main,
+        MsaModel::Crossed,
+        MsaModel::TwoFactorInteractions,
+        MsaModel::Nested,
+        MsaModel::CrossedThenNested,
+        MsaModel::NestedThenCrossed,
+    ] {
+        let mut req = request(MsaStudy::Expanded, model.clone());
+        req.definition.roles.third = Some(field("third", false));
+        let mut rows = vec![];
+        for op in 0..2 {
+            for p in 0..2 {
+                for c in 0..2 {
+                    for rep in 0..2 {
+                        let nested =
+                            matches!(model, MsaModel::Nested | MsaModel::NestedThenCrossed);
+                        let part = if nested {
+                            format!("o{op}p{p}")
+                        } else {
+                            format!("p{p}")
+                        };
+                        let mut r = row(
+                            op as f64 * 3.0 + p as f64 * 5.0 + c as f64 * 7.0 + rep as f64,
+                            &part,
+                            &format!("o{op}"),
+                            rows.len() + 1,
+                        );
+                        r.third = if matches!(model, MsaModel::Nested | MsaModel::CrossedThenNested)
+                        {
+                            format!("o{op}p{p}c{c}")
+                        } else {
+                            format!("c{c}")
+                        };
+                        rows.push(r);
+                    }
+                }
+            }
+        }
+        let result = compute(&req, &rows).unwrap();
+        let expected = match model {
+            MsaModel::Main | MsaModel::Nested => 3,
+            MsaModel::Crossed => 7,
+            MsaModel::TwoFactorInteractions => 6,
+            MsaModel::CrossedThenNested => 4,
+            MsaModel::NestedThenCrossed => 5,
+        };
+        assert_eq!(result.components.len(), expected + 5);
+        assert!(result.convergence_score.unwrap() <= req.definition.settings.convergence_limit);
+    }
+}

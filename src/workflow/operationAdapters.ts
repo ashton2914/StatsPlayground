@@ -239,6 +239,7 @@ export const tableTransformOperationAdapter: WorkflowOperationAdapter<BoundTable
 };
 
 function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
+  if (analysis.analysisKind === "msa") return tableRequirement(Object.values(analysis.definition.roles).flatMap((field) => field ? [field.name] : []));
   if (analysis.analysisKind === "fitYByX") {
     return tableRequirement([
       analysis.definition.response.name,
@@ -410,6 +411,7 @@ function reportDependencyRef(dependency: ReportDependency): ProjectDocumentRef {
     dependency.kind === "fitYByX"
     || dependency.kind === "distribution"
     || dependency.kind === "hypothesisTest"
+    || dependency.kind === "msa"
   ) {
     return { kind: "analysis", id: dependency.documentId };
   }
@@ -420,6 +422,7 @@ function reportDependencyPayload(dependency: ReportDependency): LineagePort["pay
   return dependency.kind === "fitYByX"
     || dependency.kind === "distribution"
     || dependency.kind === "hypothesisTest"
+    || dependency.kind === "msa"
     ? "analysis"
     : dependency.kind;
 }

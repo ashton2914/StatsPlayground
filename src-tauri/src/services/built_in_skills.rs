@@ -15,6 +15,14 @@ use std::{
 const MANIFEST: &str = ".github/skills/.sp-built-in.json";
 const FILES: &[(&str, &str)] = &[
     (
+        ".github/skills/sp-msa-analyze/SKILL.md",
+        include_str!("../../../built-in-skills/sp-msa-analyze/SKILL.md"),
+    ),
+    (
+        ".github/skills/sp-msa-analyze/references/examples.json",
+        include_str!("../../../built-in-skills/sp-msa-analyze/references/examples.json"),
+    ),
+    (
         ".github/skills/sp-mcp-guide/SKILL.md",
         include_str!("../../../built-in-skills/sp-mcp-guide/SKILL.md"),
     ),
@@ -282,7 +290,7 @@ mod tests {
             .unwrap()
             .install()
             .unwrap();
-        assert_eq!(summary.installed.len(), 4);
+        assert_eq!(summary.installed.len(), FILES.len());
         let other = workspace.path().join(".github/skills/user-skill");
         std::fs::create_dir(&other).unwrap();
         std::fs::write(other.join("SKILL.md"), "user instructions").unwrap();
@@ -292,7 +300,7 @@ mod tests {
             .unwrap();
         assert!(summary.installed.is_empty());
         assert!(summary.updated.is_empty());
-        assert_eq!(summary.unchanged.len(), 4);
+        assert_eq!(summary.unchanged.len(), FILES.len());
         assert_eq!(
             std::fs::read_to_string(other.join("SKILL.md")).unwrap(),
             "user instructions"

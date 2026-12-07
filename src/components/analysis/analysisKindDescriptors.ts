@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  msa: {
+    identity: { analysisKind: "msa", definitionKind: "msa" },
+    schema: { document: 1, presentation: 1, layout: "msa-v1" },
+    locale: { title: "msa.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   distribution: {
     identity: {
       analysisKind: "distribution",

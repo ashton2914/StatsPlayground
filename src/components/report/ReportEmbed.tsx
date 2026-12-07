@@ -17,6 +17,7 @@ import type {
   DistributionAnalysisDocument,
   FitYByXAnalysisDocument,
   HypothesisTestAnalysisDocument,
+  MsaAnalysisDocument,
 } from "@/types/analysis";
 import type { DistributionItem } from "@/types/distribution";
 import type { GraphBuilderItem } from "@/types/graphBuilder";
@@ -39,6 +40,9 @@ const FitYByXAnalysisReportEmbed = lazy(async () => ({
 const HypothesisTestAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./HypothesisTestAnalysisReportEmbed")).HypothesisTestAnalysisReportEmbed,
 }));
+const MsaAnalysisReportEmbed = lazy(async () => ({
+  default: (await import("./MsaAnalysisReportEmbed")).MsaAnalysisReportEmbed,
+}));
 const GraphReportEmbed = lazy(async () => ({
   default: (await import("./GraphReportEmbed")).GraphReportEmbed,
 }));
@@ -54,6 +58,7 @@ function renderLazyEmbed(children: ReactNode): ReactNode {
 }
 
 type ReportResolvedItemByKind = {
+  msa: MsaAnalysisDocument;
   table: DatasetMeta;
   graph: GraphBuilderItem;
   fitYByX: FitYByXAnalysisDocument;
@@ -104,6 +109,7 @@ export interface ReportEmbedProps {
 }
 
 export interface ReportEmbedRuntime {
+  msa?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   table?: TableReportEmbedRuntime;
   graph?: GraphReportEmbedRuntime;
   fitYByX?: FitYByXAnalysisReportEmbedRuntime;
@@ -133,6 +139,11 @@ export function resolveReportDependency(
   const analyses = snapshot?.analyses ?? useAnalysisStore.getState().items;
   const tabulates = snapshot?.tabulates ?? useTabulateStore.getState().items;
   const distributions = snapshot?.distributions ?? useDistributionStore.getState().items;
+  if (dependency.kind === "msa") {
+    const item = analyses.find((a): a is MsaAnalysisDocument => a.id === dependency.documentId && a.analysisKind === "msa");
+    const dataset = item ? findDataset(item.source.datasetId,datasets) : undefined;
+    return item && dataset ? { status:"resolved",source:{kind:"msa",name:item.name,item,dataset} } : {status:"missing",dependency};
+  }
 
   if (dependency.kind === "table") {
     const dataset = findDataset(dependency.documentId, datasets);
@@ -326,6 +337,7 @@ class ReportEmbedBoundary extends Component<{
 }
 
 function renderResolvedEmbed(source: ReportResolvedSource, runtime: ReportEmbedRuntime | undefined): ReactNode {
+  if (source.kind === "msa") return renderLazyEmbed(<MsaAnalysisReportEmbed source={source} runtime={runtime?.msa} />);
   if (source.kind === "table") {
     return renderLazyEmbed(<TableReportEmbed source={source} runtime={runtime?.table} />);
   }

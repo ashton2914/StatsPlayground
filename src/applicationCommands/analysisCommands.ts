@@ -1,4 +1,6 @@
 import {projectDocumentNames} from "@/stores/documentStore";
+import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAdapter";
+import { createMsaDefinition, MSA_STUDIES, MSA_MODELS } from "@/types/msa";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
 import type {
   AnalysisCommandResult,
@@ -164,6 +166,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "msa") return `MSA ${items.filter((i) => i.analysisKind === "msa").length + 1}`;
   if (kind === "distribution") return nextDistributionAnalysisName(items);
   if (kind === "fitYByX") return nextFitYByXAnalysisName(items);
   if (kind === "fitModel") return nextFitModelAnalysisName(items);
@@ -204,6 +207,7 @@ function clone<T>(value: T): T {
 }
 
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "msa") return analysisExecutors.msa.fingerprint(document);
   if (document.analysisKind === "distribution") return analysisExecutors.distribution.fingerprint(document);
   if (document.analysisKind === "fitYByX") return analysisExecutors.fitYByX.fingerprint(document);
   if (document.analysisKind === "fitModel") return analysisExecutors.fitModel.fingerprint(document);
@@ -578,6 +582,11 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  msa: {
+    async create(input, context) {
+      return createMsaDocument(context.analysisId,context.name,{sourceDatasetId:input.sourceDatasetId,definition:input.draft.definition},context.createdAt);
+    },
+  },
   distribution: {
     async create(input, context) {
       const [columns, displayProps] = await Promise.all([
@@ -663,6 +672,12 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  msa: {
+    buildNext(current,input,updatedAt) {
+      const next = { ...current,definition:clone(input.draft.definition),updatedAt };
+      return { ...next,configRevision:createNextConfigRevision(current,next) };
+    },
+  },
   distribution: {
     buildNext(current, input, updatedAt) {
       const nextDefinition = {
@@ -741,6 +756,18 @@ export const analysisUpdateValidators = {
 } satisfies { [Kind in AnalysisKind]: AnalysisUpdateValidator<Kind> };
 
 export const analysisCommandSchemas = (() => {
+  const msaField = objectSchema({ required:["name","type"],properties:{ columnId:stringSchema(),name:stringSchema(),type:enumSchema(["continuous","nominal","ordinal"]) },additionalProperties:false });
+  const msaRoles = objectSchema({ required:["response","part","operator","third","reference","order"],properties:{
+    response:msaField,part:nullableSchema(msaField),operator:nullableSchema(msaField),third:nullableSchema(msaField),reference:nullableSchema(msaField),order:nullableSchema(msaField),
+  },additionalProperties:false });
+  const msaSettings = objectSchema({ required:["model","estimator","confidenceLevel","sigmaMultiplier","tolerance","referenceValue","tolerancePortion","historicalSigma","maxIterations","convergenceLimit","missingPolicy"],
+    properties:{
+      model:enumSchema(MSA_MODELS),estimator:enumSchema(["reml","ems"]),confidenceLevel:numberSchema({minimum:0,maximum:1}),
+      sigmaMultiplier:numberSchema({minimum:0}),tolerance:nullableSchema(numberSchema({minimum:0})),referenceValue:nullableSchema(numberSchema()),
+      tolerancePortion:numberSchema({minimum:0,maximum:1}),historicalSigma:nullableSchema(numberSchema({minimum:0})),
+      maxIterations:numberSchema({minimum:1,maximum:10000}),convergenceLimit:numberSchema({minimum:0,maximum:1}),missingPolicy:enumSchema(["exclude","error"]),
+    },additionalProperties:false });
+  const msaDefinition = objectSchema({required:["kind","study","roles","settings"],properties:{kind:{type:"string",const:"msa"},study:enumSchema(MSA_STUDIES),roles:msaRoles,settings:msaSettings},additionalProperties:false});
   const specLimitsOverrideSchema = objectSchema({
     required: ["lsl", "target", "usl"],
     properties: {
@@ -1007,6 +1034,18 @@ export const analysisCommandSchemas = (() => {
     additionalProperties: false,
   });
   return {
+    msa: {
+      analysisKind:"msa",supportsGraphPresentation:false,supportsReportEmbedding:true,
+      create:objectSchema({required:["analysisKind","sourceDatasetId","draft"],properties:{
+        analysisKind:{type:"string",const:"msa"},sourceDatasetId:stringSchema(),
+        draft:objectSchema({required:["definition"],properties:{name:stringSchema(),definition:msaDefinition},additionalProperties:false}),
+      },additionalProperties:false}),
+      update:objectSchema({required:["analysisId","analysisKind","expectedConfigRevision","draft"],properties:{
+        analysisId:stringSchema(),analysisKind:{type:"string",const:"msa"},expectedConfigRevision:numberSchema(),
+        draft:objectSchema({required:["definition"],properties:{definition:msaDefinition},additionalProperties:false}),
+      },additionalProperties:false}),
+      run:objectSchema({required:["analysisId"],properties:{analysisId:stringSchema()},additionalProperties:false}),
+    },
     distribution: {
       analysisKind: "distribution",
       supportsGraphPresentation: true,
@@ -1149,6 +1188,20 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  msa: {
+    analysisKind:"msa",
+    create:{analysisKind:"msa",sourceDatasetId:"dataset-1",draft:{definition:{
+      ...createMsaDefinition({name:"DIM1",type:"continuous"}),study:"typeI",settings:{
+        ...createMsaDefinition({name:"DIM1",type:"continuous"}).settings,referenceValue:10,
+      },
+    }}},
+    update:(analysisId,expectedConfigRevision)=>({analysisId,expectedConfigRevision,analysisKind:"msa",draft:{definition:{
+      ...createMsaDefinition({name:"DIM1",type:"continuous"}),study:"typeI",settings:{
+        ...createMsaDefinition({name:"DIM1",type:"continuous"}).settings,referenceValue:10,tolerance:2,
+      },
+    }}}),
+    run:(analysisId)=>({analysisId}),
+  },
   distribution: {
     analysisKind: "distribution",
     create: {
