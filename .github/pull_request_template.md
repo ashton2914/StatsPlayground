@@ -6,6 +6,17 @@
 
 <!-- List the commands and manual checks run. -->
 
+## UI and Interaction Checklist
+
+Complete for user-facing changes using the
+[UI and interaction standard](../docs/standards/ui-ux-standard.md).
+
+- [ ] Named the reference screen or component and described any intentional departures.
+- [ ] Reused the relevant layout, controls, theme, and terminology.
+- [ ] Checked light and dark themes, a constrained window, and locale expansion.
+- [ ] Checked affected keyboard and pointer interactions, state transitions, and error recovery.
+- [ ] Included evidence for visible changes and recorded native desktop checks or pending checks.
+
 ## Analysis Checklist
 
 Complete when this pull request changes an Analysis kind:

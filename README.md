@@ -3,6 +3,12 @@ An ultra-lightweight, open-source, and extensible data analysis tool.
 
 Official website: https://statsplayground.org
 
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) and the [development workflow](docs/standards/development-workflow.md)
+before contributing with an AI coding client. Tasks can start from a GitHub issue
+or an Azure DevOps work item.
+
 ## MCP Command Layer (Phase 1)
 
 - Default-off: the MCP server is stopped until manually started from the app MCP management panel.
