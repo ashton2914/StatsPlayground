@@ -110,6 +110,16 @@ export function MsaDialog({ dataset, defaultName, initialValue, onCancel, onSubm
               <option value="reml">{t("msa.reml")}</option><option value="ems">{t("msa.ems")}</option>
             </Select>
           </div>}
+          {gauge && <fieldset className="sp-msa-dispersion">
+            <legend>{t("msa.dispersion.type")}</legend>
+            {(["range", "standardDeviation"] as const).map((value) => <label key={value}>
+              <input type="radio" name={`${titleId}-dispersion`} value={value}
+                checked={(definition.settings.chartDispersionType ?? "range") === value}
+                onChange={() => setDefinition({ ...definition, settings: { ...definition.settings, chartDispersionType: value } })} />
+              {t(`msa.dispersion.${value}`)}
+            </label>)}
+            <p className="sp-msa-note">{t("msa.dispersion.hint")}</p>
+          </fieldset>}
           <div className="sp-msa-grid">
             {number("confidenceLevel")}{number("sigmaMultiplier")}{number("tolerance",true)}
             {definition.study === "typeI" && <>{number("referenceValue",true)}{number("tolerancePortion")}</>}

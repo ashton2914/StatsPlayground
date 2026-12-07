@@ -125,7 +125,7 @@ impl<'a> ProjectCatalog<'a> {
                 if summary.id.trim().is_empty() || summary.id.len() > 256 || summary.revision == 0 {
                     return Err(invalid("project_catalog_invalid"));
                 }
-                if summary.analysis_kind.as_deref().is_some_and(|kind| summary.kind != ProjectDocumentKind::Analysis || !["distribution","fitYByX","fitModel","hypothesisTest"].contains(&kind)) { return Err(invalid("project_catalog_subtype_invalid")); }
+                if summary.analysis_kind.as_deref().is_some_and(|kind| summary.kind != ProjectDocumentKind::Analysis || !spprj_archive::is_supported_analysis_kind(kind)) { return Err(invalid("project_catalog_subtype_invalid")); }
                 validate_name(&summary.name)?;
                 validate_folder(&summary.folder)?;
                 if summary.kind == ProjectDocumentKind::Folder {

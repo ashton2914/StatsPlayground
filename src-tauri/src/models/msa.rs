@@ -31,6 +31,14 @@ pub enum MsaEstimator {
     Ems,
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum MsaChartDispersionType {
+    #[default]
+    Range,
+    StandardDeviation,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MsaField {
@@ -57,6 +65,8 @@ pub struct MsaRoles {
 pub struct MsaSettings {
     pub model: MsaModel,
     pub estimator: MsaEstimator,
+    #[serde(default)]
+    pub chart_dispersion_type: MsaChartDispersionType,
     pub confidence_level: f64,
     pub sigma_multiplier: f64,
     pub tolerance: Option<f64>,
@@ -143,6 +153,25 @@ pub struct MsaExclusion {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MsaDispersionSubgroup {
+    pub operator: String,
+    pub part: String,
+    pub third: Option<String>,
+    pub count: usize,
+    pub value: Option<f64>,
+    pub unavailable_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaDispersion {
+    pub chart_type: MsaChartDispersionType,
+    pub average: Option<f64>,
+    pub subgroups: Vec<MsaDispersionSubgroup>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MsaResponse {
     pub analysis_kind: String,
     pub analysis_id: String,
@@ -157,6 +186,7 @@ pub struct MsaResponse {
     pub components: Vec<MsaComponent>,
     pub agreements: Vec<MsaAgreement>,
     pub points: Vec<MsaPoint>,
+    pub dispersion: Option<MsaDispersion>,
     pub exclusions: Vec<MsaExclusion>,
     pub warnings: Vec<String>,
     pub iterations: usize,

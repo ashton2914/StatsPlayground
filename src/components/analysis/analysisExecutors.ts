@@ -356,7 +356,9 @@ export const analysisExecutors = {
     responseMatches: (response, request) => response.analysisKind === request.analysisKind
       && response.analysisId === request.analysisId && response.datasetId === request.datasetId
       && response.generation === request.generation && response.configRevision === request.configRevision
-      && response.requestFingerprint === request.requestFingerprint && response.study === request.definition.study,
+      && response.requestFingerprint === request.requestFingerprint && response.study === request.definition.study
+      && (!["crossed", "advanced", "expanded", "destructive"].includes(request.definition.study)
+        || response.dispersion?.chartType === (request.definition.settings.chartDispersionType ?? "range")),
     responseIdentityError: "MSA response identity did not match the request.",
     normalizeError: (error) => error instanceof Error ? error.message : String(error),
   },

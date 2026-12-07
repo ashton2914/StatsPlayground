@@ -1,5 +1,5 @@
 import { expect,test } from "@playwright/experimental-ct-react";
-import { MsaAttributeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
+import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
 for(const width of [1100,460]) {
   test(`MSA shared report and finite graph at ${width}px`,async({mount,page})=>{
@@ -39,4 +39,40 @@ test("MSA attribute studies can start from an entirely categorical dataset", asy
   await expect(component.getByRole("combobox", { name: "Part / item", exact: true })).toHaveValue("Item");
   await expect(component.getByRole("combobox", { name: "Operator / rater (A)", exact: true })).toHaveValue("Rater");
   await expect(component.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
+  await expect(component.getByRole("radio")).toHaveCount(0);
+});
+
+test("MSA legacy gauge dialog defaults Range and persists SD without changing REML",async({mount,page})=>{
+  await page.setViewportSize({width:460,height:900});
+  const component=await mount(<MsaGaugeDialogHarness />);
+  await expect(component.getByRole("radio",{name:"Range",exact:true})).toBeChecked();
+  await component.getByRole("radio",{name:"Standard Deviation",exact:true}).check();
+  await expect(component.getByRole("combobox",{name:"Variance estimator",exact:true})).toHaveValue("reml");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  const settings=JSON.parse(await component.getByLabel("Submitted MSA").innerText());
+  expect(settings.chartDispersionType).toBe("standardDeviation");
+  expect(settings.estimator).toBe("reml");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+for(const dispersionType of ["range","standardDeviation"] as const) {
+  test(`MSA ${dispersionType} chart and singleton gaps at narrow width`,async({mount,page})=>{
+    await page.setViewportSize({width:460,height:900});
+    const component=await mount(<MsaViewHarness dispersionType={dispersionType} dark={dispersionType==="standardDeviation"} />);
+    const title=dispersionType==="range"?"Range chart":"Standard deviation chart";
+    await expect(component.getByRole("img",{name:title,exact:true})).toBeVisible();
+    await expect(component.getByText("At least two retained measurements are required.",{exact:true})).toBeVisible();
+    const table=component.getByRole("table").filter({hasText:"P1"});
+    await expect(table.getByText(dispersionType==="range"?"4":"2",{exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  });
+}
+
+test("MSA Chinese SD dispersion report stays contained at narrow width",async({mount,page})=>{
+  await page.setViewportSize({width:460,height:900});
+  const component=await mount(<MsaViewHarness locale="zh-CN" dispersionType="standardDeviation" />);
+  await expect(component.getByRole("img",{name:"标准差图",exact:true})).toBeVisible();
+  await expect(component.getByText("至少需要两个有效测量值。",{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });

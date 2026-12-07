@@ -49,6 +49,14 @@ Unequal replication is supported by REML; missing factor-level combinations in
 crossed designs are rejected. Bayesian/vendor automatic method selection and
 variance-component confidence intervals are not implemented.
 
+For gauge studies, set `settings.chartDispersionType` to `"range"` or
+`"standardDeviation"` when requested. Omission retains compatibility and means
+Range. This chart selection does not change REML/EMS or add EMP. Inspect
+`dispersion.subgroups`: each is a part/operator/(expanded third-factor)
+combination, with actual count and range or sample SD (n−1). Singleton groups
+have a null value and explicit reason, not zero; the average excludes them.
+Control limits and full vendor chart equivalence are not implemented.
+
 ## Create and execute
 
 Read `references/examples.json` for complete contract examples. Adapt actual

@@ -38,6 +38,7 @@ fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
             settings: MsaSettings {
                 model,
                 estimator: MsaEstimator::Reml,
+                chart_dispersion_type: MsaChartDispersionType::Range,
                 confidence_level: 0.95,
                 sigma_multiplier: 6.0,
                 tolerance: Some(30.0),
@@ -51,6 +52,126 @@ fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
         },
     }
 }
+
+#[test]
+fn msa_dispersion_range_sample_sd_singletons_and_legacy_settings() {
+    let mut req = request(MsaStudy::Crossed, MsaModel::Crossed);
+    let rows = vec![
+        row(5.0, "part/1", "op", 1),
+        row(1.0, "part/1", "op", 2),
+        row(3.0, "part/1", "op", 3),
+        row(8.0, "singleton", "op", 4),
+        row(9.0, "constant", "op", 5),
+        row(9.0, "constant", "op", 6),
+    ];
+    let range = dispersion(&req.definition, &rows).unwrap();
+    assert_eq!(range.subgroups.len(), 3);
+    let group = range.subgroups.iter().find(|g| g.part == "part/1").unwrap();
+    assert_eq!(group.count, 3);
+    near(group.value.unwrap(), 4.0, 1e-12);
+    near(range.average.unwrap(), 2.0, 1e-12);
+    let singleton = range
+        .subgroups
+        .iter()
+        .find(|g| g.part == "singleton")
+        .unwrap();
+    assert!(singleton.value.is_none());
+    assert_eq!(
+        singleton.unavailable_reason.as_deref(),
+        Some("singletonSubgroup")
+    );
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    let sd = dispersion(&req.definition, &rows).unwrap();
+    near(
+        sd.subgroups
+            .iter()
+            .find(|g| g.part == "part/1")
+            .unwrap()
+            .value
+            .unwrap(),
+        2.0,
+        1e-12,
+    );
+    near(sd.average.unwrap(), 1.0, 1e-12);
+    let mut legacy = serde_json::to_value(&req.definition).unwrap();
+    legacy["settings"]
+        .as_object_mut()
+        .unwrap()
+        .remove("chartDispersionType");
+    let restored: MsaDefinition = serde_json::from_value(legacy.clone()).unwrap();
+    assert_eq!(
+        restored.settings.chart_dispersion_type,
+        MsaChartDispersionType::Range
+    );
+    legacy["settings"]["chartDispersionType"] = serde_json::json!("variance");
+    assert!(serde_json::from_value::<MsaDefinition>(legacy).is_err());
+    assert!(dispersion(
+        &req.definition,
+        &[row(-f64::MAX, "p", "a", 1), row(f64::MAX, "p", "a", 2),]
+    )
+    .is_err());
+}
+
+#[test]
+fn msa_dispersion_preserves_gauge_estimator_and_expanded_subgroups() {
+    let mut req = request(MsaStudy::Crossed, MsaModel::Crossed);
+    for estimator in [MsaEstimator::Ems, MsaEstimator::Reml] {
+        req.definition.settings.estimator = estimator;
+        req.definition.settings.chart_dispersion_type = MsaChartDispersionType::Range;
+        let range = compute(&req, &crossed()).unwrap();
+        req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+        let sd = compute(&req, &crossed()).unwrap();
+        assert_eq!(range.estimator, sd.estimator);
+        assert_eq!(
+            serde_json::to_value(&range.components).unwrap(),
+            serde_json::to_value(&sd.components).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_value(&range.metrics).unwrap(),
+            serde_json::to_value(&sd.metrics).unwrap()
+        );
+        assert_eq!(range.iterations, sd.iterations);
+        for (r, s) in range
+            .dispersion
+            .unwrap()
+            .subgroups
+            .iter()
+            .zip(sd.dispersion.unwrap().subgroups.iter())
+        {
+            near(r.value.unwrap(), 1.0, 1e-12);
+            near(s.value.unwrap(), 0.5_f64.sqrt(), 1e-12);
+        }
+    }
+    req.definition.study = MsaStudy::Expanded;
+    let mut rows = vec![
+        row(1.0, "p", "a", 1),
+        row(3.0, "p", "a", 2),
+        row(100.0, "p", "a", 3),
+        row(104.0, "p", "a", 4),
+    ];
+    for (i, row) in rows.iter_mut().enumerate() {
+        row.third = if i < 2 { "x" } else { "y" }.into();
+    }
+    for model in [
+        MsaModel::Main,
+        MsaModel::Crossed,
+        MsaModel::TwoFactorInteractions,
+        MsaModel::Nested,
+        MsaModel::CrossedThenNested,
+        MsaModel::NestedThenCrossed,
+    ] {
+        req.definition.settings.model = model;
+        let out = dispersion(&req.definition, &rows).unwrap();
+        assert_eq!(out.subgroups.len(), 2);
+        assert!(out
+            .subgroups
+            .iter()
+            .all(|g| g.count == 2 && g.third.is_some()));
+        near(out.subgroups[0].value.unwrap(), 2.0_f64.sqrt(), 1e-12);
+        near(out.subgroups[1].value.unwrap(), 8.0_f64.sqrt(), 1e-12);
+    }
+}
+
 #[test]
 fn msa_service_validates_generation_types_column_identity_and_missingness() {
     let state = crate::state::AppState::new().unwrap();

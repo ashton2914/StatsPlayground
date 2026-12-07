@@ -5692,6 +5692,10 @@ struct AnalysisValidatorContract {
     validate_presentation: fn(&Map<String, Value>, &str) -> Result<(), AppError>,
 }
 
+pub(crate) fn is_supported_analysis_kind(kind: &str) -> bool {
+    ANALYSIS_VALIDATOR_CONTRACTS.iter().any(|contract| contract.analysis_kind == kind)
+}
+
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
     AnalysisValidatorContract {
         analysis_kind: "msa",

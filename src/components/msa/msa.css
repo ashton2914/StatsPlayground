@@ -10,3 +10,18 @@
 .msa-menu-group[open] > summary::after { content: "▾"; }
 .msa-menu-study { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
 .msa-menu-study:disabled { opacity: .5; cursor: default; }
+.sp-msa-dispersion {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sp-msa-dispersion label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 20px 0 0;
+}
+.sp-msa-dispersion input {
+  accent-color: var(--fg-accent);
+}

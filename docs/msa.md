@@ -49,6 +49,46 @@ Destructive studies require globally unique parts nested within operators.
 Replicates must be homogeneous subsamples of the same part/batch. Otherwise
 within-part heterogeneity is confounded with equipment repeatability.
 
+## Chart dispersion type
+
+Continuous gauge studies (crossed, advanced, expanded and destructive) offer
+**Range** and **Standard Deviation** radio options. The choice changes the
+dispersion chart, not the selected REML/EMS GR&R estimator or its variance
+components. It is not exposed for attribute, linearity/bias, stability or Type I.
+Existing definitions without `settings.chartDispersionType` remain valid and use
+Range; newly created definitions explicitly record `"range"`. MCP create/update
+accept `"range"` or `"standardDeviation"` through the same typed settings.
+
+Rust groups retained measurements by operator and part, plus the third factor
+for every expanded model. Nested identifiers retain their parent context.
+Range is max−min; standard deviation is the sample SD with denominator n−1,
+not the fitted residual SD or population SD. Unequal subgroup sizes use their
+actual counts. Groups with fewer than two observations have null dispersion,
+a visible reason and a gap in either chart; they are not fabricated zeros.
+The average line is an unweighted mean of valid subgroup statistics. Constant
+replicated groups legitimately have zero dispersion. Nonfinite overflow fails
+explicitly. Existing design validation still applies before plotting.
+
+This follows the subgroup-statistic semantics in JMP 19.2's public
+[Dispersion Chart](https://www.jmp.com/support/help/en/19.2/jmp/dispersion-chart.shtml)
+documentation. The launch documentation separately describes **EMP-specific**
+estimator coupling; EMP is not implemented here. This chart does not implement
+JMP's control-limit/shading or separator options and is not a full JMP chart
+parity claim.
+
+## Native project persistence
+
+Native catalog subtype validation shares the registered archive Analysis-kind
+contracts, including MSA. Regression coverage saves an isolated synthetic native
+draft database to a real `.spprj`, validates the resulting catalog, closes it,
+and reopens it with the analysis and source table intact. This is separate from
+the older archive-only serialization test.
+
+A Rust fix requires a newly built process; an already-running binary is not
+patched by compiling. Do not restart an unsaved user session to apply this fix
+without independently securing its draft/recovery state. The fix neither
+deletes nor automatically migrates user recovery data.
+
 ## Other studies
 
 - **Type I:** sample SD, bias, t-test and bias confidence interval, drift,

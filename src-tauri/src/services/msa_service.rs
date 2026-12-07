@@ -391,6 +391,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         components: vec![],
         agreements: vec![],
         points: vec![],
+        dispersion: None,
         exclusions: vec![],
         warnings: vec![],
         iterations: 0,
@@ -1069,6 +1070,59 @@ fn effects(d: &MsaDefinition, rows: &[MsaRow]) -> Result<Vec<Effect>, AppError> 
         .collect())
 }
 
+pub(crate) fn dispersion(d: &MsaDefinition, rows: &[MsaRow]) -> Result<MsaDispersion, AppError> {
+    let mut groups: BTreeMap<(&str, &str, Option<&str>), Vec<f64>> = BTreeMap::new();
+    for row in rows {
+        groups
+            .entry((
+                &row.operator,
+                &row.part,
+                (d.study == MsaStudy::Expanded).then_some(row.third.as_str()),
+            ))
+            .or_default()
+            .push(row.y);
+    }
+    let mut subgroups = Vec::with_capacity(groups.len());
+    for ((operator, part, third), values) in groups {
+        let value = if values.len() < 2 {
+            None
+        } else {
+            let value = match d.settings.chart_dispersion_type {
+                MsaChartDispersionType::Range => {
+                    values.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+                        - values.iter().copied().fold(f64::INFINITY, f64::min)
+                }
+                MsaChartDispersionType::StandardDeviation => variance(&values).sqrt(),
+            };
+            if !value.is_finite() {
+                return Err(AppError::Stats("MSA dispersion numerical overflow".into()));
+            }
+            Some(value)
+        };
+        subgroups.push(MsaDispersionSubgroup {
+            operator: operator.into(),
+            part: part.into(),
+            third: third.map(str::to_owned),
+            count: values.len(),
+            value,
+            unavailable_reason: value.is_none().then(|| "singletonSubgroup".into()),
+        });
+    }
+    let values = subgroups
+        .iter()
+        .filter_map(|group| group.value)
+        .collect::<Vec<_>>();
+    let average = (!values.is_empty()).then(|| mean(&values));
+    if average.is_some_and(|value| !value.is_finite()) {
+        return Err(AppError::Stats("MSA dispersion numerical overflow".into()));
+    }
+    Ok(MsaDispersion {
+        chart_type: d.settings.chart_dispersion_type,
+        average,
+        subgroups,
+    })
+}
+
 fn gauge(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<(), AppError> {
     if rows.len() > 500 {
         return Err(invalid(
@@ -1076,6 +1130,7 @@ fn gauge(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<()
         ));
     }
     let effects = effects(d, rows)?;
+    out.dispersion = Some(dispersion(d, rows)?);
     let ys = rows.iter().map(|r| r.y).collect::<Vec<_>>();
     let scale = variance(&ys);
     if !scale.is_finite() || scale <= 0.0 {

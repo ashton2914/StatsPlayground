@@ -67,6 +67,38 @@ export function MsaAnalysisReport({ state, datasetMissing }: { state: AnalysisEx
         rows={result.agreements.map((a) => ({ key: a.comparison, cells: [
           label(a.comparison),a.inspected,a.matched,format(a.agreement),format(a.lower),format(a.upper),format(a.kappa),
         ] }))} />}
+      {result.dispersion && <>
+        <AnalysisGraph title={t(`msa.dispersion.${result.dispersion.chartType}Chart`)} graphRole="msa-dispersion"
+          strategy={{ mode: "custom", render: () => <MsaChart title={t(`msa.dispersion.${result.dispersion!.chartType}Chart`)} option={{
+            animation: false, textStyle: { color: text },
+            tooltip: { trigger: "axis" }, grid: { left: 64, right: 28, top: 40, bottom: 100 },
+            xAxis: { type: "category", data: result.dispersion!.subgroups.map((g) => [g.operator, g.part, g.third].filter((v) => v !== null).join(" / ")),
+              axisLabel: { color: text, rotate: 35, hideOverlap: true } },
+            yAxis: { type: "value", min: 0, name: t(`msa.dispersion.${result.dispersion!.chartType}`),
+              axisLabel: { color: text }, splitLine: { lineStyle: { color: border } } },
+            series: [{ type: "line", connectNulls: false, data: result.dispersion!.subgroups.map((g) => g.value),
+              lineStyle: { color: accent }, itemStyle: { color: accent },
+              markLine: result.dispersion!.average == null ? undefined : {
+                silent: true, symbol: "none", lineStyle: { color: text, type: "dashed" },
+                label: { formatter: t("msa.dispersion.average"), color: text, position: "insideEndTop" },
+                data: [{ yAxis: result.dispersion!.average }],
+              } }],
+          }} /> }} />
+        <AnalysisTable title={t("msa.dispersion.subgroups")} width="wide"
+          columns={[
+            { key: "operator", label: t("msa.roles.operator"), rowHeader: true },
+            { key: "part", label: t("msa.roles.part") },
+            ...(result.study === "expanded" ? [{ key: "third", label: t("msa.roles.third") }] : []),
+            { key: "count", label: t("msa.observations"), numeric: true },
+            { key: "value", label: t(`msa.dispersion.${result.dispersion.chartType}`), numeric: true },
+            { key: "reason", label: t("msa.reason") },
+          ]}
+          rows={result.dispersion.subgroups.map((g, index) => ({ key: String(index), cells: [
+            g.operator, g.part, ...(result.study === "expanded" ? [g.third ?? "—"] : []),
+            g.count, format(g.value), g.unavailableReason ? t(`msa.dispersion.${g.unavailableReason}`) : "—",
+          ] }))} />
+        <AnalysisText>{t("msa.dispersion.scope")}</AnalysisText>
+      </>}
       {groups.map((group) => result.points.length > 0 && <AnalysisGraph key={group} title={t(`msa.plots.${group}`)} graphRole={`msa-${group}`} strategy={{ mode: "custom", render: () => <MsaChart title={t(`msa.plots.${group}`)} option={plotOption(result,group,accent,text,border)} /> }} />)}
       {result.components.length > 0 && <AnalysisGraph title={t("msa.components")} graphRole="msa-variation" strategy={{ mode:"custom",render:()=><MsaChart title={t("msa.components")} option={{
         animation:false,textStyle:{color:text},grid:{left:60,right:25,top:25,bottom:65},tooltip:{trigger:"axis"},

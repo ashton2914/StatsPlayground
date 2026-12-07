@@ -763,6 +763,7 @@ export const analysisCommandSchemas = (() => {
   const msaSettings = objectSchema({ required:["model","estimator","confidenceLevel","sigmaMultiplier","tolerance","referenceValue","tolerancePortion","historicalSigma","maxIterations","convergenceLimit","missingPolicy"],
     properties:{
       model:enumSchema(MSA_MODELS),estimator:enumSchema(["reml","ems"]),confidenceLevel:numberSchema({minimum:0,maximum:1}),
+      chartDispersionType:enumSchema(["range","standardDeviation"]),
       sigmaMultiplier:numberSchema({minimum:0}),tolerance:nullableSchema(numberSchema({minimum:0})),referenceValue:nullableSchema(numberSchema()),
       tolerancePortion:numberSchema({minimum:0,maximum:1}),historicalSigma:nullableSchema(numberSchema({minimum:0})),
       maxIterations:numberSchema({minimum:1,maximum:10000}),convergenceLimit:numberSchema({minimum:0,maximum:1}),missingPolicy:enumSchema(["exclude","error"]),

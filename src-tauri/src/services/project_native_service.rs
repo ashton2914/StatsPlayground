@@ -1552,6 +1552,99 @@ mod tests {
     }
 
     #[test]
+    fn msa_native_catalog_draft_save_and_reopen_preserve_analysis_and_rows() {
+        let root = tempfile::tempdir().unwrap();
+        let state = AppState::new().unwrap();
+        let service = NativeProjectService::new(&state);
+        let draft = service.create_draft_enabled(&root.path().join("drafts")).unwrap();
+        let examples: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../built-in-skills/sp-msa-analyze/references/examples.json"
+        )).unwrap();
+        let mut analysis = serde_json::json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"msa",
+            "id":"msa-save","name":"Gauge","configRevision":1,
+            "source":{"datasetId":"fixture"},
+            "definition":examples["examples"][0]["draft"]["definition"],
+            "presentation":{"schemaVersion":1,"layout":"msa-v1"},
+            "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
+        });
+        analysis["definition"]["settings"]["chartDispersionType"] = serde_json::json!("standardDeviation");
+        let mut legacy_analysis = analysis.clone();
+        legacy_analysis["id"] = serde_json::json!("msa-legacy");
+        legacy_analysis["name"] = serde_json::json!("Legacy gauge");
+        legacy_analysis["definition"]["settings"].as_object_mut().unwrap().remove("chartDispersionType");
+        service.database(draft.epoch).unwrap().with_engine(|engine| {
+            engine.seed_benchmark_table("fixture", "Synthetic gauge", 12, 3)?;
+            let catalog = ProjectCatalog::new(engine);
+            catalog.publish_table(&engine.get_dataset_meta("fixture")?, "")?;
+            catalog.apply_patch(&ProjectRecordPatch {
+                documents: vec![DocumentWrite {
+                    expected_revision: None,
+                    document: ProjectDocumentBody {
+                        summary: ProjectDocumentSummary {
+                            id: "msa-save".into(), name: "Gauge".into(),
+                            kind: ProjectDocumentKind::Analysis, folder: "".into(),
+                            revision: 1, dependencies: vec!["fixture".into()],
+                            analysis_kind: Some("msa".into()),
+                        },
+                        schema_version: 1, body: analysis.clone(),
+                    },
+                }, DocumentWrite {
+                    expected_revision: None,
+                    document: ProjectDocumentBody {
+                        summary: ProjectDocumentSummary {
+                            id: "msa-legacy".into(), name: "Legacy gauge".into(),
+                            kind: ProjectDocumentKind::Analysis, folder: "".into(),
+                            revision: 1, dependencies: vec!["fixture".into()],
+                            analysis_kind: Some("msa".into()),
+                        },
+                        schema_version: 1, body: legacy_analysis.clone(),
+                    },
+                }],
+                ..Default::default()
+            })?;
+            catalog.validate_metadata()?;
+            engine.conn().execute(
+                "UPDATE _project_document_subtypes SET analysis_kind=? WHERE id=?",
+                params!["unknown-analysis", "msa-save"],
+            )?;
+            assert!(catalog.validate_metadata().unwrap_err().to_string()
+                .contains("project_catalog_subtype_invalid"));
+            engine.conn().execute(
+                "UPDATE _project_document_subtypes SET analysis_kind=? WHERE id=?",
+                params!["msa", "msa-save"],
+            )?;
+            Ok(())
+        }).unwrap();
+        let destination = root.path().join("MSA.spprj");
+        let saved = service.snapshot_enabled(draft.epoch, &destination, true).unwrap();
+        assert!(saved.error.is_none(), "{:?}", saved.error);
+        assert!(saved.destination_published);
+        let active = saved.active.unwrap();
+        assert_eq!(service.get_document(active.epoch, "msa-save", 1).unwrap().body, analysis);
+        service.close_enabled(active.epoch).unwrap();
+        let reopened = service.open_enabled(&destination, false).unwrap();
+        let catalog = service.list_catalog(reopened.epoch, &CatalogPageRequest::default()).unwrap();
+        let summary = catalog.items.iter().find(|item| item.id == "msa-save").unwrap();
+        assert_eq!(summary.analysis_kind.as_deref(), Some("msa"));
+        assert_eq!(service.get_document(reopened.epoch, "msa-save", 1).unwrap().body, analysis);
+        assert_eq!(service.get_document(reopened.epoch, "msa-legacy", 1).unwrap().body, legacy_analysis);
+        service.database(reopened.epoch).unwrap().with_reader(reopened.epoch, |engine| {
+            assert_eq!(engine.get_dataset_meta("fixture")?.row_count, 12);
+            let actual = engine.get_dataset_meta("fixture")?;
+            assert_eq!(actual.col_count, 3);
+            Ok(())
+        }).unwrap();
+        let rows = crate::services::data_service::DataService::new(&state)
+            .query_table_window(&crate::models::table::TableWindowRequest {
+                dataset_id: "fixture".into(), start: 0, count: 20,
+                sort: None, filters: vec![], generation: 0,
+            }).unwrap();
+        assert_eq!(rows.rows.len(), 12);
+        service.close_enabled(reopened.epoch).unwrap();
+    }
+
+    #[test]
     fn project_v5_lifecycle_save_over_existing_default_filename() {
         let root = tempfile::tempdir().unwrap();
         let destination = root.path().join("Untitled Project.spprj");
