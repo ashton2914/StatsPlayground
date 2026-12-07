@@ -40,11 +40,12 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
         || !(s.tolerance_portion.is_finite()
             && s.tolerance_portion > 0.0
             && s.tolerance_portion <= 1.0)
-        || !(s.convergence_limit.is_finite()
-            && s.convergence_limit > 0.0
-            && s.convergence_limit < 1.0)
-        || s.max_iterations == 0
-        || s.max_iterations > 10000
+        || (s.estimator == MsaEstimator::Reml
+            && (!(s.convergence_limit.is_finite()
+                && s.convergence_limit > 0.0
+                && s.convergence_limit < 1.0)
+                || s.max_iterations == 0
+                || s.max_iterations > 10000))
     {
         return Err(invalid(
             "Invalid MSA confidence, sigma, tolerance portion or convergence settings",
@@ -99,6 +100,31 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
         d.study,
         MsaStudy::Crossed | MsaStudy::Advanced | MsaStudy::Expanded | MsaStudy::Destructive
     );
+    if s.estimator == MsaEstimator::AverageRange && (s.calculation_mode.is_none() || !gauge) {
+        return Err(invalid(
+            "Average-and-Range requires the explicit gauge dispersionMethodV1 workflow",
+        ));
+    }
+    if gauge && s.calculation_mode.is_some() {
+        match s.chart_dispersion_type {
+            MsaChartDispersionType::Range => {
+                if s.estimator != MsaEstimator::AverageRange
+                    || !matches!(d.study, MsaStudy::Crossed | MsaStudy::Advanced)
+                    || s.model != MsaModel::Crossed
+                    || r.third.is_some()
+                {
+                    return Err(range_invalid());
+                }
+            }
+            MsaChartDispersionType::StandardDeviation => {
+                if s.estimator == MsaEstimator::AverageRange {
+                    return Err(invalid(
+                        "Standard Deviation requires bounded REML or applicable ANOVA/EMS",
+                    ));
+                }
+            }
+        }
+    }
     if (!gauge
         && d.study != MsaStudy::Attribute
         && (r.part.is_some() || r.operator.is_some() || r.third.is_some()))
@@ -204,6 +230,11 @@ impl<'a> MsaService<'a> {
             }
             read_rows(&db, &request)?
         };
+        if request.definition.settings.estimator == MsaEstimator::AverageRange
+            && !exclusions.is_empty()
+        {
+            return Err(range_invalid());
+        }
         let mut result = compute(&request, &rows)?;
         result.exclusions = exclusions;
         // Reject any overflow before it can become an ambiguous JSON null.
@@ -296,6 +327,9 @@ fn read_rows(
             })
         });
         if let Some(reason) = bad {
+            if d.settings.estimator == MsaEstimator::AverageRange {
+                return Err(range_invalid());
+            }
             if d.settings.missing_policy == "error" {
                 return Err(invalid(format!("MSA row {id}: {reason}")));
             }
@@ -386,6 +420,12 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         request_fingerprint: request.request_fingerprint.clone(),
         study: request.definition.study.clone(),
         estimator: String::new(),
+        calculation_mode: request.definition.settings.calculation_mode,
+        model: matches!(
+            request.definition.study,
+            MsaStudy::Crossed | MsaStudy::Advanced | MsaStudy::Expanded | MsaStudy::Destructive
+        )
+        .then(|| request.definition.settings.model.clone()),
         observations: rows.len(),
         metrics: vec![],
         components: vec![],
@@ -1124,6 +1164,9 @@ pub(crate) fn dispersion(d: &MsaDefinition, rows: &[MsaRow]) -> Result<MsaDisper
 }
 
 fn gauge(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<(), AppError> {
+    if d.settings.estimator == MsaEstimator::AverageRange {
+        return average_range(d, rows, out);
+    }
     if rows.len() > 500 {
         return Err(invalid(
             "Dense MSA mixed models currently support at most 500 retained observations",
@@ -1246,6 +1289,146 @@ fn gauge(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<()
         out.warnings
             .push("destructiveReplicatesMustBeHomogeneousSubsamples".into());
     }
+    Ok(())
+}
+
+fn range_invalid() -> AppError {
+    invalid("msa.rangeRequiresBalancedCrossed: Range requires complete balanced two-factor crossed repeats without missing observations; switch to Standard Deviation for nested, expanded, incomplete or unbalanced designs")
+}
+
+// Normal-range moments, independently integrated from the joint normal min/max
+// density to avoid rounding/typographical errors in published five-place tables.
+// Gruska/MSA-workgroup: d2*(g,m)^2=d2(m)^2+Var(W_m)/g. See docs/msa.md.
+fn range_constant(groups: usize, size: usize) -> Result<f64, AppError> {
+    const MOMENTS: [(f64, f64); 19] = [
+        (1.128379167096, 0.726760455264),
+        (1.692568750643, 0.789197711231),
+        (2.058750746008, 0.774062473757),
+        (2.325928947281, 0.746637600933),
+        (2.534412721223, 0.719171309229),
+        (2.704356751214, 0.694231131308),
+        (2.847200612091, 0.672123671653),
+        (2.970026324418, 0.652596215141),
+        (3.077505461670, 0.635289776156),
+        (3.172872703816, 0.619864311731),
+        (3.258455279744, 0.606028527721),
+        (3.335980354098, 0.593541124401),
+        (3.406763108200, 0.582204244455),
+        (3.471826889882, 0.571855726450),
+        (3.531982786110, 0.562362142561),
+        (3.587883961765, 0.553613057213),
+        (3.640063757937, 0.545516448692),
+        (3.688963023208, 0.537995104267),
+        (3.734950119597, 0.530983790419),
+    ];
+    if groups == 0 || !(2..=20).contains(&size) {
+        return Err(invalid("msa.rangeConstantsUnsupported: Average-and-Range supports 2–20 parts, operators and trials; switch to Standard Deviation for larger designs"));
+    }
+    // Two- and three-observation moments have exact analytic values.
+    let (d2, var) = if size == 2 {
+        (
+            2.0 / std::f64::consts::PI.sqrt(),
+            2.0 - 4.0 / std::f64::consts::PI,
+        )
+    } else if size == 3 {
+        let pi = std::f64::consts::PI;
+        (3.0 / pi.sqrt(), 2.0 + (3.0 * 3.0_f64.sqrt() - 9.0) / pi)
+    } else {
+        MOMENTS[size - 2]
+    };
+    Ok((d2 * d2 + var / groups as f64).sqrt())
+}
+
+fn data_range(values: &[f64]) -> f64 {
+    values.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+        - values.iter().copied().fold(f64::INFINITY, f64::min)
+}
+
+fn average_range(
+    d: &MsaDefinition,
+    rows: &[MsaRow],
+    out: &mut MsaResponse,
+) -> Result<(), AppError> {
+    let mut cells: BTreeMap<(&str, &str), Vec<f64>> = BTreeMap::new();
+    let mut ops: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    let mut parts: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    for r in rows {
+        if r.part.is_empty() || r.operator.is_empty() || !r.third.is_empty() {
+            return Err(range_invalid());
+        }
+        cells.entry((&r.operator, &r.part)).or_default().push(r.y);
+        ops.entry(&r.operator).or_default().push(r.y);
+        parts.entry(&r.part).or_default().push(r.y);
+    }
+    let repeats = cells.values().next().map(Vec::len).unwrap_or(0);
+    if parts.len() < 2
+        || ops.len() < 2
+        || repeats < 2
+        || cells.len() != parts.len() * ops.len()
+        || cells.values().any(|v| v.len() != repeats)
+    {
+        return Err(range_invalid());
+    }
+    let ev = mean(&cells.values().map(|v| data_range(v)).collect::<Vec<_>>())
+        / range_constant(cells.len(), repeats)?;
+    let operator_range = data_range(&ops.values().map(|v| mean(v)).collect::<Vec<_>>());
+    let av2 = ((operator_range / range_constant(1, ops.len())?).powi(2)
+        - ev.powi(2) / (parts.len() * repeats) as f64)
+        .max(0.0);
+    let pv = data_range(&parts.values().map(|v| mean(v)).collect::<Vec<_>>())
+        / range_constant(1, parts.len())?;
+    let rr = ev * ev + av2;
+    let total = rr + pv * pv;
+    out.estimator = "averageRange".into();
+    out.dispersion = Some(dispersion(d, rows)?);
+    for (name, value) in [
+        ("operator", av2),
+        ("repeatability", ev * ev),
+        ("reproducibility", av2),
+        ("gaugeRR", rr),
+        ("partVariation", pv * pv),
+        ("totalVariation", total),
+    ] {
+        component(out, name, value, total, &d.settings);
+    }
+    metric(
+        out,
+        "distinctCategories",
+        ratio(pv, rr.sqrt()).map(|v| (1.41 * v).floor()),
+    );
+    metric(
+        out,
+        "gaugeRRPercent",
+        ratio(100.0 * rr.sqrt(), total.sqrt()),
+    );
+    metric(
+        out,
+        "gaugeRRTolerancePercent",
+        d.settings
+            .tolerance
+            .and_then(|v| ratio(100.0 * d.settings.sigma_multiplier * rr.sqrt(), v)),
+    );
+    metric(
+        out,
+        "gaugeRRHistoricalPercent",
+        d.settings
+            .historical_sigma
+            .and_then(|v| ratio(100.0 * rr.sqrt(), v)),
+    );
+    out.points = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| MsaPoint {
+            row_id: r.id.clone(),
+            x: i as f64 + 1.0,
+            y: r.y,
+            group: r.operator.clone(),
+            fitted: None,
+            lower: None,
+            upper: None,
+        })
+        .collect();
+    out.warnings.push("averageRangeConvention".into());
     Ok(())
 }
 

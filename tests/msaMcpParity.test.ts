@@ -5,7 +5,7 @@ import type { ApplicationCommand, ApplicationCommandRegistry } from "@/applicati
 import { createApplicationCommandBridge } from "@/services/applicationCommandBridge";
 import type { AnalysisDocument } from "@/types/analysis";
 import type { DatasetMeta } from "@/types/data";
-import { createMsaDefinition, type MsaRequest } from "@/types/msa";
+import { createMsaDefinition, withMsaDispersion, type MsaRequest } from "@/types/msa";
 
 const dataset:DatasetMeta={id:"msa-data",name:"Shareable fixture",sourcePath:null,sourceType:"manual",generation:4,rowCount:3,colCount:1,createdAt:"now",updatedAt:"now"};
 type Command=ApplicationCommand<ApplicationCommandRegistry>;
@@ -14,7 +14,7 @@ definition.study="crossed";definition.roles.part={name:"Part",type:"nominal"};de
 const commands:Command[]=[
   {type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:dataset.id,draft:{name:"Reference gauge",definition}}},
   {type:"analysis.run",input:{analysisId:"msa-1"}},
-  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:1,draft:{definition:{...definition,settings:{...definition.settings,chartDispersionType:"standardDeviation"}}}}},
+  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:1,draft:{definition:withMsaDispersion(definition,"range")}}},
   {type:"analysis.run",input:{analysisId:"msa-1"}},
 ];
 function scenario() {
@@ -28,7 +28,8 @@ function scenario() {
     activateAnalysis:()=>{},markDirty:()=>{},recordAction:()=>{},
     executionRuntime:{getDatasetGeneration:async()=>4,runMsa:async(request)=>{
       requests.push(request);const {definition,...identity}=request;
-      return {...identity,study:definition.study,estimator:"sampleStandardDeviation",observations:3,iterations:0,convergenceScore:null,
+      return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,model:definition.settings.model,
+        estimator:definition.settings.estimator==="averageRange"?"averageRange":"boundedREML",observations:3,iterations:0,convergenceScore:null,
         components:[],agreements:[],points:[],dispersion:{chartType:definition.settings.chartDispersionType??"range",average:2,subgroups:[{operator:"A",part:"P",third:null,count:3,value:2,unavailableReason:null}]},warnings:[],exclusions:[],
         metrics:[{code:"cg",value:definition.settings.tolerance!/30,unavailableReason:null}]};
     }},
@@ -57,8 +58,10 @@ for(const [index,command]of commands.entries()){
 }
 assert.deepEqual(mcp.requests,ui.requests,"The Rust-bound compute request must be identical across UI and broker transport");
 assert.equal(mcp.requests[1]?.configRevision,2);
-assert.equal(mcp.requests[0]?.definition.settings.chartDispersionType,"range");
-assert.equal(mcp.requests[1]?.definition.settings.chartDispersionType,"standardDeviation");
+assert.equal(mcp.requests[0]?.definition.settings.chartDispersionType,"standardDeviation");
+assert.equal(mcp.requests[1]?.definition.settings.chartDispersionType,"range");
+assert.equal(mcp.requests[1]?.definition.settings.estimator,"averageRange");
+assert.equal(mcp.requests[1]?.definition.settings.calculationMode,"dispersionMethodV1");
 assert.deepEqual(JSON.parse(JSON.stringify(mcp.documents())),ui.documents());
 assert.equal("result" in mcp.documents()[0]!,false);
 await lease.dispose();await ui.runtime.shutdown();await mcp.runtime.shutdown();

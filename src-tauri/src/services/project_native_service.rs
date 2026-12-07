@@ -1553,14 +1553,14 @@ mod tests {
 
     #[test]
     fn msa_native_catalog_draft_save_and_reopen_preserve_analysis_and_rows() {
-        let root = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir_in(".").unwrap();
         let state = AppState::new().unwrap();
         let service = NativeProjectService::new(&state);
         let draft = service.create_draft_enabled(&root.path().join("drafts")).unwrap();
         let examples: serde_json::Value = serde_json::from_str(include_str!(
             "../../../built-in-skills/sp-msa-analyze/references/examples.json"
         )).unwrap();
-        let mut analysis = serde_json::json!({
+        let analysis = serde_json::json!({
             "schemaVersion":1,"documentType":"analysis","analysisKind":"msa",
             "id":"msa-save","name":"Gauge","configRevision":1,
             "source":{"datasetId":"fixture"},
@@ -1568,11 +1568,12 @@ mod tests {
             "presentation":{"schemaVersion":1,"layout":"msa-v1"},
             "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
         });
-        analysis["definition"]["settings"]["chartDispersionType"] = serde_json::json!("standardDeviation");
         let mut legacy_analysis = analysis.clone();
         legacy_analysis["id"] = serde_json::json!("msa-legacy");
         legacy_analysis["name"] = serde_json::json!("Legacy gauge");
         legacy_analysis["definition"]["settings"].as_object_mut().unwrap().remove("chartDispersionType");
+        legacy_analysis["definition"]["settings"].as_object_mut().unwrap().remove("calculationMode");
+        legacy_analysis["definition"]["settings"]["estimator"] = serde_json::json!("reml");
         service.database(draft.epoch).unwrap().with_engine(|engine| {
             engine.seed_benchmark_table("fixture", "Synthetic gauge", 12, 3)?;
             let catalog = ProjectCatalog::new(engine);

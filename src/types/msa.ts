@@ -13,8 +13,9 @@ export interface MsaRoles {
 }
 export interface MsaSettings {
   model: MsaModel;
-  estimator: "reml" | "ems";
+  estimator: "reml" | "ems" | "averageRange";
   chartDispersionType?: MsaChartDispersionType;
+  calculationMode?: "dispersionMethodV1";
   confidenceLevel: number;
   sigmaMultiplier: number;
   tolerance: number | null;
@@ -44,6 +45,8 @@ export interface MsaRequest {
 export interface MsaResponse extends Omit<MsaRequest, "definition"> {
   study: MsaStudy;
   estimator: string;
+  calculationMode?: MsaSettings["calculationMode"];
+  model?: MsaModel;
   observations: number;
   iterations: number;
   convergenceScore: number | null;
@@ -64,12 +67,32 @@ export interface MsaResponse extends Omit<MsaRequest, "definition"> {
 }
 export const MSA_STUDIES: readonly MsaStudy[] = ["crossed", "advanced", "expanded", "attribute", "linearityBias", "stability", "destructive", "typeI"];
 export const MSA_MODELS: readonly MsaModel[] = ["main", "crossed", "twoFactorInteractions", "nested", "crossedThenNested", "nestedThenCrossed"];
+export const MSA_CATEGORIES = ["grr", "attribute", "linearityBias", "stability", "destructive", "typeI"] as const;
+export type MsaCategory = typeof MSA_CATEGORIES[number];
+export function msaCategory(study: MsaStudy): MsaCategory {
+  return ["crossed", "advanced", "expanded"].includes(study) ? "grr" : study as MsaCategory;
+}
+export function msaEmsApplicable(definition: MsaDefinition): boolean {
+  return definition.study !== "expanded" && !definition.roles.third
+    && ["crossed", "nested"].includes(definition.settings.model);
+}
+/** Explicit method edits opt in; unrelated edits must never call this conversion. */
+export function withMsaDispersion(definition: MsaDefinition, dispersion: MsaChartDispersionType): MsaDefinition {
+  const range = dispersion === "range";
+  return {
+    ...definition,
+    settings: {
+      ...definition.settings, calculationMode: "dispersionMethodV1", chartDispersionType: dispersion,
+      estimator: range ? "averageRange" : definition.settings.estimator === "averageRange" ? "reml" : definition.settings.estimator,
+    },
+  };
+}
 export function createMsaDefinition(response: FieldRef): MsaDefinition {
   return {
     kind: "msa", study: "crossed",
     roles: { response, part: null, operator: null, third: null, reference: null, order: null },
     settings: {
-      model: "crossed", estimator: "reml", chartDispersionType: "range", confidenceLevel: 0.95, sigmaMultiplier: 6,
+      model: "crossed", estimator: "reml", chartDispersionType: "standardDeviation", calculationMode: "dispersionMethodV1", confidenceLevel: 0.95, sigmaMultiplier: 6,
       tolerance: null, referenceValue: null, tolerancePortion: 0.2, historicalSigma: null,
       maxIterations: 200, convergenceLimit: 0.000001, missingPolicy: "exclude",
     },

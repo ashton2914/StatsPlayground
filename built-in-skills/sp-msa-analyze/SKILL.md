@@ -18,6 +18,8 @@ agent or service is involved. Compute statistics only through Rust execution.
 3. Confirm study/design and settings before interpreting results. The application
    choices (confidence 0.95, study multiplier 6, Type I tolerance portion 0.2,
    bounded REML) are explicit, not a claim about JMP's default settings.
+   UI categories are GR&R (crossed/advanced/expanded underneath), Attribute R&R,
+   Linearity Study, Stability Analysis, Destructive Testing MSA (Nested), Type I.
 4. Use full tolerance USL−LSL only when supplied. Do not invent tolerance,
    reference or historical process sigma. An absent optional value stays null.
 
@@ -41,7 +43,13 @@ Factor order is **A=operator, B=part, C=third**. Expanded model effect sets:
 `nestedThenCrossed`: A,B(A),C,A*C,C*B(A).
 Nested IDs must uniquely identify their parent, not reused local labels.
 
-Gauge studies use explicit `estimator:"reml"` or `"ems"`. EMS supports only
+New definitions set `calculationMode:"dispersionMethodV1"` and default to
+`chartDispersionType:"standardDeviation", estimator:"reml"`. Gauge SD offers
+all six models, not only the initial crossed choice; the mixed three-factor
+models require `study:"expanded"` and a third role. Destructive permits only
+SD/nested. Other study categories do not have gauge method selectors.
+
+SD gauge studies use explicit `estimator:"reml"` or `"ems"`. EMS supports only
 balanced two-factor crossed/nested models with nonnegative estimates. Negative
 EMS estimates, failed REML convergence, confounding and invalid designs return
 errors, never silently switch to ANOVA. Dense REML currently supports ≤500 rows.
@@ -49,9 +57,23 @@ Unequal replication is supported by REML; missing factor-level combinations in
 crossed designs are rejected. Bayesian/vendor automatic method selection and
 variance-component confidence intervals are not implemented.
 
-For gauge studies, set `settings.chartDispersionType` to `"range"` or
-`"standardDeviation"` when requested. Omission retains compatibility and means
-Range. This chart selection does not change REML/EMS or add EMP. Inspect
+For explicit new gauge Range methods, set
+`calculationMode:"dispersionMethodV1", chartDispersionType:"range",
+estimator:"averageRange"` and a two-factor crossed model. Require complete
+balanced repeats, 2–20 parts/operators/trials, no missing observations.
+Reject nested/expanded/unbalanced Range; require switching to SD, never fall
+back or silently change the design. Average-and-Range uses finite-g
+`D(g,m)=sqrt(d2(m)^2+Var(normal range_m)/g)`: EV=mean cell range/D(parts*operators,trials),
+AV²=max(0,(operator-mean range/D(1,operators))²−EV²/(parts*trials)),
+PV=part-mean range/D(1,parts), GRR²=EV²+AV², TV²=GRR²+PV².
+No interaction, BLUP, EMP or full JMP parity is claimed. See `docs/msa.md`
+for public Minitab/SAS and MSA-workgroup references and constant precision.
+
+Legacy definitions **omit calculationMode**, retaining the old chart-only
+REML/EMS semantics. An omitted chart type means Range. Do not opt old analyses
+in while changing unrelated settings/roles/name. Only explicit method selection
+converts them. Verify returned workflow/model/executed estimator identity.
+Inspect
 `dispersion.subgroups`: each is a part/operator/(expanded third-factor)
 combination, with actual count and range or sample SD (n−1). Singleton groups
 have a null value and explicit reason, not zero; the average excludes them.
@@ -77,7 +99,8 @@ column names, IDs and settings; examples are illustrations, not user data.
         "part":null,"operator":null,"third":null,"reference":null,"order":null
       },
       "settings": {
-        "model":"main","estimator":"reml","confidenceLevel":0.95,
+        "model":"main","estimator":"reml","calculationMode":"dispersionMethodV1",
+        "chartDispersionType":"standardDeviation","confidenceLevel":0.95,
         "sigmaMultiplier":6,"tolerance":null,"referenceValue":10,
         "tolerancePortion":0.2,"historicalSigma":null,
         "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"

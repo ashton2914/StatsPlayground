@@ -1,4 +1,5 @@
 use super::msa_service::*;
+use crate::engine::duckdb_engine::DuckDbEngine;
 use crate::models::msa::*;
 
 fn field(name: &str, numeric: bool) -> MsaField {
@@ -39,6 +40,7 @@ fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
                 model,
                 estimator: MsaEstimator::Reml,
                 chart_dispersion_type: MsaChartDispersionType::Range,
+                calculation_mode: None,
                 confidence_level: 0.95,
                 sigma_multiplier: 6.0,
                 tolerance: Some(30.0),
@@ -51,6 +53,256 @@ fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
             },
         },
     }
+}
+
+fn range_request() -> MsaRequest {
+    let mut req = request(MsaStudy::Crossed, MsaModel::Crossed);
+    req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
+    req.definition.settings.estimator = MsaEstimator::AverageRange;
+    req
+}
+
+fn range_rows(operator_shift: f64, part_shift: f64, noise: f64) -> Vec<MsaRow> {
+    let mut rows = vec![];
+    for (a, op) in ["a", "b"].iter().enumerate() {
+        for (b, part) in ["p", "q"].iter().enumerate() {
+            for error in [-noise, noise] {
+                rows.push(row(
+                    10.0 + a as f64 * operator_shift + b as f64 * part_shift + error,
+                    part,
+                    op,
+                    rows.len() + 1,
+                ));
+            }
+        }
+    }
+    rows
+}
+
+#[test]
+fn msa_average_range_independent_known_answer_and_finite_operator_correction() {
+    let req = range_request();
+    let out = compute(&req, &range_rows(4.0, 10.0, 1.0)).unwrap();
+    // For N=2, E(R)=2/sqrt(pi), Var(R)=2-4/pi. Four independent
+    // ranges of 2 give EV²=4/(1/2+3/pi); operator R=4, part R=10.
+    let ev2 = 4.0 / (0.5 + 3.0 / std::f64::consts::PI);
+    let av2 = 8.0 - ev2 / 4.0;
+    let rr = ev2 + av2;
+    let total = rr + 50.0;
+    for (name, expected) in [
+        ("repeatability", ev2),
+        ("reproducibility", av2),
+        ("partVariation", 50.0),
+        ("gaugeRR", rr),
+        ("totalVariation", total),
+    ] {
+        let actual = out.components.iter().find(|c| c.source == name).unwrap();
+        near(actual.variance, expected, 1e-12);
+        near(
+            actual.contribution_percent.unwrap(),
+            100.0 * expected / total,
+            1e-12,
+        );
+        near(
+            actual.study_percent.unwrap(),
+            100.0 * (expected / total).sqrt(),
+            1e-12,
+        );
+    }
+    near(
+        value(&out, "gaugeRRPercent"),
+        100.0 * (rr / total).sqrt(),
+        1e-12,
+    );
+    near(
+        value(&out, "distinctCategories"),
+        (1.41 * (50.0 / rr).sqrt()).floor(),
+        1e-12,
+    );
+    assert_eq!(out.estimator, "averageRange");
+    assert_eq!(
+        out.calculation_mode,
+        req.definition.settings.calculation_mode
+    );
+    assert_eq!(out.model, Some(MsaModel::Crossed));
+    assert_eq!(out.iterations, 0);
+    assert!(out.convergence_score.is_none());
+    assert!(out
+        .points
+        .iter()
+        .all(|p| p.fitted.is_none() && p.group != "residuals"));
+}
+
+#[test]
+fn msa_average_range_boundaries_and_small_three_level_constants() {
+    let req = range_request();
+    for (shift, noise, expected_repeatability) in
+        [(0.0, 1.0, true), (4.0, 0.0, false), (0.0, 0.0, false)]
+    {
+        let out = compute(&req, &range_rows(shift, 0.0, noise)).unwrap();
+        let repeat = out
+            .components
+            .iter()
+            .find(|c| c.source == "repeatability")
+            .unwrap();
+        assert_eq!(repeat.variance > 0.0, expected_repeatability);
+        let av = out
+            .components
+            .iter()
+            .find(|c| c.source == "reproducibility")
+            .unwrap();
+        if shift == 0.0 {
+            assert_eq!(av.variance, 0.0);
+            assert!(av.boundary);
+        }
+        if shift == 0.0 && noise == 0.0 {
+            assert!(out
+                .components
+                .iter()
+                .all(|c| c.variance == 0.0 && c.contribution_percent.is_none()));
+            assert!(out
+                .metrics
+                .iter()
+                .find(|m| m.code == "gaugeRRPercent")
+                .unwrap()
+                .value
+                .is_none());
+        }
+        if noise == 0.0 && shift == 0.0 {
+            assert!(out
+                .metrics
+                .iter()
+                .find(|m| m.code == "distinctCategories")
+                .unwrap()
+                .value
+                .is_none());
+        }
+    }
+    // Exact E(R_3²)=2+3sqrt(3)/pi checks the independently tabulated
+    // three-level moments through an actual study, not a copied constant.
+    let mut rows = vec![];
+    for a in 0..3 {
+        for b in 0..3 {
+            for noise in [-1.0, 0.0, 1.0] {
+                rows.push(row(
+                    10.0 * b as f64 + 4.0 * a as f64 + noise,
+                    &format!("p{b}"),
+                    &format!("o{a}"),
+                    rows.len() + 1,
+                ));
+            }
+        }
+    }
+    let out = compute(&req, &rows).unwrap();
+    let pv = out
+        .components
+        .iter()
+        .find(|c| c.source == "partVariation")
+        .unwrap();
+    near(
+        pv.variance,
+        400.0 / (2.0 + 3.0 * 3.0_f64.sqrt() / std::f64::consts::PI),
+        1e-10,
+    );
+}
+
+#[test]
+fn msa_average_range_rejects_invalid_designs_and_never_falls_back() {
+    let req = range_request();
+    let rows = range_rows(4.0, 10.0, 1.0);
+    let mut unbalanced = rows.clone();
+    unbalanced.pop();
+    let mut incomplete = rows.clone();
+    incomplete.retain(|r| !(r.operator == "a" && r.part == "p"));
+    let mut missing = rows.clone();
+    missing[0].part.clear();
+    for data in [unbalanced, incomplete, missing] {
+        assert!(compute(&req, &data)
+            .unwrap_err()
+            .to_string()
+            .contains("rangeRequiresBalancedCrossed"));
+    }
+    for (study, model) in [
+        (MsaStudy::Advanced, MsaModel::Main),
+        (MsaStudy::Advanced, MsaModel::Nested),
+        (MsaStudy::Destructive, MsaModel::Nested),
+        (MsaStudy::Expanded, MsaModel::Crossed),
+    ] {
+        let mut bad = req.clone();
+        bad.definition.study = study;
+        bad.definition.settings.model = model;
+        assert!(compute(&bad, &rows)
+            .unwrap_err()
+            .to_string()
+            .contains("rangeRequiresBalancedCrossed"));
+    }
+    let large = (0..21)
+        .flat_map(|i| {
+            range_rows(4.0, 10.0, 1.0).into_iter().map(move |mut r| {
+                r.part = format!("p{i}-{}", r.part);
+                r
+            })
+        })
+        .collect::<Vec<_>>();
+    assert!(compute(&req, &large)
+        .unwrap_err()
+        .to_string()
+        .contains("rangeConstantsUnsupported"));
+    let mut no_identity = req.clone();
+    no_identity.definition.settings.calculation_mode = None;
+    assert!(compute(&no_identity, &rows).is_err());
+    let mut mismatch = req.clone();
+    mismatch.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    assert!(compute(&mismatch, &rows).is_err());
+    mismatch.definition.settings.estimator = MsaEstimator::Reml;
+    mismatch.definition.settings.chart_dispersion_type = MsaChartDispersionType::Range;
+    assert!(compute(&mismatch, &rows).is_err());
+}
+
+#[test]
+fn msa_average_range_rejects_missing_database_rows_under_both_policies() {
+    let state = crate::state::AppState::new().unwrap();
+    let mut req = range_request();
+    {
+        let db = state.db.lock().unwrap();
+        db.create_empty_table(
+            &req.dataset_id,
+            "Synthetic range study",
+            &["y".into(), "part".into(), "op".into()],
+            &["DOUBLE".into(), "VARCHAR".into(), "VARCHAR".into()],
+        )
+        .unwrap();
+        let table =
+            DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(&req.dataset_id));
+        let sql = format!("INSERT INTO {table} (_row_id,y,part,op) VALUES ($1,$2,$3,$4)");
+        for (i, r) in range_rows(4.0, 10.0, 1.0).iter().enumerate() {
+            db.conn()
+                .execute(
+                    &sql,
+                    duckdb::params![i as i64 + 1, r.y, &r.part, &r.operator],
+                )
+                .unwrap();
+        }
+        db.conn()
+            .execute(&sql, duckdb::params![9_i64, Option::<f64>::None, "p", "a"])
+            .unwrap();
+    }
+    let service = MsaService::new(&state);
+    for policy in ["exclude", "error"] {
+        req.definition.settings.missing_policy = policy.into();
+        assert!(service
+            .run(req.clone())
+            .unwrap_err()
+            .to_string()
+            .contains("rangeRequiresBalancedCrossed"));
+    }
+    req.definition.settings.calculation_mode = None;
+    req.definition.settings.estimator = MsaEstimator::Reml;
+    req.definition.settings.missing_policy = "exclude".into();
+    let legacy = service.run(req).unwrap();
+    assert_eq!(legacy.estimator, "boundedREML");
+    assert_eq!(legacy.exclusions.len(), 1);
+    assert!(legacy.calculation_mode.is_none());
 }
 
 #[test]
@@ -296,6 +548,8 @@ fn msa_expanded_balanced_crossed_models_match_orthogonal_mean_squares() {
         ),
     ] {
         let mut req = request(MsaStudy::Expanded, model);
+        req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
+        req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
         req.definition.roles.third = Some(field("third", false));
         let out = compute(&req, &rows).unwrap();
         for (source, v) in expected {
@@ -393,6 +647,8 @@ fn msa_expanded_hierarchical_models_match_balanced_expected_mean_squares() {
             }
         }
         let mut req = request(MsaStudy::Expanded, model);
+        req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
+        req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
         req.definition.roles.third = Some(field("third", false));
         let out = compute(&req, &rows).unwrap();
         for (source, v) in expected {
@@ -494,6 +750,8 @@ fn msa_type_i_public_formula_known_answer_and_zero_variation() {
 #[test]
 fn msa_crossed_ems_reml_match_independent_mean_square_fixture() {
     let mut req = request(MsaStudy::Crossed, MsaModel::Crossed);
+    req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
     req.definition.settings.estimator = MsaEstimator::Ems;
     let ems = compute(&req, &crossed()).unwrap();
     for (name, expected) in [
@@ -545,6 +803,8 @@ fn msa_nested_destructive_known_mean_squares() {
         }
     }
     let mut req = request(MsaStudy::Destructive, MsaModel::Nested);
+    req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
     req.definition.settings.estimator = MsaEstimator::Ems;
     let result = compute(&req, &rows).unwrap();
     near(result.components[0].variance, 292.0 / 6.0, 1e-10);

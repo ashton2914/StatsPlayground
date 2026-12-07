@@ -16,7 +16,7 @@ const document=createMsaDocument("msa-1","Reference gauge",{sourceDatasetId:"dat
 const dataset:DatasetMeta={id:"data-1",name:"Shareable fixture",sourcePath:null,sourceType:"manual",rowCount:3,colCount:1,generation:4,createdAt:"2026-12-07",updatedAt:"2026-12-07"};
 function response(request:MsaRequest):MsaResponse {
   const {definition,...identity}=request;
-  return {...identity,study:definition.study,estimator:"sampleStandardDeviation",observations:3,metrics:[{code:"cg",value:1,unavailableReason:null}],
+  return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,estimator:"sampleStandardDeviation",observations:3,metrics:[{code:"cg",value:1,unavailableReason:null}],
     components:[],agreements:[],points:[],dispersion:null,exclusions:[],warnings:[],iterations:0,convergenceScore:null};
 }
 const req=analysisExecutors.msa.createRequest(document,4);
@@ -54,17 +54,21 @@ const created=await analysisCreateAdapters.msa.create(analysisCommandFixtures.ms
 assert.equal(created.analysisKind,"msa");assert.equal(created.presentation.layout,"msa-v1");
 const legacyDefinition=structuredClone(definition);
 delete legacyDefinition.settings.chartDispersionType;
+delete legacyDefinition.settings.calculationMode;
 const legacyDocument=createMsaDocument("legacy","Legacy",{sourceDatasetId:"data-1",definition:legacyDefinition});
 assert.equal(analysisExecutors.msa.createRequest(legacyDocument,4).definition.settings.chartDispersionType,undefined);
-const sdDocument={...document,definition:{...definition,settings:{...definition.settings,chartDispersionType:"standardDeviation" as const}}};
+const sdDocument={...document,definition:{...definition,settings:{...definition.settings,chartDispersionType:"range" as const}}};
 assert.notEqual(analysisExecutors.msa.fingerprint(sdDocument),analysisExecutors.msa.fingerprint(document));
 const gaugeDefinition=createMsaDefinition({name:"Measurement",type:"continuous"});
 gaugeDefinition.roles.part={name:"Part",type:"nominal"};gaugeDefinition.roles.operator={name:"Operator",type:"nominal"};
 const gaugeDocument=createMsaDocument("gauge","Gauge",{sourceDatasetId:"data-1",definition:gaugeDefinition});
 const gaugeRequest=analysisExecutors.msa.createRequest(gaugeDocument,4);
-const gaugeResponse={...response(gaugeRequest),dispersion:{chartType:"range" as const,average:0,subgroups:[]}};
+const gaugeResponse={...response(gaugeRequest),model:gaugeDefinition.settings.model,estimator:"boundedREML",dispersion:{chartType:"standardDeviation" as const,average:0,subgroups:[]}};
 assert.equal(analysisExecutors.msa.responseMatches(gaugeResponse,gaugeRequest),true);
-assert.equal(analysisExecutors.msa.responseMatches({...gaugeResponse,dispersion:{...gaugeResponse.dispersion,chartType:"standardDeviation"}},gaugeRequest),false);
+assert.equal(analysisExecutors.msa.responseMatches({...gaugeResponse,dispersion:{...gaugeResponse.dispersion,chartType:"range"}},gaugeRequest),false);
+assert.equal(analysisExecutors.msa.responseMatches({...gaugeResponse,calculationMode:undefined},gaugeRequest),false);
+assert.equal(analysisExecutors.msa.responseMatches({...gaugeResponse,model:"main"},gaugeRequest),false);
+assert.equal(analysisExecutors.msa.responseMatches({...gaugeResponse,estimator:"averageRange"},gaugeRequest),false);
 const embed=resolveReportDependency({kind:"msa",documentId:document.id},{datasets:[dataset],analyses:[document]});
 assert.equal(embed.status,"resolved");
 const parsed=parseReportMarkdown(`{{sp-embed kind="msa" id="${document.id}"}}`);
@@ -75,6 +79,9 @@ assert.equal(schema.properties?.analysisKind.const,"msa");
 const settingsSchema=schema.properties?.draft.properties?.definition.properties?.settings;
 assert.deepEqual(settingsSchema?.properties?.chartDispersionType.enum,["range","standardDeviation"]);
 assert.equal(settingsSchema?.required?.includes("chartDispersionType"),false,"Legacy MCP definitions remain valid");
+assert.deepEqual(settingsSchema?.properties?.calculationMode.enum,["dispersionMethodV1"]);
+assert.equal(settingsSchema?.required?.includes("calculationMode"),false);
+assert.deepEqual(settingsSchema?.properties?.estimator.enum,["reml","ems","averageRange"]);
 for(const example of examples.examples) {
   assert.equal(example.analysisKind,"msa");
   const def=example.draft.definition;

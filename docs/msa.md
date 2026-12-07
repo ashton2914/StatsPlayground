@@ -8,6 +8,21 @@ the bundled `sp-msa-analyze` skill.
 
 ## Study models
 
+The Study dropdown has six categories: **GR&R**, **Attribute R&R (ARR)**,
+**Linearity Study**, **Stability Analysis**, **Destructive Testing MSA (Nested)**,
+and **Type I Gauge Study**. Crossed, advanced and expanded are dependent GR&R
+design choices, not separate top-level studies. The stored study identifiers
+remain unchanged for compatibility.
+
+Gauge input order is Study → Dispersion → applicable design/model/estimator →
+roles. Range uses Average-and-Range for a balanced two-factor crossed design.
+Standard Deviation exposes all six model choices below, with bounded REML for
+each and balanced two-factor ANOVA/EMS only for crossed/nested. The two mixed
+models automatically require the expanded design and a third role. Expanded
+can also be selected for three-factor main/crossed/interaction/nested models.
+Destructive exposes only SD with the nested model. Other categories have no
+dispersion/model/estimator controls.
+
 All gauge models have a constant fixed mean and independent normal random
 effects. A is operator, B is part, C is the optional third grouping factor.
 Crossed studies use A+B+A×B. Advanced exposes two-factor model choices.
@@ -49,15 +64,72 @@ Destructive studies require globally unique parts nested within operators.
 Replicates must be homogeneous subsamples of the same part/batch. Otherwise
 within-part heterogeneity is confounded with equipment repeatability.
 
-## Chart dispersion type
+## Dispersion-based methods and compatibility
 
-Continuous gauge studies (crossed, advanced, expanded and destructive) offer
-**Range** and **Standard Deviation** radio options. The choice changes the
-dispersion chart, not the selected REML/EMS GR&R estimator or its variance
-components. It is not exposed for attribute, linearity/bias, stability or Type I.
-Existing definitions without `settings.chartDispersionType` remain valid and use
-Range; newly created definitions explicitly record `"range"`. MCP create/update
-accept `"range"` or `"standardDeviation"` through the same typed settings.
+New definitions record `settings.calculationMode:"dispersionMethodV1"`, default
+to Standard Deviation with bounded REML, and couple gauge dispersion to the
+calculation. Selecting Range explicitly records `estimator:"averageRange"`;
+selecting SD requires `"reml"` or applicable `"ems"`. There is no third
+"Standard Device" option. REML iteration/convergence inputs are shown and
+validated only for REML. Invalid Range designs are rejected with an instruction
+to switch to SD, never silently normalized to another design or estimator.
+
+**Legacy definitions omit `calculationMode`.** They keep the earlier chart-only
+semantics, saved REML/EMS estimator and numerical results, even if their chart
+type is Range or omitted (omission means Range). Opening/submitting an editor,
+changing tolerance/roles, or renaming does not add the new identity. A visible
+legacy notice explains this. Only an explicit method/design/model/dispersion
+change or the conversion button opts in. Existing invalid/unbalanced Range
+charts remain valid legacy charts if their saved REML design was supported.
+Native/archive storage and MCP preserve the optional identity; request fencing
+checks returned workflow, model and executed estimator as well as chart type
+for explicit new gauge requests.
+
+### Average-and-Range convention
+
+This is a normal-error **Average-and-Range GR&R**, not EMP or a relabeled REML
+fit. The equations follow the public
+[Minitab Xbar/R variance formulas](https://support.minitab.com/en-us/minitab/help-and-how-to/quality-and-process-improvement/measurement-system-analysis/how-to/gage-study/crossed-gage-r-r-study/methods-and-formulas/gage-r-r-table/)
+and [SAS/QC Average and Range method](https://support.sas.com/documentation/cdl/en/qcug/66114/HTML/default/qcug_grr_sect017.htm).
+The exact finite-group convention is
+`D(g,m) = sqrt(d2(m)^2 + Var(W_m)/g)`, where `W_m` is the range of m
+independent standard normal observations. This is the d2* derivation in
+Gruska/MSA workgroup's *The d-two-star tables uncovered*, Table 1 and p.4
+([public text](https://pdfcoffee.com/the-d2star-table-exposed-gruska-pdf-free.html)).
+Use finite g throughout rather than SAS's large-g substitution. For m=2 and 3
+the moments are analytic: `d2(2)=2/sqrt(pi)`, `Var(W_2)=2−4/pi`,
+`d2(3)=3/sqrt(pi)`, `E(W_3²)=2+3*sqrt(3)/pi`.
+For m=4–20, use twelve-decimal moments independently integrated from the
+standard normal joint min/max density
+`m*(m−1)*phi(x)*phi(y)*(Phi(y)−Phi(x))^(m−2), x<y`.
+Integrating `(y−x)^k` gives moments k=1,2. Composite Simpson quadrature over
+[−9,9] with steps .03 and .015 agreed within 2e−12 for these sizes.
+This avoids small rounding/transcription errors in the old five-place table
+(notably d2(15)=3.471826889882, not 3.47193). These are deterministic normal
+moments, not simulated/fitted constants. This convention may differ slightly
+from rounded AIAG worksheet factors or a vendor's large-group approximation.
+
+For p parts, a operators and r trials per complete crossed cell:
+
+- `EV = mean(cell ranges) / D(p*a,r)`.
+- `AV² = max(0, (range(operator means)/D(1,a))² − EV²/(p*r))`.
+- `PV = range(part means)/D(1,p)` (no additional noise subtraction).
+- `GRR² = EV²+AV²`; `TV² = GRR²+PV²`.
+- Contribution percentages use squared values; study percentages use SD ratios.
+  Study variation is the configured multiplier times SD. Tolerance and
+  historical percentages use their explicit optional denominators.
+  ndc is `floor(1.41*PV/GRR)` where GRR>0, matching existing report convention.
+
+Only complete, balanced, two-factor crossed repeated designs with 2–20 parts,
+operators and trials are supported by these constants. Missing/nonfinite
+observations reject Range even under the exclusion policy. Nested, expanded,
+main-only, unequal replication and absent cells reject Range with no fallback.
+Zero operator estimates truncate to zero; zero repeatability/part/all variation
+are legitimate boundaries. Zero denominators produce unavailable ratios.
+Range does not estimate an interaction or produce REML convergence scores,
+BLUPs or fitted-residual diagnostics. This is not a full JMP parity claim.
+
+### Subgroup charts
 
 Rust groups retained measurements by operator and part, plus the third factor
 for every expanded model. Nested identifiers retain their parent context.
@@ -71,8 +143,9 @@ explicitly. Existing design validation still applies before plotting.
 
 This follows the subgroup-statistic semantics in JMP 19.2's public
 [Dispersion Chart](https://www.jmp.com/support/help/en/19.2/jmp/dispersion-chart.shtml)
-documentation. The launch documentation separately describes **EMP-specific**
-estimator coupling; EMP is not implemented here. This chart does not implement
+documentation. The launch documentation describes **EMP-specific**
+estimator coupling; the explicit workflow here implements Average-and-Range
+GR&R, not full EMP. This chart does not implement
 JMP's control-limit/shading or separator options and is not a full JMP chart
 parity claim.
 
@@ -120,6 +193,12 @@ The Rust `msa` tests use shareable synthetic fixtures with independent arithmeti
 
 - Crossed EMS: operator variance 16, part 13, interaction 5.75, residual 0.5;
   bounded REML must agree on this balanced interior solution.
+- Average-and-Range: 2 parts × 2 operators × 2 trials, operator offset 4,
+  part offset 10 and within-cell errors ±1. Independently,
+  `EV²=4/(1/2+3/pi)`, `AV²=8−EV²/4`, `PV²=50`.
+  Three-level part variation checks `E(W_3²)=2+3*sqrt(3)/pi`.
+  Tests cover finite operator correction, boundaries, missing/unbalanced/
+  incomplete/nested/expanded rejection, legacy solver invariance and identity.
 - Nested EMS: operator 292/6, part(operator) 3.75, residual 0.5.
 - Type I measurements 10,11,12, reference 10, Tol=30, p=.2, k=6:
   sample SD=1, bias=1, Cg=1, Cgk=2/3.

@@ -1,5 +1,18 @@
 {
   "msa": {
+    "categories": {"grr":"GR&R（量具重复性与再现性）","attribute":"属性 R&R (ARR)","linearityBias":"线性研究","stability":"稳定性分析","destructive":"破坏性测量系统分析（嵌套）","typeI":"I 型量具研究"},
+    "designLabel":"GR&R 设计",
+    "anovaEms":"平衡 ANOVA / EMS（两因子）",
+    "threeFactorsOnly":"仅限三因子",
+    "legacyWorkflow":"旧版仅图表定义：保留已保存的 REML / EMS 方法。编辑其他输入不会转换计算方法。",
+    "adoptWorkflow":"使用离散类型关联计算方法",
+    "methodCoupling":"极差使用均值与极差 GR&R。标准差使用所选随机效应模型及估计方法。",
+    "nestedSdOnly":"破坏性嵌套研究须使用标准差；不适用极差的均值与极差方法。",
+    "rangeDesign":"均值与极差：仅适用于完整平衡的两因子交叉重复设计（零件、操作者及次数均为 2–20）。不估计交互作用。其他设计请选择标准差。",
+    "rangeRequiresBalancedCrossed":"极差要求无缺失观测的完整平衡两因子交叉重复设计。不适用于嵌套、扩展或不平衡设计。请切换为标准差。",
+    "rangeConstantsUnsupported":"均值与极差常数仅支持 2–20 个零件、操作者及重复次数。更大设计请切换为标准差。",
+    "averageRange":"均值与极差 GR&R（有限组数 d2*）",
+    "averageRangeConvention":"假设独立正态误差；使用正态极差矩的有限组数 d2*。操作者方差扣除 EV²/(零件数×次数) 后截为非负；零件极差变异不另行校正。不估计交互作用或 BLUP，不是 EMP，也不声称厂商数值等价。",
     "title":"测量系统分析 (MSA)","qualityEngineering":"质量工程","studyLabel":"研究类型","name":"分析名称","method":"方法与假设","summary":"汇总统计","metric":"统计量","value":"数值","components":"变异分解","agreement":"属性一致性","observations":"有效观测数","iterations":"迭代次数","convergence":"收敛分数","running":"正在运行 MSA…","create":"应用","selectColumn":"选择列","noNumericResponse":"需要数值测量列。","modelLabel":"随机效应模型","estimator":"方差估计方法","reml":"有界 REML","ems":"平衡 EMS（两因子）","exclude":"排除缺失及非有限行","reject":"拒绝缺失及非有限行","yes":"是","unavailable":"未定义或需要可选设置；并非零。","exclusions":"排除的观测","excludedCount":"已排除：{{count}}","showExclusions":"显示/隐藏排除行","row":"行","reason":"原因","explicitSettings":"这些是明确的应用设置，不代表 JMP 默认值或数值等价。公差为完整 USL−LSL 范围。缺少公差的结果显示为 —。","factorOrder":"因子顺序：A=操作者，B=零件，C=第三因子。全部为随机效应。嵌套 ID 必须唯一归属父级。稠密 REML 最多支持 500 个观测。",
     "dispersion":{"type":"图表离散类型","range":"极差","standardDeviation":"标准差","rangeChart":"极差图","standardDeviationChart":"标准差图","average":"平均离散值","subgroups":"子组离散值","hint":"仅影响图表：所选 REML / EMS 方差估计方法保持不变。","singletonSubgroup":"至少需要两个有效测量值。","scope":"每个点对应一个零件/操作者组合，扩展研究还包含第三因子。标准差使用 n−1。单例子组显示为空缺，不计入非加权平均值。不显示控制限；这不是 EMP 分析。"},
     "estimators":{"sampleStandardDeviation":"样本标准差","ordinaryLeastSquaresBiasOnReference":"偏倚对参考值的最小二乘回归","individualsMovingRange":"单值/移动极差","cohenAndFleissKappaWilsonScore":"Cohen/Fleiss Kappa 与 Wilson 区间","balancedEMS":"平衡 EMS","boundedREML":"有界 REML"},

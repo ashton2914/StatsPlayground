@@ -16,7 +16,7 @@
             "third":null,"reference":null,"order":null
           },
           "settings": {
-            "model":"crossed","estimator":"reml","chartDispersionType":"range","confidenceLevel":0.95,
+            "model":"crossed","estimator":"averageRange","chartDispersionType":"range","calculationMode":"dispersionMethodV1","confidenceLevel":0.95,
             "sigmaMultiplier":6,"tolerance":null,"referenceValue":null,
             "tolerancePortion":0.2,"historicalSigma":null,
             "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"
@@ -36,7 +36,7 @@
             "part":null,"operator":null,"third":null,"reference":null,"order":null
           },
           "settings": {
-            "model":"main","estimator":"reml","chartDispersionType":"range","confidenceLevel":0.95,
+            "model":"main","estimator":"reml","chartDispersionType":"standardDeviation","calculationMode":"dispersionMethodV1","confidenceLevel":0.95,
             "sigmaMultiplier":6,"tolerance":30,"referenceValue":10,
             "tolerancePortion":0.2,"historicalSigma":null,
             "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"

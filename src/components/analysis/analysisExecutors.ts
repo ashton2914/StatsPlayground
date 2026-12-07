@@ -357,8 +357,13 @@ export const analysisExecutors = {
       && response.analysisId === request.analysisId && response.datasetId === request.datasetId
       && response.generation === request.generation && response.configRevision === request.configRevision
       && response.requestFingerprint === request.requestFingerprint && response.study === request.definition.study
+      && response.calculationMode === request.definition.settings.calculationMode
       && (!["crossed", "advanced", "expanded", "destructive"].includes(request.definition.study)
-        || response.dispersion?.chartType === (request.definition.settings.chartDispersionType ?? "range")),
+        || (response.dispersion?.chartType === (request.definition.settings.chartDispersionType ?? "range")
+          && (!request.definition.settings.calculationMode || (
+            response.model === request.definition.settings.model
+            && response.estimator === ({ reml: "boundedREML", ems: "balancedEMS", averageRange: "averageRange" } as const)[request.definition.settings.estimator]
+          )))),
     responseIdentityError: "MSA response identity did not match the request.",
     normalizeError: (error) => error instanceof Error ? error.message : String(error),
   },

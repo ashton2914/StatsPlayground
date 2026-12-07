@@ -29,6 +29,13 @@ pub enum MsaModel {
 pub enum MsaEstimator {
     Reml,
     Ems,
+    AverageRange,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum MsaCalculationMode {
+    DispersionMethodV1,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -67,6 +74,8 @@ pub struct MsaSettings {
     pub estimator: MsaEstimator,
     #[serde(default)]
     pub chart_dispersion_type: MsaChartDispersionType,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calculation_mode: Option<MsaCalculationMode>,
     pub confidence_level: f64,
     pub sigma_multiplier: f64,
     pub tolerance: Option<f64>,
@@ -181,6 +190,10 @@ pub struct MsaResponse {
     pub request_fingerprint: String,
     pub study: MsaStudy,
     pub estimator: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calculation_mode: Option<MsaCalculationMode>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<MsaModel>,
     pub observations: usize,
     pub metrics: Vec<MsaMetric>,
     pub components: Vec<MsaComponent>,

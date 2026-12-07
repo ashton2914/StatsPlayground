@@ -4,7 +4,7 @@ import type { EChartsOption } from "echarts";
 
 import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import type { AnalysisExecutionState } from "@/components/analysis/useAnalysisExecution";
-import type { MsaResponse } from "@/types/msa";
+import { msaCategory, type MsaResponse } from "@/types/msa";
 import { MsaChart } from "./MsaChart";
 
 function plotOption(result: MsaResponse, group: string, color: string, text: string, border: string): EChartsOption {
@@ -33,7 +33,10 @@ export function MsaAnalysisReport({ state, datasetMissing }: { state: AnalysisEx
   const { t, i18n } = useTranslation();
   const [showExclusions, setShowExclusions] = useState(false);
   if (datasetMissing) return <AnalysisText role="alert">{t("workspace.analysisSourceMissing")}</AnalysisText>;
-  if (state.status === "error") return <AnalysisText role="alert">{state.error}</AnalysisText>;
+  if (state.status === "error") {
+    const key = ["rangeRequiresBalancedCrossed", "rangeConstantsUnsupported"].find((code) => state.error.includes(`msa.${code}`));
+    return <AnalysisText role="alert">{key ? t(`msa.${key}`) : state.error}</AnalysisText>;
+  }
   if (state.status !== "success" || state.analysisKind !== "msa") return <AnalysisText role="status">{t("msa.running")}</AnalysisText>;
   const result = state.result;
   const format = (v: number | null) => v == null ? "—" : new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 6 }).format(v);
@@ -45,13 +48,14 @@ export function MsaAnalysisReport({ state, datasetMissing }: { state: AnalysisEx
   const text = style?.getPropertyValue("--fg-primary").trim() || "#5a5a5a";
   const border = style?.getPropertyValue("--border-main").trim() || "#a0a0a0";
   const accent = style?.getPropertyValue("--fg-accent").trim() || "#237b9a";
-  const groups = result.study === "stability" ? ["individuals","movingRange"] : result.components.length > 0 ? ["all","residuals"] : ["all"];
+  const groups = result.study === "stability" ? ["individuals","movingRange"] : result.points.some((p) => p.group === "residuals") ? ["all","residuals"] : ["all"];
   return (
     <AnalysisStack data-msa-report>
       <AnalysisFrame title={t("msa.method")}>
-        <AnalysisText>{t(`msa.studies.${result.study}`)} · {t(`msa.estimators.${result.estimator}`, { defaultValue: result.estimator })} · {t("msa.observations")}: {result.observations}</AnalysisText>
+        <AnalysisText>{t(`msa.categories.${msaCategory(result.study)}`)} · {t(result.estimator === "averageRange" ? "msa.averageRange" : `msa.estimators.${result.estimator}`, { defaultValue: result.estimator })} · {t("msa.observations")}: {result.observations}</AnalysisText>
+        {result.model && <AnalysisText>{t("msa.modelLabel")}: {t(`msa.models.${result.model}`)}</AnalysisText>}
         {result.convergenceScore != null && <AnalysisText>{t("msa.iterations")}: {result.iterations} · {t("msa.convergence")}: {format(result.convergenceScore)}</AnalysisText>}
-        {result.warnings.map((code) => <AnalysisText key={code} role="status">{t(`msa.warnings.${code}`)}</AnalysisText>)}
+        {result.warnings.map((code) => <AnalysisText key={code} role="status">{t(code === "averageRangeConvention" ? "msa.averageRangeConvention" : `msa.warnings.${code}`)}</AnalysisText>)}
       </AnalysisFrame>
       <AnalysisTable title={t("msa.summary")} columns={[
         { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
