@@ -71,15 +71,16 @@ Follow every step; skipping registration or the TS type is the usual failure.
 
 ## Verify & Commit (do after every change)
 1. **Frontend build check** (fast, ~6–7s):
-   `npx vite build 2>&1 | Select-Object -Last 3`
+   `npm run build`
 2. **Rust change**: also run `cargo build` (or `cargo clippy`) in `src-tauri/`.
 3. **Rust tests**: each service/engine module has `#[cfg(test)]` unit tests —
    run `cargo test` in `src-tauri/` after backend changes, and add tests for new
    service logic. (No frontend test runner is configured; rely on the build check.)
 4. **Full app run** when UI/IPC changed: `cargo tauri dev`.
 5. **Auto-commit each completed, building step** without asking:
-   `git add -A; git commit -m "<conventional message>"`. Do **not** push unless
-   explicitly asked. Working branch: `dev`.
+   Stage only task changes and use a Conventional Commit. Follow the
+   [development workflow](../../../docs/standards/development-workflow.md) for
+   issue intake, worktrees, and PRs to `dev`.
 
 ## Add an Analysis Kind
 
