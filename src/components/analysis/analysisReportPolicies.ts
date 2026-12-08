@@ -1,7 +1,7 @@
 import type { AnalysisDocument, AnalysisDocumentByKind, AnalysisKind } from "@/types/analysis";
 
 export interface AnalysisReportPolicy<Kind extends AnalysisKind> {
-  dependencyKind: "distribution" | "fitYByX" | "hypothesisTest" | "msa";
+  dependencyKind: "distribution" | "fitYByX" | "hypothesisTest" | "msa" | "pareto";
   accepts: (document: AnalysisDocument) => document is AnalysisDocumentByKind[Kind];
 }
 
@@ -24,6 +24,10 @@ export function isHypothesisTestAnalysisDocument(
 }
 
 export const analysisReportPolicies = {
+  pareto: {
+    dependencyKind: "pareto",
+    accepts: (document: AnalysisDocument): document is AnalysisDocumentByKind["pareto"] => document.analysisKind === "pareto",
+  },
   controlChart: null,
   msa: {
     dependencyKind: "msa",

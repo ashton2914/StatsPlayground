@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "pareto",
+      "documentSchemaVersion": 1,
+      "definitionKind": "pareto",
+      "presentation": { "schemaVersion": 1, "layout": "pareto-v1" }
+    },
+    {
       "analysisKind": "controlChart",
       "documentSchemaVersion": 1,
       "definitionKind": "controlChart",

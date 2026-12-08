@@ -9,6 +9,7 @@ import type { FitModelRequest } from "@/types/fitModel";
 import type { HypothesisTestRequest } from "@/types/hypothesisTest";
 import type { MsaRequest, MsaResponse } from "@/types/msa";
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
+import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 
 import {
   analysisExecutors,
@@ -115,6 +116,7 @@ function analysisExecutionRequestIdentity(
   item: AnalysisDocument,
   request: AnalysisExecutionRequestByKind[AnalysisKind] | null,
 ): string | null {
+  if (item.analysisKind === "pareto") return analysisExecutors.pareto.requestIdentity(request as ParetoRequest | null);
   if (item.analysisKind === "controlChart") return analysisExecutors.controlChart.requestIdentity(request as ControlChartRequest | null);
   if (item.analysisKind === "msa") return analysisExecutors.msa.requestIdentity(request as MsaRequest | null);
   if (item.analysisKind === "distribution") {
@@ -130,6 +132,7 @@ function analysisExecutionRequestIdentity(
 }
 
 function analysisDefinitionFingerprint(item: AnalysisDocument): string {
+  if (item.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(item);
   if (item.analysisKind === "controlChart") return analysisExecutors.controlChart.fingerprint(item);
   if (item.analysisKind === "msa") return analysisExecutors.msa.fingerprint(item);
   if (item.analysisKind === "distribution") return analysisExecutors.distribution.fingerprint(item);
@@ -304,7 +307,9 @@ export function createAnalysisExecutionController(
           request,
         } as AnalysisExecutionState, runningFence);
 
-        const result = item.analysisKind === "controlChart"
+        const result = item.analysisKind === "pareto"
+          ? await analysisExecutors.pareto.compute(options, request as ParetoRequest)
+          : item.analysisKind === "controlChart"
           ? await analysisExecutors.controlChart.compute(options, request as ControlChartRequest)
           : item.analysisKind === "msa"
           ? await analysisExecutors.msa.compute(options, request as MsaRequest)
@@ -349,7 +354,9 @@ export function createAnalysisExecutionController(
           return;
         }
 
-        const responseMatches = item.analysisKind === "controlChart"
+        const responseMatches = item.analysisKind === "pareto"
+          ? analysisExecutors.pareto.responseMatches(result as ParetoResponse, request as ParetoRequest)
+          : item.analysisKind === "controlChart"
           ? analysisExecutors.controlChart.responseMatches(result as ControlChartResponse, request as ControlChartRequest)
           : item.analysisKind === "msa"
           ? analysisExecutors.msa.responseMatches(result as MsaResponse, request as MsaRequest)
@@ -381,7 +388,7 @@ export function createAnalysisExecutionController(
             datasetId: running.datasetId,
             configRevision: running.configRevision,
             request,
-            error: item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
+            error: item.analysisKind === "pareto" ? analysisExecutors.pareto.responseIdentityError : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
               ? analysisExecutors.distribution.responseIdentityError
               : item.analysisKind === "fitYByX"
                 ? analysisExecutors.fitYByX.responseIdentityError
@@ -412,7 +419,7 @@ export function createAnalysisExecutionController(
           datasetId: pending.datasetId,
           configRevision: pending.configRevision,
           request,
-          error: item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
+          error: item.analysisKind === "pareto" ? analysisExecutors.pareto.normalizeError(error) : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
             ? analysisExecutors.distribution.normalizeError(error)
             : item.analysisKind === "fitYByX"
               ? analysisExecutors.fitYByX.normalizeError(error)
@@ -433,6 +440,7 @@ export async function resolveAnalysisExecutionDependencies(
   item: AnalysisDocument,
   dependencies?: UseAnalysisExecutionRuntime,
 ): Promise<AnalysisExecutionDependencies> {
+  if (item.analysisKind === "pareto") return analysisExecutors.pareto.resolveDependencies(dependencies);
   if (item.analysisKind === "controlChart") return analysisExecutors.controlChart.resolveDependencies(dependencies);
   if (item.analysisKind === "msa") return analysisExecutors.msa.resolveDependencies(dependencies);
   if (item.analysisKind === "distribution") {
@@ -526,6 +534,7 @@ export function useAnalysisExecution(
   const runHypothesisTest = dependencies?.runHypothesisTest;
   const runMsa = dependencies?.runMsa;
   const runControlChart = dependencies?.runControlChart;
+  const runPareto = dependencies?.runPareto;
   const getCurrentAnalysis = dependencies?.getCurrentAnalysis;
   const getCurrentDataset = dependencies?.getCurrentDataset;
   const getDatasetGeneration = dependencies?.getDatasetGeneration;
@@ -550,6 +559,7 @@ export function useAnalysisExecution(
           runHypothesisTest,
           runMsa,
           runControlChart,
+          runPareto,
           getDatasetGeneration,
         });
         if (!mounted) return;
@@ -573,7 +583,9 @@ export function useAnalysisExecution(
             datasetId: dataset.id,
             configRevision: item.configRevision,
             request: null,
-            error: item.analysisKind === "controlChart"
+            error: item.analysisKind === "pareto"
+              ? analysisExecutors.pareto.normalizeError(error)
+              : item.analysisKind === "controlChart"
               ? analysisExecutors.controlChart.normalizeError(error)
               : item.analysisKind === "distribution"
               ? analysisExecutors.distribution.normalizeError(error)
@@ -601,6 +613,7 @@ export function useAnalysisExecution(
     runHypothesisTest,
     runMsa,
     runControlChart,
+    runPareto,
     datasetSignal,
     fingerprint,
     getCurrentAnalysis,

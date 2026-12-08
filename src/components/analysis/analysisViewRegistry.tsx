@@ -14,6 +14,7 @@ import { FitModelAnalysisResults } from "./renderers/FitModelAnalysisResults";
 import { HypothesisTestAnalysisResults } from "./renderers/HypothesisTestAnalysisResults";
 import { MsaAnalysisResults } from "./renderers/MsaAnalysisResults";
 import { ControlChartAnalysisResults } from "./renderers/ControlChartAnalysisResults";
+import { ParetoAnalysisResults } from "./renderers/ParetoAnalysisResults";
 import type { UseAnalysisExecutionRuntime } from "./useAnalysisExecution";
 
 export interface AnalysisViewRuntime extends UseAnalysisExecutionRuntime {
@@ -35,6 +36,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
 }
 
 export const analysisViewRegistry = {
+  pareto: ParetoAnalysisResults,
   controlChart: ControlChartAnalysisResults,
   msa: MsaAnalysisResults,
   distribution: DistributionAnalysisResults,

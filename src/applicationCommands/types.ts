@@ -244,6 +244,7 @@ export interface HypothesisTestAnalysisCreateDraft {
 }
 
 export type AnalysisCreateInputByKind = {
+  pareto: { analysisKind: "pareto"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/pareto").ParetoDefinition; presentation?: import("@/types/pareto").ParetoPresentation } };
   controlChart: { analysisKind: "controlChart"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/controlChart").ControlChartDefinition; presentation?: import("@/types/controlChart").ControlChartPresentation } };
   msa: { analysisKind: "msa"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/msa").MsaDefinition; presentation?: import("@/types/msa").MsaPresentation } };
   distribution: {
@@ -296,6 +297,7 @@ export interface HypothesisTestAnalysisUpdateDraft {
 }
 
 export type AnalysisUpdateInputByKind = {
+  pareto: { analysisId: string; analysisKind: "pareto"; expectedConfigRevision: number; draft: { definition: import("@/types/pareto").ParetoDefinition; presentation?: import("@/types/pareto").ParetoPresentation } };
   controlChart: { analysisId: string; analysisKind: "controlChart"; expectedConfigRevision: number; draft: { definition: import("@/types/controlChart").ControlChartDefinition; presentation?: import("@/types/controlChart").ControlChartPresentation } };
   msa: { analysisId: string; analysisKind: "msa"; expectedConfigRevision: number; draft: { definition: import("@/types/msa").MsaDefinition; presentation?: import("@/types/msa").MsaPresentation } };
   distribution: {

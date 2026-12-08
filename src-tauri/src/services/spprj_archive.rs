@@ -4061,7 +4061,7 @@ fn parse_report_embed_line(line: &str) -> Option<ProjectDocumentRef> {
         "table" => ProjectDocumentKind::Table,
         "graph" => ProjectDocumentKind::Graph,
         "fitYByX" => ProjectDocumentKind::Analysis,
-        "hypothesisTest" | "msa" => ProjectDocumentKind::Analysis,
+        "hypothesisTest" | "msa" | "pareto" => ProjectDocumentKind::Analysis,
         "tabulate" => ProjectDocumentKind::Tabulate,
         "distribution" => ProjectDocumentKind::Distribution,
         _ => return None,
@@ -5698,6 +5698,15 @@ pub(crate) fn is_supported_analysis_kind(kind: &str) -> bool {
 
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
     AnalysisValidatorContract {
+        analysis_kind: "pareto",
+        document_schema_version: 1,
+        definition_kind: "pareto",
+        presentation_schema_version: 1,
+        presentation_layout: "pareto-v1",
+        validate_definition: validate_pareto_definition,
+        validate_presentation: validate_pareto_presentation,
+    },
+    AnalysisValidatorContract {
         analysis_kind: "controlChart",
         document_schema_version: 1,
         definition_kind: "controlChart",
@@ -6041,6 +6050,23 @@ fn validate_fit_model_analysis_definition(
         return Err(AppError::FileIO(format!(
             "{context} analysis definition.terms is missing a main effect"
         )));
+    }
+    Ok(())
+}
+
+fn validate_pareto_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if !definition.contains_key("frequency") {
+        return Err(AppError::FileIO(format!("{context} missing Pareto frequency role")));
+    }
+    let typed = serde_json::from_value::<crate::models::pareto::ParetoDefinition>(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Pareto definition: {e}")))?;
+    crate::services::pareto_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Pareto definition: {e}")))
+}
+
+fn validate_pareto_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported Pareto presentation field")));
     }
     Ok(())
 }
@@ -10651,6 +10677,53 @@ mod tests {
         let reopened = read_project_file(path.to_str().unwrap()).unwrap();
         std::fs::remove_file(path).unwrap();
         assert_eq!(reopened.analyses, vec![analysis]);
+    }
+
+    #[test]
+    fn pareto_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"pareto","id":"pareto-1","name":"Defects",
+            "configRevision":2,"source":{"datasetId":"fixture"},
+            "definition":{"kind":"pareto","category":{"name":"Defect","type":"nominal"},
+                "frequency":{"name":"Count","type":"continuous"}},
+            "presentation":{"schemaVersion":1,"layout":"pareto-v1"},
+            "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "Pareto fixture").unwrap();
+        let mut raw = analysis.clone();
+        raw["definition"]["frequency"] = Value::Null;
+        validate_analysis_value(&raw, "raw Pareto").unwrap();
+        for (key, value) in [
+            ("kind", json!("controlChart")), ("result", json!({})),
+            ("category", json!({"name":"Defect","type":"continuous"})),
+            ("frequency", json!({"name":"Defect","type":"continuous"})),
+            ("category", json!({"name":" ","type":"nominal"})),
+            ("frequency", json!({"name":"Count","type":"nominal"})),
+        ] {
+            let mut bad = analysis.clone();
+            bad["definition"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid Pareto").is_err(), "{key}");
+        }
+        for (key, value) in [("layout", json!("msa-v1")), ("result", json!({}))] {
+            let mut bad = analysis.clone();
+            bad["presentation"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid Pareto presentation").is_err());
+        }
+        let report = report_doc("report-1", "Priorities", "{{sp-embed kind=\"pareto\" id=\"pareto-1\"}}");
+        let bundle = super::build_bundle_with_workflows(
+            "Pareto".into(), "4.0.0".into(), "2026-12-07T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("pareto-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+        assert_eq!(parse_report_embed_line("{{sp-embed kind=\"pareto\" id=\"pareto-1\"}}").unwrap().kind, ProjectDocumentKind::Analysis);
     }
 
     #[test]

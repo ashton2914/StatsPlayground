@@ -239,6 +239,9 @@ export const tableTransformOperationAdapter: WorkflowOperationAdapter<BoundTable
 };
 
 function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
+  if (analysis.analysisKind === "pareto") {
+    return tableRequirement([analysis.definition.category, analysis.definition.frequency].flatMap((f) => f ? [f.name] : []));
+  }
   if (analysis.analysisKind === "controlChart") {
     const { response, subgroup, order, sampleSizeColumn } = analysis.definition;
     return tableRequirement([response, subgroup, order, sampleSizeColumn].flatMap((field) => field ? [field.name] : []));
@@ -416,6 +419,7 @@ function reportDependencyRef(dependency: ReportDependency): ProjectDocumentRef {
     || dependency.kind === "distribution"
     || dependency.kind === "hypothesisTest"
     || dependency.kind === "msa"
+    || dependency.kind === "pareto"
   ) {
     return { kind: "analysis", id: dependency.documentId };
   }
@@ -427,6 +431,7 @@ function reportDependencyPayload(dependency: ReportDependency): LineagePort["pay
     || dependency.kind === "distribution"
     || dependency.kind === "hypothesisTest"
     || dependency.kind === "msa"
+    || dependency.kind === "pareto"
     ? "analysis"
     : dependency.kind;
 }

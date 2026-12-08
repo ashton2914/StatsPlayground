@@ -18,6 +18,7 @@ import type {
   FitYByXAnalysisDocument,
   HypothesisTestAnalysisDocument,
   MsaAnalysisDocument,
+  ParetoAnalysisDocument,
 } from "@/types/analysis";
 import type { DistributionItem } from "@/types/distribution";
 import type { GraphBuilderItem } from "@/types/graphBuilder";
@@ -43,6 +44,9 @@ const HypothesisTestAnalysisReportEmbed = lazy(async () => ({
 const MsaAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./MsaAnalysisReportEmbed")).MsaAnalysisReportEmbed,
 }));
+const ParetoAnalysisReportEmbed = lazy(async () => ({
+  default: (await import("./ParetoAnalysisReportEmbed")).ParetoAnalysisReportEmbed,
+}));
 const GraphReportEmbed = lazy(async () => ({
   default: (await import("./GraphReportEmbed")).GraphReportEmbed,
 }));
@@ -58,6 +62,7 @@ function renderLazyEmbed(children: ReactNode): ReactNode {
 }
 
 type ReportResolvedItemByKind = {
+  pareto: ParetoAnalysisDocument;
   msa: MsaAnalysisDocument;
   table: DatasetMeta;
   graph: GraphBuilderItem;
@@ -109,6 +114,7 @@ export interface ReportEmbedProps {
 }
 
 export interface ReportEmbedRuntime {
+  pareto?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   msa?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   table?: TableReportEmbedRuntime;
   graph?: GraphReportEmbedRuntime;
@@ -139,6 +145,11 @@ export function resolveReportDependency(
   const analyses = snapshot?.analyses ?? useAnalysisStore.getState().items;
   const tabulates = snapshot?.tabulates ?? useTabulateStore.getState().items;
   const distributions = snapshot?.distributions ?? useDistributionStore.getState().items;
+  if (dependency.kind === "pareto") {
+    const item = analyses.find((a): a is ParetoAnalysisDocument => a.id === dependency.documentId && a.analysisKind === "pareto");
+    const dataset = item ? findDataset(item.source.datasetId, datasets) : undefined;
+    return item && dataset ? { status: "resolved", source: { kind: "pareto", name: item.name, item, dataset } } : { status: "missing", dependency };
+  }
   if (dependency.kind === "msa") {
     const item = analyses.find((a): a is MsaAnalysisDocument => a.id === dependency.documentId && a.analysisKind === "msa");
     const dataset = item ? findDataset(item.source.datasetId,datasets) : undefined;
@@ -283,6 +294,7 @@ function useReportDependencyResolution(dependency: ReportDependency): ReportDepe
 }
 
 function kindLabel(kind: ReportDependency["kind"], t: (key: string, values?: Record<string, string>) => string): string {
+  if (kind === "pareto") return t("pareto.title");
   return t(`report.group.${kind}`, {
     defaultValue:
       kind === "fitYByX"
@@ -337,6 +349,7 @@ class ReportEmbedBoundary extends Component<{
 }
 
 function renderResolvedEmbed(source: ReportResolvedSource, runtime: ReportEmbedRuntime | undefined): ReactNode {
+  if (source.kind === "pareto") return renderLazyEmbed(<ParetoAnalysisReportEmbed source={source} runtime={runtime?.pareto} />);
   if (source.kind === "msa") return renderLazyEmbed(<MsaAnalysisReportEmbed source={source} runtime={runtime?.msa} />);
   if (source.kind === "table") {
     return renderLazyEmbed(<TableReportEmbed source={source} runtime={runtime?.table} />);

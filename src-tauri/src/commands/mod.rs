@@ -20,3 +20,4 @@ pub mod tabulate_commands;
 pub mod project_ui_probe_commands;
 pub mod msa_commands;
 pub mod control_chart_commands;
+pub mod pareto_commands;

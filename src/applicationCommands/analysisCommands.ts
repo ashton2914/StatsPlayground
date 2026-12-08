@@ -3,6 +3,8 @@ import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAda
 import { createMsaDefinition, MSA_STUDIES, MSA_MODELS } from "@/types/msa";
 import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
 import { createControlChartDefinition, CONTROL_CHART_TYPES } from "@/types/controlChart";
+import { createParetoDocument } from "@/components/analysis/adapters/paretoAnalysisAdapter";
+import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation } from "@/types/pareto";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
 import type {
   AnalysisCommandResult,
@@ -169,6 +171,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "pareto") return `${i18n.t("pareto.title")} ${items.filter((i) => i.analysisKind === "pareto").length + 1}`;
   if (kind === "controlChart") return `${i18n.t("controlChart.title")} ${items.filter((i) => i.analysisKind === "controlChart").length + 1}`;
   if (kind === "msa") return `MSA ${items.filter((i) => i.analysisKind === "msa").length + 1}`;
   if (kind === "distribution") return nextDistributionAnalysisName(items);
@@ -219,7 +222,28 @@ function validateDistributionPresentation(presentation: DistributionAnalysisPres
   }
 }
 
+function validateParetoDraft(definition: ParetoDefinition, presentation: ParetoPresentation | undefined): void {
+  const fieldValid = (field: unknown, types: readonly string[]): boolean =>
+    typeof field === "object" && field !== null
+    && "name" in field && typeof field.name === "string" && field.name.trim().length > 0
+    && "type" in field && typeof field.type === "string" && types.includes(field.type)
+    && (!("columnId" in field) || typeof field.columnId === "string" && field.columnId.trim().length > 0)
+    && Object.keys(field).every((key) => ["name", "type", "columnId"].includes(key));
+  if (!definition || definition.kind !== "pareto"
+    || !fieldValid(definition.category, ["nominal", "ordinal"])
+    || !("frequency" in definition)
+    || (definition.frequency !== null && (!fieldValid(definition.frequency, ["continuous"])
+      || definition.frequency.name === definition.category.name))
+    || Object.keys(definition).some((key) => !["kind", "category", "frequency"].includes(key))
+    || (presentation !== undefined && (!presentation || presentation.schemaVersion !== 1
+      || presentation.layout !== "pareto-v1"
+      || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key))))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("pareto.invalidDefinition"));
+  }
+}
+
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(document);
   if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.fingerprint(document);
   if (document.analysisKind === "msa") return analysisExecutors.msa.fingerprint(document);
   if (document.analysisKind === "distribution") return analysisExecutors.distribution.fingerprint(document);
@@ -596,6 +620,13 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  pareto: {
+    async create(input, context) {
+      validateParetoDraft(input.draft.definition, input.draft.presentation);
+      return createParetoDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   controlChart: {
     async create(input, context) {
       return createControlChartDocument(context.analysisId, context.name,
@@ -695,6 +726,13 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  pareto: {
+    buildNext(current, input, updatedAt) {
+      validateParetoDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
   controlChart: {
     buildNext(current, input, updatedAt) {
       const next = { ...current, definition: clone(input.draft.definition),
@@ -790,6 +828,16 @@ export const analysisUpdateValidators = {
 
 export const analysisCommandSchemas = (() => {
   const msaField = objectSchema({ required:["name","type"],properties:{ columnId:stringSchema(),name:stringSchema(),type:enumSchema(["continuous","nominal","ordinal"]) },additionalProperties:false });
+  const paretoDefinition = objectSchema({
+    required: ["kind", "category", "frequency"],
+    properties: { kind: { type: "string", const: "pareto" },
+      category: { ...msaField, properties: { ...msaField.properties, type: enumSchema(["nominal", "ordinal"]) } },
+      frequency: nullableSchema({ ...msaField, properties: { ...msaField.properties, type: enumSchema(["continuous"]) } }) },
+    additionalProperties: false,
+  });
+  const paretoPresentation = objectSchema({ required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "pareto-v1" } },
+    additionalProperties: false });
   const controlDefinition = objectSchema({
     required: ["kind", "chartType", "response", "subgroup", "order", "sampleSizeColumn", "sampleSize"],
     properties: { kind: { type: "string", const: "controlChart" }, chartType: enumSchema(CONTROL_CHART_TYPES),
@@ -1094,6 +1142,18 @@ export const analysisCommandSchemas = (() => {
     additionalProperties: false,
   });
   return {
+    pareto: {
+      analysisKind: "pareto", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "pareto" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: paretoDefinition, presentation: paretoPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "pareto" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: paretoDefinition, presentation: paretoPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
     controlChart: {
       analysisKind: "controlChart", supportsGraphPresentation: false, supportsReportEmbedding: false,
       create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
@@ -1260,6 +1320,14 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  pareto: {
+    analysisKind: "pareto",
+    create: { analysisKind: "pareto", sourceDatasetId: "dataset-1",
+      draft: { definition: createParetoDefinition({ name: "Defect", type: "nominal" }) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "pareto",
+      draft: { definition: { ...createParetoDefinition({ name: "Defect", type: "nominal" }), frequency: { name: "Count", type: "continuous" } } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
   controlChart: {
     analysisKind: "controlChart",
     create: { analysisKind: "controlChart", sourceDatasetId: "dataset-1", draft: { definition: createControlChartDefinition({ name: "DIM1", type: "continuous" }) } },

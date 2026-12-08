@@ -24,6 +24,7 @@ interface ReportViewProps {
   fitYByXOptions: readonly ReportLinkOption[];
   hypothesisTestOptions: readonly ReportLinkOption[];
   msaOptions?: readonly ReportLinkOption[];
+  paretoOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
   distributionOptions: readonly ReportLinkOption[];
   onMarkdownChange: (markdown: string) => void;
@@ -38,6 +39,7 @@ export function ReportView({
   fitYByXOptions,
   hypothesisTestOptions,
   msaOptions,
+  paretoOptions,
   tabulateOptions,
   distributionOptions,
   onMarkdownChange,
@@ -102,6 +104,7 @@ export function ReportView({
           fitYByXOptions={fitYByXOptions}
           hypothesisTestOptions={hypothesisTestOptions}
           msaOptions={msaOptions}
+          paretoOptions={paretoOptions}
           tabulateOptions={tabulateOptions}
           distributionOptions={distributionOptions}
         />

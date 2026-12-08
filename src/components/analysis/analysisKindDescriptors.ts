@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  pareto: {
+    identity: { analysisKind: "pareto", definitionKind: "pareto" },
+    schema: { document: 1, presentation: 1, layout: "pareto-v1" },
+    locale: { title: "pareto.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   controlChart: {
     identity: { analysisKind: "controlChart", definitionKind: "controlChart" },
     schema: { document: 1, presentation: 1, layout: "control-chart-v1" },

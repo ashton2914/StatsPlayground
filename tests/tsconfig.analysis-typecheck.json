@@ -13,6 +13,8 @@
     "./msaAnalysis.test.ts",
     "./msaMcpParity.test.ts",
     "./controlChartAnalysis.test.ts",
+    "./paretoAnalysis.test.ts",
+    "./ParetoHarness.tsx",
     "./processCapability.test.ts",
     "./ProcessCapabilityHarness.tsx",
     "./graphBuilderFilterTypes.typecheck.ts",

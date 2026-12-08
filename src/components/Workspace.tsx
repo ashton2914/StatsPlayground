@@ -54,6 +54,7 @@ import { FitYByXRoleDialog } from "./fitYByX";
 import { HypothesisTestDialog } from "./hypothesisTest";
 import { MsaDialog } from "./msa/MsaDialog";
 import { ControlChartDialog } from "./controlChart/ControlChartDialog";
+import { ParetoDialog } from "./pareto/ParetoDialog";
 import {
   FitModelRoleDialog,
   type FitModelCreateDefinition,
@@ -504,6 +505,7 @@ export function Workspace() {
   const [showHypothesisTestDialog, setShowHypothesisTestDialog] = useState(false);
   const [showMsaDialog, setShowMsaDialog] = useState<"msa" | "variabilityGauge" | null>(null);
   const [showControlChartDialog, setShowControlChartDialog] = useState(false);
+  const [showParetoDialog, setShowParetoDialog] = useState(false);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
   const [showProcessCapabilityDialog, setShowProcessCapabilityDialog] = useState(false);
@@ -1232,7 +1234,7 @@ export function Workspace() {
     const requestedDatasetId = dataset.id;
     const requestEpoch = distributionEditRequestEpochRef.current + 1;
     distributionEditRequestEpochRef.current = requestEpoch;
-    if (analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
+    if (analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
       setEditingAnalysisId(id);
       return;
     }
@@ -2992,6 +2994,8 @@ export function Workspace() {
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={() => setShowControlChartDialog(true)}>{t("controlChart.title")}</button>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
+                  onClick={() => setShowParetoDialog(true)}>{t("pareto.title")}</button>
+                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                    onClick={() => void handleCreateDistribution(true)}>{t("processCapability.title")}</button>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={()=>setShowMsaDialog("variabilityGauge")}>{t("msa.variabilityGaugeTitle")}</button>
@@ -3367,6 +3371,7 @@ export function Workspace() {
                   fitYByXOptions={options("analysis","fitYByX")??fitYByXAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   hypothesisTestOptions={options("analysis","hypothesisTest")??hypothesisTestAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   msaOptions={options("analysis","msa")??analysisItems.filter((a)=>a.analysisKind==="msa").map((a)=>({id:a.id,name:a.name}))}
+                  paretoOptions={options("analysis","pareto")??analysisItems.filter((a)=>a.analysisKind==="pareto").map((a)=>({id:a.id,name:a.name}))}
                   tabulateOptions={options("tabulate")??tabulates.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   distributionOptions={options("analysis","distribution")??distributionAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   onMarkdownChange={(markdown) => handleReportMarkdownChange(item.id, markdown)}
@@ -3630,6 +3635,15 @@ export function Workspace() {
         />
       )}
 
+      {showParetoDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <ParetoDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("pareto.title")} ${analysisItems.filter((a) => a.analysisKind === "pareto").length + 1}`}
+          onCancel={() => setShowParetoDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "pareto",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowParetoDialog(false);
+          }} />
+      )}
       {showControlChartDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
         <ControlChartDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
           defaultName={`${t("controlChart.title")} ${analysisItems.filter((a) => a.analysisKind === "controlChart").length + 1}`}
@@ -3719,6 +3733,16 @@ export function Workspace() {
               onCreateDefinition={(submitted) => handleUpdateFitModelAnalysisInputs(editingAnalysis, submitted)}
             />
           );
+        }
+        if (editingAnalysis.analysisKind === "pareto") {
+          return <ParetoDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "pareto", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
         }
         if (editingAnalysis.analysisKind === "controlChart") {
           return <ControlChartDialog dataset={dataset} defaultName={editingAnalysis.name}
