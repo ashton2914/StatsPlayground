@@ -11,6 +11,8 @@ use crate::state::AppState;
 
 #[path = "msa_charts.rs"]
 mod charts;
+#[path = "msa_emp.rs"]
+mod emp;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MsaRow {
@@ -43,7 +45,7 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
         || !(s.tolerance_portion.is_finite()
             && s.tolerance_portion > 0.0
             && s.tolerance_portion <= 1.0)
-        || (s.estimator == MsaEstimator::Reml
+        || (matches!(s.estimator, MsaEstimator::Reml | MsaEstimator::Auto)
             && (!(s.convergence_limit.is_finite()
                 && s.convergence_limit > 0.0
                 && s.convergence_limit < 1.0)
@@ -103,12 +105,28 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
         d.study,
         MsaStudy::Crossed | MsaStudy::Advanced | MsaStudy::Expanded | MsaStudy::Destructive
     );
-    if s.estimator == MsaEstimator::AverageRange && (s.calculation_mode.is_none() || !gauge) {
+    let jmp = s.calculation_mode == Some(MsaCalculationMode::JmpMethodV1);
+    let is_emp = s.method == Some(MsaMethod::Emp);
+    if jmp != s.method.is_some()
+        || s.method.is_some_and(|method| match method {
+            MsaMethod::Emp | MsaMethod::Grr => !gauge || d.study == MsaStudy::Destructive,
+            MsaMethod::TypeI => d.study != MsaStudy::TypeI,
+        })
+        || (s.estimator == MsaEstimator::Auto && !is_emp)
+        || (is_emp && s.estimator != MsaEstimator::Auto)
+    {
+        return Err(invalid(
+            "MSA method and versioned workflow do not match this study or estimator",
+        ));
+    }
+    if s.estimator == MsaEstimator::AverageRange
+        && (s.calculation_mode.is_none() || !gauge || is_emp)
+    {
         return Err(invalid(
             "Average-and-Range requires the explicit gauge dispersionMethodV1 workflow",
         ));
     }
-    if gauge && s.calculation_mode.is_some() {
+    if gauge && s.calculation_mode == Some(MsaCalculationMode::DispersionMethodV1) {
         match s.chart_dispersion_type {
             MsaChartDispersionType::Range => {
                 if s.estimator != MsaEstimator::AverageRange
@@ -128,6 +146,12 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
             }
         }
     }
+    if jmp
+        && s.estimator == MsaEstimator::AverageRange
+        && (s.model != MsaModel::Crossed || r.third.is_some() || r.operator.is_none())
+    {
+        return Err(range_invalid());
+    }
     if (!gauge
         && d.study != MsaStudy::Attribute
         && (r.part.is_some() || r.operator.is_some() || r.third.is_some()))
@@ -138,8 +162,18 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
     {
         return Err(invalid("This study contains an unused role; remove it to avoid ambiguous missing-data handling"));
     }
-    if (gauge || d.study == MsaStudy::Attribute) && (r.part.is_none() || r.operator.is_none()) {
+    if (gauge || d.study == MsaStudy::Attribute)
+        && (r.part.is_none() || (r.operator.is_none() && !is_emp))
+    {
         return Err(invalid("This study requires part and operator roles"));
+    }
+    if is_emp
+        && r.operator.is_none()
+        && (r.third.is_some() || !matches!(s.model, MsaModel::Main | MsaModel::Crossed))
+    {
+        return Err(invalid(
+            "One-factor EMP requires Main or Crossed with a part role and no other factors",
+        ));
     }
     for field in [r.part.as_ref(), r.operator.as_ref(), r.third.as_ref()]
         .into_iter()
@@ -436,6 +470,8 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         request_fingerprint: request.request_fingerprint.clone(),
         study: request.definition.study.clone(),
         estimator: String::new(),
+        method: request.definition.settings.method,
+        emp: None,
         calculation_mode: request.definition.settings.calculation_mode,
         model: matches!(
             request.definition.study,
@@ -460,6 +496,10 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         MsaStudy::Stability => stability(&request.definition, rows, &mut out)?,
         MsaStudy::Attribute => attribute(&request.definition, rows, &mut out)?,
         _ => gauge(&request.definition, rows, &mut out)?,
+    }
+    if request.definition.settings.method == Some(MsaMethod::Emp) {
+        out.emp = Some(emp::compute(&request.definition, rows, &out)?);
+        out.metrics.clear();
     }
     match request.definition.study {
         MsaStudy::TypeI => {
@@ -985,6 +1025,22 @@ struct Effect {
 }
 
 fn effects(d: &MsaDefinition, rows: &[MsaRow]) -> Result<Vec<Effect>, AppError> {
+    if d.settings.method == Some(MsaMethod::Emp) && d.roles.operator.is_none() {
+        let mut counts = BTreeMap::new();
+        for r in rows {
+            *counts.entry(&r.part).or_insert(0) += 1;
+        }
+        if counts.len() < 2 || counts.values().all(|n| *n < 2) {
+            return Err(invalid(
+                "One-factor EMP requires at least two parts and replicated measurements",
+            ));
+        }
+        return Ok(vec![Effect {
+            name: "part".into(),
+            part: true,
+            keys: rows.iter().map(|r| vec![r.part.clone()]).collect(),
+        }]);
+    }
     // A=operator, B=part, C=third. Order is explicit, including nesting.
     let factors = if d.roles.third.is_some() { 3 } else { 2 };
     let mut specs: Vec<(&str, Vec<usize>, bool)> = vec![];
@@ -1165,7 +1221,8 @@ pub(crate) fn dispersion(d: &MsaDefinition, rows: &[MsaRow]) -> Result<MsaDisper
             .entry((
                 &row.operator,
                 &row.part,
-                (d.study == MsaStudy::Expanded).then_some(row.third.as_str()),
+                (d.study == MsaStudy::Expanded || d.roles.third.is_some())
+                    .then_some(row.third.as_str()),
             ))
             .or_default()
             .push(row.y);
@@ -1227,12 +1284,14 @@ fn gauge(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<()
     if !scale.is_finite() || scale <= 0.0 {
         return Err(invalid("Gauge R&R requires nonzero finite total variation"));
     }
-    let (estimates, iterations, score) = if d.settings.estimator == MsaEstimator::Ems {
-        (ems(d, rows)?, 0, 0.0)
-    } else {
-        reml(&effects, &ys, &d.settings)?
-    };
-    out.estimator = if d.settings.estimator == MsaEstimator::Ems {
+    let automatic_ems = d.settings.estimator == MsaEstimator::Auto && emp::ems_applicable(d, rows);
+    let (estimates, iterations, score) =
+        if d.settings.estimator == MsaEstimator::Ems || automatic_ems {
+            (ems(d, rows)?, 0, 0.0)
+        } else {
+            reml(&effects, &ys, &d.settings)?
+        };
+    out.estimator = if d.settings.estimator == MsaEstimator::Ems || automatic_ems {
         "balancedEMS"
     } else {
         "boundedREML"
@@ -1286,6 +1345,27 @@ fn gauge(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<()
             .historical_sigma
             .and_then(|s| ratio(100.0 * rr.sqrt(), s)),
     );
+    if d.settings.method == Some(MsaMethod::Emp) {
+        out.points = rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| MsaPoint {
+                row_id: r.id.clone(),
+                x: i as f64 + 1.0,
+                y: r.y,
+                group: r.operator.clone(),
+                fitted: None,
+                lower: None,
+                upper: None,
+            })
+            .collect();
+        out.warnings.push("randomEffectsNormalIndependent".into());
+        out.warnings.push("empCoreScope".into());
+        if automatic_ems && estimates.contains(&0.0) {
+            out.warnings.push("empBoundaryComponents".into());
+        }
+        return Ok(());
+    }
     let n = rows.len();
     let mut covariance = DMatrix::identity(n, n) * repeatability;
     let kernels = effects
@@ -1348,6 +1428,14 @@ fn range_invalid() -> AppError {
 // density to avoid rounding/typographical errors in published five-place tables.
 // Gruska/MSA-workgroup: d2*(g,m)^2=d2(m)^2+Var(W_m)/g. See docs/msa.md.
 fn range_constant(groups: usize, size: usize) -> Result<f64, AppError> {
+    if groups == 0 {
+        return Err(invalid("Range estimation requires at least one subgroup"));
+    }
+    let (d2, var) = normal_range_moments(size)?;
+    Ok((d2 * d2 + var / groups as f64).sqrt())
+}
+
+fn normal_range_moments(size: usize) -> Result<(f64, f64), AppError> {
     const MOMENTS: [(f64, f64); 19] = [
         (1.128379167096, 0.726760455264),
         (1.692568750643, 0.789197711231),
@@ -1369,7 +1457,7 @@ fn range_constant(groups: usize, size: usize) -> Result<f64, AppError> {
         (3.688963023208, 0.537995104267),
         (3.734950119597, 0.530983790419),
     ];
-    if groups == 0 || !(2..=20).contains(&size) {
+    if !(2..=20).contains(&size) {
         return Err(invalid("msa.rangeConstantsUnsupported: Average-and-Range supports 2–20 parts, operators and trials; switch to Standard Deviation for larger designs"));
     }
     // Two- and three-observation moments have exact analytic values.
@@ -1384,7 +1472,7 @@ fn range_constant(groups: usize, size: usize) -> Result<f64, AppError> {
     } else {
         MOMENTS[size - 2]
     };
-    Ok((d2 * d2 + var / groups as f64).sqrt())
+    Ok((d2, var))
 }
 
 fn data_range(values: &[f64]) -> f64 {
@@ -1496,6 +1584,9 @@ fn component(out: &mut MsaResponse, name: &str, v: f64, total: f64, s: &MsaSetti
 }
 
 fn ems(d: &MsaDefinition, rows: &[MsaRow]) -> Result<Vec<f64>, AppError> {
+    if d.settings.method == Some(MsaMethod::Emp) && d.roles.operator.is_none() {
+        return emp::one_factor_ems(rows);
+    }
     let mut cells: BTreeMap<(&str, &str), Vec<f64>> = BTreeMap::new();
     for r in rows {
         cells.entry((&r.operator, &r.part)).or_default().push(r.y);
@@ -1566,6 +1657,9 @@ fn ems(d: &MsaDefinition, rows: &[MsaRow]) -> Result<Vec<f64>, AppError> {
             within,
         ]
     };
+    if d.settings.method == Some(MsaMethod::Emp) && result.iter().all(|v| v.is_finite()) {
+        return Ok(result.into_iter().map(|v| v.max(0.0)).collect());
+    }
     if result.iter().any(|v| *v < 0.0 || !v.is_finite()) {
         return Err(AppError::Stats("Negative EMS component; explicitly select bounded REML (no silent estimator replacement)".into()));
     }

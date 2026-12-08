@@ -1,5 +1,29 @@
 {
   "msa": {
+    "qualityAndProcess":"质量与过程",
+    "variabilityGaugeTitle":"变异性 / 属性量具研究",
+    "variableGauge":"变异性量具研究",
+    "gaugeStudyName":"量具研究",
+    "methodLabel":"MSA 方法","methods":{"emp":"EMP（测量过程评估）","grr":"量具 R&R","typeI":"I 型量具"},
+    "jmpModelLabel":"模型类型",
+    "jmpModels":{"main":"主效应","crossed":"交叉","twoFactorInteractions":"交叉（含双因子交互作用）","nested":"嵌套","crossedThenNested":"先交叉后嵌套（仅限 3 因子）","nestedThenCrossed":"先嵌套后交叉（仅限 3 因子）"},
+    "analysisSettings":"分析设置","otherStudies":"其他 MSA 研究","primaryMethods":"返回 MSA 方法",
+    "legacyJmpWorkflow":"保留已保存的计算行为。更改方法、模型或离散类型后采用 JMP 风格流程；其他编辑不改变计算流程。",
+    "empDispersion":"对于重复、平衡的单因子或双因子交叉设计，EMP 结果采用极差；其他设计采用模型方差。图表仍显示所选的极差或标准差。单因子主效应或交叉研究请将操作员留空。",
+    "empEstimation":"方差分量：支持的平衡单/双因子设计自动采用 EMS；其他设计采用有界 REML。六种模型均可独立于图表离散类型选择。",
+    "emp":{
+      "title":"EMP 结果","ranges":"计算依据：极差","varianceComponents":"计算依据：方差分量",
+      "testRetestError":"测试-重测误差","degreesOfFreedom":"自由度","probableError":"可能误差",
+      "intraclassNoBias":"组内相关系数（无偏倚）","intraclassWithBias":"组内相关系数（含偏倚）",
+      "intraclassWithInteraction":"组内相关系数（含偏倚和交互作用）","biasImpact":"偏倚影响","biasInteractionImpact":"偏倚和交互作用影响",
+      "currentClass":"当前监测等级（含偏倚及适用交互作用）","potentialClass":"潜在监测等级（无偏倚）",
+      "class1":"第一类","class2":"第二类","class3":"第三类","class4":"第四类",
+      "dfUnavailable":"尚不提供 REML 的有效误差自由度；不会以残差计数近似替代。",
+      "componentBasis":"方差分量表和图始终基于模型方差，即使 EMP 结果采用极差。表中的量具 R&R 汇总包含交互作用（AIAG 约定），并非 EMP 量具 R&R 报告。",
+      "empCoreScope":"核心 EMP 报告包含组内相关系数、可能误差、监测等级、均值/离散及平行图。尚未实现 ANOM 检验、偏移检出概率及有效分辨率。",
+      "empBoundaryComponents":"一个或多个 EMS 方差估计位于零边界；负估计已截断为零。",
+      "parallelism":"平行图","averageChart":"均值图"
+    },
     "charts": {
       "coreCharts":"核心图表","overview":"概览","pattern":"测量模式","diagnostics":"诊断","percentage":"百分比显示",
       "savingPreferences":"正在保存图表偏好设置…",

@@ -6,11 +6,14 @@ import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
-import { createMsaDefinition, MSA_CATEGORIES, MSA_MODELS, msaCategory, msaEmsApplicable, withMsaDispersion, type MsaCategory, type MsaDefinition, type MsaModel, type MsaStudy } from "@/types/msa";
+import { createMsaDefinition, MSA_METHODS, MSA_MODELS, msaCategory, msaEmsApplicable, msaMethod, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
 import "./msa.css";
 
-export function MsaDialog({ dataset, defaultName, initialValue, onCancel, onSubmit }: {
+const OTHER_STUDIES = ["attribute", "linearityBias", "stability", "destructive"] as const;
+
+export function MsaDialog({ dataset, defaultName, initialValue, launcher = initialValue?.launcher ?? "msa", onCancel, onSubmit }: {
   dataset: DatasetMeta; defaultName: string; initialValue?: MsaEditorItem;
+  launcher?: MsaLauncher;
   onCancel: () => void; onSubmit: (name: string, item: MsaEditorItem) => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -18,151 +21,184 @@ export function MsaDialog({ dataset, defaultName, initialValue, onCancel, onSubm
   const ref = useRef<HTMLDivElement>(null);
   const [fields, setFields] = useState<FieldRef[]>([]);
   const [definition, setDefinition] = useState<MsaDefinition | null>(initialValue ? structuredClone(initialValue.definition) : null);
-  const [name,setName] = useState(defaultName);
-  const [error,setError] = useState<string | null>(null);
-  const [busy,setBusy] = useState(false);
+  const [name, setName] = useState(defaultName);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const variability = launcher === "variabilityGauge"
+    && (!definition || definition.study === "attribute" || msaMethod(definition) === "grr");
   useEffect(() => {
     let active = true;
-    Promise.all([dataService.getColumns(dataset.id),dataService.getColumnDisplayProps(dataset.id)]).then(([columns,props]) => {
+    Promise.all([dataService.getColumns(dataset.id), dataService.getColumnDisplayProps(dataset.id)]).then(([columns, props]) => {
       if (!active) return;
-      const next = columns.map(([name,type],index) => {
+      const next = columns.map(([name, type], index) => {
         const role = props.find((p) => p.colIndex === index)?.extras?.role;
-        return { name,type: role === "nominal" || role === "ordinal" || role === "continuous" ? role : inferFieldType(type) } as FieldRef;
+        return { name, type: role === "nominal" || role === "ordinal" || role === "continuous" ? role : inferFieldType(type) } as FieldRef;
       });
       setFields(next);
-      if (!definition) {
+      if (!initialValue) {
         const response = next.find((f) => f.type === "continuous") ?? next[0];
-        if (response) {
-          const def = createMsaDefinition(response);
-          if (response.type !== "continuous") def.study = "attribute";
-          const categorical = next.filter((f) => f.type !== "continuous" && f.name !== response.name);
-          def.roles.part = categorical[0] ?? null; def.roles.operator = categorical[1] ?? null;
-          setDefinition(def);
-        } else setError(t("msa.noNumericResponse"));
+        if (!response) { setError(t("msa.noNumericResponse")); return; }
+        let def = createMsaDefinition(response);
+        const categorical = next.filter((f) => f.type !== "continuous" && f.name !== response.name);
+        def.roles.part = categorical[0] ?? null;
+        def.roles.operator = categorical[1] ?? null;
+        if (response.type !== "continuous") def.study = "attribute";
+        else {
+          def = withMsaMethod(def, variability ? "grr" : "emp");
+          def.settings.chartDispersionType = "range";
+        }
+        setDefinition(def);
       }
     }).catch((e: unknown) => active && setError(String(e)));
     return () => { active = false; };
-  }, [dataset.id]);
+  }, [dataset.id, launcher]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>("input,select,button")?.focus();
     return () => previous?.focus();
   }, []);
-  const switchStudy = (category: MsaCategory) => {
+  const method = definition && msaMethod(definition);
+  const gauge = !!definition && ["crossed", "advanced", "expanded", "destructive"].includes(definition.study);
+  const other = !!definition && method == null;
+  const legacy = !!method && definition?.settings.calculationMode !== "jmpMethodV1";
+  const threeOnly = !!definition && ["crossedThenNested", "nestedThenCrossed"].includes(definition.settings.model);
+  const switchMethod = (value: MsaMethod) => {
     if (!definition) return;
-    const study = category === "grr" ? "crossed" : category;
-    setDefinition({
-      ...definition,study,
-      roles: { ...definition.roles, third: null,
-        part: ["crossed","advanced","expanded","destructive","attribute"].includes(study) ? definition.roles.part : null,
-        operator: ["crossed","advanced","expanded","destructive","attribute"].includes(study) ? definition.roles.operator : null,
-        reference: ["linearityBias","attribute"].includes(study) ? definition.roles.reference : null,
-        order: study === "stability" ? definition.roles.order : null,
-        response: fields.find((f) => study === "attribute" ? f.type !== "continuous" : f.type === "continuous") ?? definition.roles.response },
-      settings: { ...definition.settings, calculationMode: "dispersionMethodV1",
-        chartDispersionType: "standardDeviation", estimator: "reml",
-        model: study === "destructive" ? "nested" : "crossed" },
-    });
+    const next = withMsaMethod(definition, value);
+    const response = fields.find((f) => f.type === "continuous");
+    if (response && next.roles.response.type !== "continuous") next.roles.response = response;
+    const categories = fields.filter((f) => f.type !== "continuous" && f.name !== next.roles.response.name);
+    if (value !== "typeI") {
+      next.roles.part ??= categories[0] ?? null;
+      next.roles.operator ??= categories.find((f) => f.name !== next.roles.part?.name) ?? null;
+    }
+    setDefinition(next);
     setError(null);
   };
-  const gauge = definition && ["crossed","advanced","expanded","destructive"].includes(definition.study);
-  const legacy = definition?.settings.calculationMode == null;
-  const range = gauge && !legacy && definition.settings.chartDispersionType === "range";
-  const invalidRange = range && (definition.study === "expanded" || definition.study === "destructive"
-    || definition.settings.model !== "crossed" || definition.roles.third != null);
-  const category = definition && msaCategory(definition.study);
-  const switchModel = (model: MsaModel, study?: MsaStudy) => {
+  const switchStudy = (category: MsaCategory) => {
     if (!definition) return;
-    const threeOnly = ["crossedThenNested", "nestedThenCrossed"].includes(model);
-    const nextStudy = study ?? (threeOnly || definition.study === "expanded" ? "expanded"
-      : definition.study === "destructive" ? "destructive" : model === "crossed" ? definition.study : "advanced");
-    const next: MsaDefinition = {
-      ...definition, study: nextStudy,
-      roles: { ...definition.roles, third: nextStudy === "expanded" ? definition.roles.third : null },
-      settings: { ...definition.settings, model, calculationMode: "dispersionMethodV1",
-        chartDispersionType: "standardDeviation", estimator: definition.settings.estimator === "averageRange" ? "reml" : definition.settings.estimator },
+    let response = fields.find((f) => category === "attribute"
+      ? f.type !== "continuous" && f.name !== definition.roles.part?.name && f.name !== definition.roles.operator?.name
+      : f.type === "continuous") ?? definition.roles.response;
+    if (category === "attribute" && response.type === "continuous") response = { ...response, type: "nominal" };
+    const next = {
+      ...definition, study: category as MsaDefinition["study"],
+      roles: {
+        ...definition.roles, third: null,
+        part: ["destructive", "attribute"].includes(category) ? definition.roles.part : null,
+        operator: ["destructive", "attribute"].includes(category) ? definition.roles.operator : null,
+        reference: ["linearityBias", "attribute"].includes(category) ? definition.roles.reference : null,
+        order: category === "stability" ? definition.roles.order : null,
+        response,
+      },
+      settings: {
+        ...definition.settings, calculationMode: "dispersionMethodV1" as const,
+        chartDispersionType: "standardDeviation" as const, estimator: "reml" as const,
+        model: category === "destructive" ? "nested" as const : "crossed" as const,
+      },
     };
-    if (!msaEmsApplicable(next)) next.settings.estimator = "reml";
+    delete next.settings.method;
+    setDefinition(next);
+    setError(null);
+  };
+  const switchModel = (model: MsaModel) => {
+    if (!definition || !method) return;
+    const next = withMsaMethod({ ...definition, settings: { ...definition.settings, model } }, method);
+    if (next.settings.estimator === "ems" && !msaEmsApplicable(next)) next.settings.estimator = "reml";
     setDefinition(next);
   };
   const roleSelect = (key: keyof MsaDefinition["roles"], numeric: boolean) => <Select key={key} label={t(`msa.roles.${key}`)} value={definition?.roles[key]?.name ?? ""}
     onChange={(e) => {
       const field = fields.find((f) => f.name === e.target.value);
-      const selected = field ? { ...field,type: numeric ? field.type : field.type === "ordinal" ? "ordinal" as const : "nominal" as const } : null;
-      setDefinition((d) => d && { ...d, roles: { ...d.roles,[key]: selected } });
+      const selected = field ? { ...field, type: numeric ? field.type : field.type === "ordinal" ? "ordinal" as const : "nominal" as const } : null;
+      setDefinition((d) => {
+        if (!d) return d;
+        const next = { ...d, roles: { ...d.roles, [key]: selected } };
+        if (key === "third" && method && method !== "typeI") {
+          return withMsaMethod(next, method);
+        }
+        return next;
+      });
     }}>
     <option value="">{t("msa.selectColumn")}</option>
     {fields.filter((f) => !numeric || f.type === "continuous").map((f) => <option key={f.name}>{f.name}</option>)}
   </Select>;
   const number = (key: keyof MsaDefinition["settings"], optional = false) => <NumberField key={key} label={t(`msa.settings.${key}`)}
     value={typeof definition?.settings[key] === "number" ? definition.settings[key] as number : ""}
-    step="any" onValueChange={(v) => setDefinition((d) => d && { ...d,settings: { ...d.settings,[key]: v ?? (optional ? null : 0) } })} />;
+    step="any" onValueChange={(v) => setDefinition((d) => d && { ...d, settings: { ...d.settings, [key]: v ?? (optional ? null : 0) } })} />;
+  const missingRoles = definition && ((gauge || definition.study === "attribute") && !definition.roles.part
+    || (gauge && method !== "emp" || definition.study === "attribute") && !definition.roles.operator
+    || gauge && threeOnly && !definition.roles.third
+    || method === "emp" && !definition.roles.operator && (definition.roles.third || !["main", "crossed"].includes(definition.settings.model)));
   return <div className="sp-dialog-overlay">
     <div ref={ref} className="sp-dialog sp-dialog-wide sp-msa-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !busy) { e.stopPropagation(); onCancel(); }
         if (e.key === "Tab") {
-          const focusable = ref.current?.querySelectorAll<HTMLElement>('input:not(:disabled),select:not(:disabled),button:not(:disabled)');
+          const focusable = ref.current?.querySelectorAll<HTMLElement>("input:not(:disabled),select:not(:disabled),button:not(:disabled)");
           if (!focusable?.length) return;
-          const first = focusable[0], last = focusable[focusable.length-1];
-          if (e.shiftKey && document.activeElement === first) { e.preventDefault();last.focus(); }
-          else if (!e.shiftKey && document.activeElement === last) {e.preventDefault();first.focus();}
+          const first = focusable[0], last = focusable[focusable.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
         }
       }}>
-      <div className="sp-dialog-title" id={titleId}>{t("msa.title")}</div>
+      <div className="sp-dialog-title" id={titleId}>{t(variability ? "msa.variabilityGaugeTitle" : "msa.title")}</div>
       <div className="sp-dialog-body">
         <Field label={t("msa.name")}><TextField value={name} disabled={!!initialValue || busy} onChange={(e) => setName(e.target.value)} /></Field>
         {definition && <fieldset disabled={busy} className="sp-msa-fields">
-          <Select label={t("msa.studyLabel")} value={category!} onChange={(e) => switchStudy(e.target.value as MsaCategory)}>
-            {MSA_CATEGORIES.map((study) => <option value={study} key={study}>{t(`msa.categories.${study}`)}</option>)}
-          </Select>
+          {variability ? <Select label={t("msa.studyLabel")} value={other ? "attribute" : "grr"}
+            onChange={(e) => e.target.value === "attribute" ? switchStudy("attribute") : switchMethod("grr")}>
+            <option value="grr">{t("msa.variableGauge")}</option>
+            <option value="attribute">{t("msa.categories.attribute")}</option>
+          </Select> : other ? <Select label={t("msa.studyLabel")} value={msaCategory(definition.study)} onChange={(e) => switchStudy(e.target.value as MsaCategory)}>
+            {OTHER_STUDIES.map((study) => <option value={study} key={study}>{t(`msa.categories.${study}`)}</option>)}
+          </Select> : <Select label={t("msa.methodLabel")} value={method!} onChange={(e) => switchMethod(e.target.value as MsaMethod)}>
+            {MSA_METHODS.map((value) => <option value={value} key={value}>{t(`msa.methods.${value}`)}</option>)}
+          </Select>}
           {gauge && <>
-            {legacy && <p className="sp-msa-note" role="status">{t("msa.legacyWorkflow")}</p>}
             <Select label={t("msa.dispersion.type")} value={definition.settings.chartDispersionType ?? "range"}
-              onChange={(e) => setDefinition(withMsaDispersion(definition, e.target.value as "range" | "standardDeviation"))}>
-              {category === "grr" || legacy ? <option value="range">{t("msa.dispersion.range")}</option> : null}
+              onChange={(e) => setDefinition(withMsaDispersion(method ? withMsaMethod(definition, method) : definition, e.target.value as "range" | "standardDeviation"))}>
+              {!other && <option value="range">{t("msa.dispersion.range")}</option>}
               <option value="standardDeviation">{t("msa.dispersion.standardDeviation")}</option>
             </Select>
-            <p className="sp-msa-note">{t(category === "destructive" ? "msa.nestedSdOnly" : legacy ? "msa.dispersion.hint" : "msa.methodCoupling")}</p>
-            {legacy && <Button onClick={() => setDefinition(withMsaDispersion(definition,
-              category === "destructive" ? "standardDeviation" : definition.settings.chartDispersionType ?? "range"))}>{t("msa.adoptWorkflow")}</Button>}
-            {range ? <p className="sp-msa-note" role={invalidRange ? "alert" : "status"}>{t(invalidRange ? "msa.rangeRequiresBalancedCrossed" : "msa.rangeDesign")}</p> : <div className="sp-msa-grid">
-              {category === "grr" && <Select label={t("msa.designLabel")} value={definition.study}
-                onChange={(e) => switchModel(e.target.value === "crossed"
-                  || e.target.value !== "expanded" && ["crossedThenNested", "nestedThenCrossed"].includes(definition.settings.model) ? "crossed" : definition.settings.model,
-                  e.target.value as MsaStudy)}>
-                {(["crossed", "advanced", "expanded"] as const).map((study) => <option value={study} key={study}>{t(`msa.studies.${study}`)}</option>)}
-              </Select>}
-              <Select label={t("msa.modelLabel")} value={definition.settings.model}
-                onChange={(e) => switchModel(e.target.value as MsaModel)}>
-                {MSA_MODELS.filter((model) => category !== "destructive" || model === "nested").map((model) =>
-                  <option value={model} key={model}>{t(`msa.models.${model}`)}{["crossedThenNested","nestedThenCrossed"].includes(model) ? ` (${t("msa.threeFactorsOnly")})` : ""}</option>)}
-              </Select>
-              <Select label={t("msa.estimator")} value={definition.settings.estimator}
-                onChange={(e) => setDefinition({ ...definition, settings: { ...definition.settings,
-                  calculationMode: "dispersionMethodV1", chartDispersionType: "standardDeviation",
-                  estimator: e.target.value as "reml" | "ems" } })}>
-                <option value="reml">{t("msa.reml")}</option>
-                {msaEmsApplicable(definition) && <option value="ems">{t("msa.anovaEms")}</option>}
-              </Select>
-            </div>}
+            <Select label={t("msa.jmpModelLabel")} value={definition.settings.model}
+              disabled={other} onChange={(e) => switchModel(e.target.value as MsaModel)}>
+              {MSA_MODELS.filter((model) => !other || model === "nested").map((model) =>
+                <option value={model} key={model}>{t(`msa.jmpModels.${model}`)}</option>)}
+            </Select>
+            <p className="sp-msa-note">{t(method === "emp" ? "msa.empDispersion" : "msa.dispersion.hint")}</p>
+            {legacy && <p className="sp-msa-note" role="status">{t("msa.legacyJmpWorkflow")}</p>}
+            {method === "emp" && <p className="sp-msa-note">{t("msa.empEstimation")}</p>}
           </>}
           <div className="sp-msa-grid">
-            {roleSelect("response",definition.study !== "attribute")}
-            {(gauge || definition.study === "attribute") && <>{roleSelect("part",false)}{roleSelect("operator",false)}</>}
-            {definition.study === "expanded" && roleSelect("third",false)}
-            {["linearityBias","attribute"].includes(definition.study) && roleSelect("reference",definition.study === "linearityBias")}
-            {definition.study === "stability" && roleSelect("order",true)}
+            {roleSelect("response", definition.study !== "attribute")}
+            {(gauge || definition.study === "attribute") && <>{roleSelect("part", false)}{roleSelect("operator", false)}</>}
+            {gauge && !other && roleSelect("third", false)}
+            {["linearityBias", "attribute"].includes(definition.study) && roleSelect("reference", definition.study === "linearityBias")}
+            {definition.study === "stability" && roleSelect("order", true)}
+            {definition.study === "typeI" && <>{number("referenceValue", true)}{number("tolerancePortion")}</>}
           </div>
-          <div className="sp-msa-grid">
-            {number("confidenceLevel")}{number("sigmaMultiplier")}{number("tolerance",true)}
-            {definition.study === "typeI" && <>{number("referenceValue",true)}{number("tolerancePortion")}</>}
-            {(gauge || definition.study === "linearityBias") && number("historicalSigma",true)}
-            {gauge && definition.settings.estimator === "reml" && <>{number("maxIterations")}{number("convergenceLimit")}</>}
-            <Select label={t("msa.settings.missingPolicy")} value={definition.settings.missingPolicy} onChange={(e) => setDefinition({ ...definition,settings: { ...definition.settings,missingPolicy:e.target.value as "exclude" | "error" } })}>
-              <option value="exclude">{t("msa.exclude")}</option><option value="error">{t("msa.reject")}</option>
-            </Select>
-          </div>
+          <details>
+            <summary>{t("msa.analysisSettings")}</summary>
+            <div className="sp-msa-grid">
+              {gauge && method !== "emp" && <Select label={t("msa.estimator")} value={definition.settings.estimator}
+                onChange={(e) => setDefinition({
+                  ...(method ? withMsaMethod(definition, method) : definition),
+                  settings: { ...definition.settings, ...(method ? { method, calculationMode: "jmpMethodV1" as const } : {}), estimator: e.target.value as "reml" | "ems" | "averageRange" },
+                })}>
+                <option value="reml">{t("msa.reml")}</option>
+                {msaEmsApplicable(definition) && <option value="ems">{t("msa.anovaEms")}</option>}
+                {method === "grr" && definition.settings.model === "crossed" && !definition.roles.third && <option value="averageRange">{t("msa.averageRange")}</option>}
+              </Select>}
+              {number("confidenceLevel")}{number("sigmaMultiplier")}{number("tolerance", true)}
+              {(gauge || definition.study === "linearityBias") && number("historicalSigma", true)}
+              {gauge && ["reml", "auto"].includes(definition.settings.estimator) && <>{number("maxIterations")}{number("convergenceLimit")}</>}
+              <Select label={t("msa.settings.missingPolicy")} value={definition.settings.missingPolicy} onChange={(e) => setDefinition({ ...definition, settings: { ...definition.settings, missingPolicy: e.target.value as "exclude" | "error" } })}>
+                <option value="exclude">{t("msa.exclude")}</option><option value="error">{t("msa.reject")}</option>
+              </Select>
+            </div>
+          </details>
+          {!variability && <Button onClick={() => other ? switchMethod("emp") : switchStudy("attribute")}>{t(other ? "msa.primaryMethods" : "msa.otherStudies")}</Button>}
           <p className="sp-msa-note">{t("msa.explicitSettings")}</p>
           {gauge && <p className="sp-msa-note">{t("msa.factorOrder")}</p>}
         </fieldset>}
@@ -170,11 +206,11 @@ export function MsaDialog({ dataset, defaultName, initialValue, onCancel, onSubm
       </div>
       <div className="sp-dialog-footer">
         <Button disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
-        <Button variant="primary" disabled={busy || !definition || !name.trim() || !!invalidRange || definition.study === "expanded" && !definition.roles.third} onClick={async () => {
+        <Button variant="primary" disabled={busy || !definition || !name.trim() || !!missingRoles} onClick={async () => {
           if (!definition) return;
-          setBusy(true);setError(null);
-          try { await onSubmit(name,{sourceDatasetId:dataset.id,definition}); }
-          catch(e) {setError(String(e));setBusy(false);}
+          setBusy(true); setError(null);
+          try { await onSubmit(name, { sourceDatasetId: dataset.id, definition, launcher }); }
+          catch (e) { setError(String(e)); setBusy(false); }
         }}>{busy ? t("msa.running") : t("msa.create")}</Button>
       </div>
     </div>

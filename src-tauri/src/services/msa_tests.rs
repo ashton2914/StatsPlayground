@@ -37,6 +37,7 @@ fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
                 order: None,
             },
             settings: MsaSettings {
+                method: None,
                 model,
                 estimator: MsaEstimator::Reml,
                 chart_dispersion_type: MsaChartDispersionType::Range,
@@ -60,6 +61,122 @@ fn range_request() -> MsaRequest {
     req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
     req.definition.settings.estimator = MsaEstimator::AverageRange;
     req
+}
+
+fn emp_request() -> MsaRequest {
+    let mut req = request(MsaStudy::Crossed, MsaModel::Crossed);
+    req.definition.settings.calculation_mode = Some(MsaCalculationMode::JmpMethodV1);
+    req.definition.settings.method = Some(MsaMethod::Emp);
+    req.definition.settings.estimator = MsaEstimator::Auto;
+    req
+}
+
+#[test]
+fn msa_emp_public_gasket_range_results_and_separate_variance_report() {
+    // Public Wheeler example; the JMP Gasket EMP example reports the same
+    // test-retest error and ICCs (rounded to four decimal places).
+    let data = [
+        [[67., 62.], [110., 113.], [87., 83.], [89., 96.], [56., 47.]],
+        [[55., 57.], [106., 99.], [82., 79.], [84., 78.], [43., 42.]],
+        [[52., 55.], [106., 103.], [80., 81.], [80., 82.], [46., 54.]],
+    ];
+    let mut rows = vec![];
+    for (a, parts) in data.iter().enumerate() {
+        for (b, trials) in parts.iter().enumerate() {
+            for y in trials {
+                rows.push(row(*y, &b.to_string(), &a.to_string(), rows.len() + 1));
+            }
+        }
+    }
+    let mut req = emp_request();
+    let result = compute(&req, &rows).unwrap();
+    let emp = result.emp.as_ref().unwrap();
+    assert_eq!(emp.basis, "ranges");
+    near(emp.test_retest_error, 3.7812, 0.00005);
+    near(emp.probable_error, 2.5504, 0.00005);
+    near(emp.intraclass_no_bias.unwrap(), 0.9745, 0.00005);
+    near(emp.intraclass_with_bias.unwrap(), 0.9437, 0.00005);
+    near(emp.bias_impact.unwrap(), 0.0308, 0.00005);
+    // The approximation depends on the precision of the published d2/d3 table.
+    near(emp.degrees_of_freedom.unwrap(), 13.39, 0.03);
+    assert_eq!(emp.current_class, Some(1));
+    assert_eq!(emp.potential_class, Some(1));
+    assert!(emp.intraclass_with_interaction.is_none());
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    let sd = compute(&req, &rows).unwrap();
+    assert_eq!(sd.emp.as_ref().unwrap().basis, "varianceComponents");
+    assert!(sd
+        .emp
+        .as_ref()
+        .unwrap()
+        .intraclass_with_interaction
+        .is_some());
+    assert_eq!(
+        serde_json::to_value(&result.components).unwrap(),
+        serde_json::to_value(&sd.components).unwrap()
+    );
+    let encoded = serde_json::to_value(&req.definition).unwrap();
+    let decoded: MsaDefinition = serde_json::from_value(encoded).unwrap();
+    validate_definition(&decoded).unwrap();
+    assert_eq!(decoded, req.definition);
+}
+
+#[test]
+fn msa_emp_one_factor_boundaries_and_unbalanced_range_routing() {
+    let mut req = emp_request();
+    req.definition.roles.operator = None;
+    let rows = vec![
+        row(1., "p", "", 1),
+        row(3., "p", "", 2),
+        row(9., "q", "", 3),
+        row(11., "q", "", 4),
+    ];
+    let out = compute(&req, &rows).unwrap();
+    assert!(out
+        .charts
+        .gauge
+        .as_ref()
+        .unwrap()
+        .mean_limits
+        .is_some());
+    let emp = out.emp.unwrap();
+    near(emp.test_retest_error, std::f64::consts::PI.sqrt(), 1e-12);
+    near(emp.bias_impact.unwrap(), 0., 1e-12);
+    let mut unbalanced = rows.clone();
+    unbalanced.push(row(10., "q", "", 5));
+    let out = compute(&req, &unbalanced).unwrap();
+    assert_eq!(out.estimator, "boundedREML");
+    assert_eq!(out.emp.as_ref().unwrap().basis, "varianceComponents");
+    assert!(out.emp.unwrap().degrees_of_freedom.is_none());
+    let perfect = vec![
+        row(1., "p", "", 1),
+        row(1., "p", "", 2),
+        row(9., "q", "", 3),
+        row(9., "q", "", 4),
+    ];
+    let emp = compute(&req, &perfect).unwrap().emp.unwrap();
+    near(emp.probable_error, 0., 1e-12);
+    near(emp.intraclass_no_bias.unwrap(), 1., 1e-12);
+    req.definition.settings.model = MsaModel::NestedThenCrossed;
+    assert!(validate_definition(&req.definition).is_err());
+}
+
+#[test]
+fn msa_jmp_method_validation_and_grr_chart_dispersion_independence() {
+    let mut req = emp_request();
+    req.definition.settings.method = Some(MsaMethod::Grr);
+    assert!(validate_definition(&req.definition).is_err());
+    req.definition.settings.estimator = MsaEstimator::Reml;
+    let r = compute(&req, &crossed()).unwrap();
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    let s = compute(&req, &crossed()).unwrap();
+    assert_eq!(
+        serde_json::to_value(r.components).unwrap(),
+        serde_json::to_value(s.components).unwrap()
+    );
+    assert!(s.emp.is_none());
+    req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
+    assert!(validate_definition(&req.definition).is_err());
 }
 
 fn range_rows(operator_shift: f64, part_shift: f64, noise: f64) -> Vec<MsaRow> {
@@ -602,6 +719,15 @@ fn msa_expanded_balanced_crossed_models_match_orthogonal_mean_squares() {
             .iter()
             .filter(|p| p.group == "residuals")
             .all(|p| p.fitted == Some(0.0)));
+        req.definition.settings.calculation_mode = Some(MsaCalculationMode::JmpMethodV1);
+        req.definition.settings.method = Some(MsaMethod::Emp);
+        req.definition.settings.estimator = MsaEstimator::Auto;
+        let emp_out = compute(&req, &rows).unwrap();
+        let emp = emp_out.emp.as_ref().unwrap();
+        assert_eq!(emp.basis, "varianceComponents");
+        near(emp.test_retest_error, residual.sqrt(), 2e-3);
+        assert_eq!(emp.current_class, Some(3));
+        assert!(emp.degrees_of_freedom.is_none());
     }
 }
 
@@ -695,6 +821,16 @@ fn msa_expanded_hierarchical_models_match_balanced_expected_mean_squares() {
                 .variance,
             0.5,
             2e-3,
+        );
+        req.definition.settings.method = Some(MsaMethod::Emp);
+        req.definition.settings.estimator = MsaEstimator::Auto;
+        req.definition.settings.calculation_mode = Some(MsaCalculationMode::JmpMethodV1);
+        req.definition.settings.chart_dispersion_type = MsaChartDispersionType::Range;
+        let emp = compute(&req, &rows).unwrap();
+        assert_eq!(emp.emp.as_ref().unwrap().basis, "varianceComponents");
+        assert_eq!(
+            serde_json::to_value(&emp.components).unwrap(),
+            serde_json::to_value(&out.components).unwrap()
         );
     }
 }

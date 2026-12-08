@@ -18,8 +18,13 @@ agent or service is involved. Compute statistics only through Rust execution.
 3. Confirm study/design and settings before interpreting results. The application
    choices (confidence 0.95, study multiplier 6, Type I tolerance portion 0.2,
    bounded REML) are explicit, not a claim about JMP's default settings.
-   UI categories are GR&R (crossed/advanced/expanded underneath), Attribute R&R,
-   Linearity Study, Stability Analysis, Destructive Testing MSA (Nested), Type I.
+   The primary UI methods are EMP, Gauge R&R and Type 1 Gauge. Other MSA studies
+   separately retains Attribute R&R, Linearity, Stability and Destructive MSA.
+   Quality and Process also has a sibling Variability / Attribute Gauge Study
+   launcher, limited to variable Gauge R&R and Attribute R&R. Set optional
+   `draft.presentation.launcher:"variabilityGauge"` (with schemaVersion 1 and
+   layout `"msa-v1"`) to reopen with that streamlined editor; this is UI
+   metadata, not another Analysis kind or a statistical input.
 4. Use full tolerance USL−LSL only when supplied. Do not invent tolerance,
    reference or historical process sigma. An absent optional value stays null.
 
@@ -43,7 +48,23 @@ Factor order is **A=operator, B=part, C=third**. Expanded model effect sets:
 `nestedThenCrossed`: A,B(A),C,A*C,C*B(A).
 Nested IDs must uniquely identify their parent, not reused local labels.
 
-New definitions set `calculationMode:"dispersionMethodV1"` and default to
+For the JMP-style primary workflow set `calculationMode:"jmpMethodV1"` and
+`method:"emp"|"grr"|"typeI"`. EMP uses `estimator:"auto"` and defaults to
+Range/Crossed in the launcher. GR&R chart dispersion does not select the
+estimator: Range and Standard Deviation both support all six models.
+Three-factor mixed models require a third role. EMP supports one-factor
+Main/Crossed with part and no operator; otherwise grouping roles follow the
+table. EMP automatically uses EMS for supported balanced one/two-factor
+designs and bounded REML for other designs, including all three-factor models.
+Inspect `result.emp`: calculation basis, test-retest error, probable error,
+ICCs, bias impacts and monitor classes. Range-based EMP Results apply only to
+replicated balanced one-factor/two-factor Crossed designs; other cases use
+model variances even with Range charts. The variance-component report always
+uses variances. Do not equate range-based EMP with AIAG Average-and-Range.
+Effective REML error degrees of freedom are unavailable. Core EMP excludes
+ANOM tests, shift profilers, effective resolution and misclassification.
+
+The older `calculationMode:"dispersionMethodV1"` definitions defaulted to
 `chartDispersionType:"standardDeviation", estimator:"reml"`. Gauge SD offers
 all six models, not only the initial crossed choice; the mixed three-factor
 models require `study:"expanded"` and a third role. Destructive permits only

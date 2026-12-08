@@ -42,23 +42,77 @@ test("MSA attribute studies can start from an entirely categorical dataset", asy
   await expect(component.getByRole("radio")).toHaveCount(0);
 });
 
-test("MSA legacy gauge dialog defaults Range and explicitly converts to SD REML",async({mount,page})=>{
+test("Separate gauge launcher streamlines variable and attribute choices at narrow width", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 1000 });
+  const component = await mount(<MsaGaugeDialogHarness launcher="variabilityGauge" newStudy dark includeThird={false} />);
+  await expect(component.getByRole("dialog", { name: "Variability / Attribute Gauge Study", exact: true })).toBeVisible();
+  const study = component.getByRole("combobox", { name: "Study", exact: true });
+  await expect(study.locator("option")).toHaveText(["Variability Gauge Study", "Attribute R&R (ARR)"]);
+  await expect(study).toHaveValue("grr");
+  await expect(component.getByRole("combobox", { name: "MSA Method", exact: true })).toHaveCount(0);
+  const model = component.getByRole("combobox", { name: "Model Type", exact: true });
+  await expect(model.locator("option")).toHaveCount(6);
+  await expect(component.getByRole("combobox", { name: "Chart Dispersion Type", exact: true })).toHaveValue("range");
+  await study.selectOption("attribute");
+  await expect(model).toHaveCount(0);
+  await expect(component.getByRole("combobox", { name: "Known reference / standard", exact: true })).toBeVisible();
+  await expect(component.getByRole("combobox", { name: "Chart Dispersion Type", exact: true })).toHaveCount(0);
+  await study.selectOption("grr");
+  await expect(model).toHaveValue("crossed");
+  await expect(component.getByRole("button", { name: "Other MSA studies", exact: true })).toHaveCount(0);
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(component.getByLabel("Submitted launcher")).toHaveText("variabilityGauge");
+  const submitted = JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(submitted.settings.method).toBe("grr");
+  expect(submitted.study).toBe("crossed");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("Separate attribute study interprets numeric ratings categorically", async ({ mount }) => {
+  const component = await mount(<MsaGaugeDialogHarness launcher="variabilityGauge" newStudy includeThird={false} />);
+  await component.getByRole("combobox", { name: "Study", exact: true }).selectOption("attribute");
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  const attribute = JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(attribute.study).toBe("attribute");
+  expect(attribute.roles.response).toEqual({ name: "Measurement", type: "nominal" });
+  expect(attribute.settings.method).toBeUndefined();
+  await expect(component.getByLabel("Submitted launcher")).toHaveText("variabilityGauge");
+});
+
+test("Separate gauge launcher reopens with its own controls", async ({ mount }) => {
+  const component = await mount(<MsaGaugeDialogHarness launcher="variabilityGauge" legacy={false} />);
+  await expect(component.getByRole("dialog", { name: "Variability / Attribute Gauge Study", exact: true })).toBeVisible();
+  await expect(component.getByRole("combobox", { name: "Study", exact: true })).toHaveValue("grr");
+});
+
+test("Separate gauge launcher accepts categorical-only attribute data", async ({ mount }) => {
+  const component = await mount(<MsaAttributeDialogHarness launcher="variabilityGauge" />);
+  await expect(component.getByRole("dialog", { name: "Variability / Attribute Gauge Study", exact: true })).toBeVisible();
+  await expect(component.getByRole("combobox", { name: "Study", exact: true })).toHaveValue("attribute");
+  await expect(component.getByRole("combobox", { name: "Measurement / rating", exact: true })).toHaveValue("Rating");
+  await expect(component.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
+});
+
+test("MSA legacy gauge retains Range and explicitly adopts independent JMP chart selection",async({mount,page})=>{
   await page.setViewportSize({width:460,height:900});
   const component=await mount(<MsaGaugeDialogHarness />);
   await expect(component.getByRole("combobox",{name:"Chart Dispersion Type",exact:true})).toHaveValue("range");
   await component.getByRole("combobox",{name:"Chart Dispersion Type",exact:true}).selectOption("standardDeviation");
+  await component.getByText("Analysis settings", { exact: true }).click();
   await expect(component.getByRole("combobox",{name:"Variance estimator",exact:true})).toHaveValue("reml");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await component.getByRole("button",{name:"Apply",exact:true}).click();
   const settings=JSON.parse(await component.getByLabel("Submitted MSA").innerText());
   expect(settings.chartDispersionType).toBe("standardDeviation");
   expect(settings.estimator).toBe("reml");
-  expect(settings.calculationMode).toBe("dispersionMethodV1");
+  expect(settings.calculationMode).toBe("jmpMethodV1");
+  expect(settings.method).toBe("grr");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
 test("MSA unrelated legacy edits retain omitted workflow and chart-only estimator",async({mount})=>{
   const component=await mount(<MsaGaugeDialogHarness />);
+  await component.getByText("Analysis settings", { exact: true }).click();
   await component.getByRole("spinbutton",{name:"Tolerance range (optional)",exact:true}).fill("25");
   await component.getByRole("button",{name:"Apply",exact:true}).click();
   const settings=JSON.parse(await component.getByLabel("Submitted MSA").innerText());
@@ -68,41 +122,37 @@ test("MSA unrelated legacy edits retain omitted workflow and chart-only estimato
   expect(settings.tolerance).toBe(25);
 });
 
-test("MSA has six study categories and dependent dispersion, design, six-model and estimator dropdowns",async({mount,page})=>{
+test("MSA matches JMP method, dispersion and six model choices independently",async({mount,page})=>{
   await page.setViewportSize({width:460,height:900});
   const component=await mount(<MsaGaugeDialogHarness legacy={false} />);
-  const study=component.getByRole("combobox",{name:"Study",exact:true});
-  await expect(study.locator("option")).toHaveText(["GR&R","Attribute R&R (ARR)","Linearity Study","Stability Analysis","Destructive Testing MSA (Nested)","Type I Gauge Study"]);
+  const method=component.getByRole("combobox",{name:"MSA Method",exact:true});
+  await expect(method.locator("option")).toHaveText(["EMP (Evaluating the Measurement Process)","Gauge R&R","Type 1 Gauge"]);
   const dispersion=component.getByRole("combobox",{name:"Chart Dispersion Type",exact:true});
-  const model=component.getByRole("combobox",{name:"Random-effects model",exact:true});
+  const model=component.getByRole("combobox",{name:"Model Type",exact:true});
   const estimator=component.getByRole("combobox",{name:"Variance estimator",exact:true});
-  await expect(model.locator("option")).toHaveCount(6);
-  expect(await component.getByRole("combobox").evaluateAll((els)=>els.slice(0,5).map((el)=>(el as HTMLSelectElement).value)))
-    .toEqual(["grr","standardDeviation","crossed","crossed","reml"]);
+  await expect(model.locator("option")).toHaveText(["Main","Crossed","Crossed with Two Factor Interactions","Nested","Crossed then Nested (3 Factors Only)","Nested then Crossed (3 Factors Only)"]);
+  await expect(dispersion.locator("option")).toHaveText(["Range","Standard Deviation"]);
+  expect(await component.getByRole("combobox").evaluateAll((els)=>els.slice(0,3).map((el)=>(el as HTMLSelectElement).value)))
+    .toEqual(["grr","standardDeviation","crossed"]);
   await dispersion.selectOption("range");
-  await expect(component.getByText(/Average-and-Range: balanced/)).toBeVisible();
-  await expect(model).toHaveCount(0);
-  await expect(estimator).toHaveCount(0);
-  await expect(component.getByRole("spinbutton",{name:"REML maximum iterations",exact:true})).toHaveCount(0);
-  await dispersion.selectOption("standardDeviation");
+  await expect(model).toBeVisible();
+  await component.getByText("Analysis settings", { exact: true }).click();
+  await expect(estimator).toHaveValue("reml");
   for(const name of ["main","crossed","twoFactorInteractions","nested"]){
     await model.selectOption(name);
     await expect(model).toHaveValue(name);
-    await expect(component.getByRole("combobox",{name:"Third factor (C)",exact:true})).toHaveCount(0);
-    await expect(estimator.locator("option")).toHaveCount(["crossed","nested"].includes(name)?2:1);
+    await expect(dispersion).toHaveValue("range");
+    await expect(component.getByRole("combobox",{name:"GR&R design",exact:true})).toHaveCount(0);
   }
   await model.selectOption("crossedThenNested");
-  await expect(model.locator("option:checked")).toHaveText(/3 factors only/);
-  await expect(component.getByRole("combobox",{name:"GR&R design",exact:true})).toHaveValue("expanded");
+  await expect(model.locator("option:checked")).toHaveText(/3 Factors Only/);
   await expect(component.getByRole("combobox",{name:"Third factor (C)",exact:true})).toBeVisible();
   await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeDisabled();
   await component.getByRole("combobox",{name:"Third factor (C)",exact:true}).selectOption("Third");
   await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeEnabled();
   await expect(estimator.locator("option")).toHaveCount(1);
   await model.selectOption("nestedThenCrossed");
-  await dispersion.selectOption("range");
-  await expect(component.getByRole("alert")).toHaveText(/Switch to Standard Deviation/);
-  await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeDisabled();
+  await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeEnabled();
   await dispersion.selectOption("standardDeviation");
   await expect(model).toHaveValue("nestedThenCrossed");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
@@ -113,41 +163,52 @@ test("MSA has six study categories and dependent dispersion, design, six-model a
   expect(submitted.settings.model).toBe("nestedThenCrossed");
 });
 
-test("MSA Range explicitly submits Average-and-Range rather than a relabeled REML",async({mount})=>{
+test("MSA GRR Range remains a chart choice and Average-and-Range is an explicit estimator",async({mount})=>{
   const component=await mount(<MsaGaugeDialogHarness legacy={false} />);
   await component.getByRole("combobox",{name:"Chart Dispersion Type",exact:true}).selectOption("range");
+  await component.getByText("Analysis settings", { exact: true }).click();
+  await expect(component.getByRole("combobox", { name: "Variance estimator", exact: true })).toHaveValue("reml");
+  await component.getByRole("combobox", { name: "Variance estimator", exact: true }).selectOption("averageRange");
+  await component.getByRole("combobox", { name: "Chart Dispersion Type", exact: true }).selectOption("standardDeviation");
+  await expect(component.getByRole("combobox", { name: "Variance estimator", exact: true })).toHaveValue("averageRange");
   await component.getByRole("button",{name:"Apply",exact:true}).click();
   const settings=JSON.parse(await component.getByLabel("Submitted MSA").innerText());
   expect(settings.estimator).toBe("averageRange");
-  expect(settings.calculationMode).toBe("dispersionMethodV1");
+  expect(settings.calculationMode).toBe("jmpMethodV1");
+  expect(settings.method).toBe("grr");
 });
 
 test("MSA categories expose only applicable controls and EMS hides REML settings",async({mount})=>{
   const component=await mount(<MsaGaugeDialogHarness legacy={false} />);
-  const study=component.getByRole("combobox",{name:"Study",exact:true});
+  await component.getByText("Analysis settings", { exact: true }).click();
   const estimator=component.getByRole("combobox",{name:"Variance estimator",exact:true});
   await estimator.selectOption("ems");
   await expect(component.getByRole("spinbutton",{name:"REML maximum iterations",exact:true})).toHaveCount(0);
   await estimator.selectOption("reml");
   await expect(component.getByRole("spinbutton",{name:"REML maximum iterations",exact:true})).toBeVisible();
+  await component.getByRole("button", { name: "Other MSA studies", exact: true }).click();
+  const study=component.getByRole("combobox",{name:"Study",exact:true});
+  await expect(study.locator("option")).toHaveText(["Attribute R&R (ARR)","Linearity Study","Stability Analysis","Destructive Testing MSA (Nested)"]);
   await study.selectOption("destructive");
   await expect(component.getByRole("combobox",{name:"Chart Dispersion Type",exact:true}).locator("option")).toHaveCount(1);
-  await expect(component.getByRole("combobox",{name:"Random-effects model",exact:true})).toHaveValue("nested");
-  await expect(component.getByText(/Destructive nested studies require Standard Deviation/)).toBeVisible();
-  for(const value of ["attribute","linearityBias","stability","typeI"]){
+  await expect(component.getByRole("combobox",{name:"Model Type",exact:true})).toHaveValue("nested");
+  for(const value of ["attribute","linearityBias","stability"]){
     await study.selectOption(value);
-    for(const name of ["Chart Dispersion Type","Random-effects model","Variance estimator","GR&R design"]){
+    for(const name of ["Chart Dispersion Type","Model Type","Variance estimator","GR&R design"]){
       await expect(component.getByRole("combobox",{name,exact:true})).toHaveCount(0);
     }
   }
+  await component.getByRole("button", { name: "Back to MSA methods", exact: true }).click();
+  await component.getByRole("combobox", { name: "MSA Method", exact: true }).selectOption("typeI");
+  await expect(component.getByRole("spinbutton", { name: "Reference value", exact: true })).toBeVisible();
+  await expect(component.getByRole("combobox", { name: "Model Type", exact: true })).toHaveCount(0);
 });
 
 test("MSA localized dark narrow workflow retains dependent selection and keyboard focus",async({mount,page})=>{
   await page.setViewportSize({width:460,height:900});
   const component=await mount(<MsaGaugeDialogHarness legacy={false} locale="zh-CN" dark />);
-  await expect(component.getByRole("combobox",{name:"研究类型",exact:true}).locator("option")).toHaveCount(6);
-  await component.getByRole("combobox",{name:"随机效应模型",exact:true}).selectOption("crossedThenNested");
-  await expect(component.getByRole("combobox",{name:"GR&R 设计",exact:true})).toHaveValue("expanded");
+  await expect(component.getByRole("combobox",{name:"MSA 方法",exact:true}).locator("option")).toHaveCount(3);
+  await component.getByRole("combobox",{name:"模型类型",exact:true}).selectOption("crossedThenNested");
   await expect(component.getByRole("combobox",{name:"第三因子 (C)",exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
@@ -166,6 +227,36 @@ for(const dispersionType of ["range","standardDeviation"] as const) {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   });
 }
+
+test("MSA new launch defaults to EMP Range Crossed and submits a genuine method identity", async ({ mount }) => {
+  const component = await mount(<MsaGaugeDialogHarness newStudy />);
+  await expect(component.getByRole("combobox", { name: "MSA Method", exact: true })).toHaveValue("emp");
+  await expect(component.getByRole("combobox", { name: "Chart Dispersion Type", exact: true })).toHaveValue("range");
+  await expect(component.getByRole("combobox", { name: "Model Type", exact: true })).toHaveValue("crossed");
+  await component.getByRole("combobox", { name: "Operator / rater (A)", exact: true }).selectOption("");
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  const submitted = JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(submitted.settings.method).toBe("emp");
+  expect(submitted.settings.calculationMode).toBe("jmpMethodV1");
+  expect(submitted.settings.estimator).toBe("auto");
+  expect(submitted.roles.operator).toBeNull();
+});
+
+test("MSA EMP report distinguishes ICC classification and variance basis with core charts", async ({ mount, page }, testInfo) => {
+  await page.setViewportSize({ width: 460, height: 1000 });
+  const component = await mount(<MsaViewHarness method="emp" study="crossed" dark />);
+  await expect(component.getByText("EMP Results", { exact: true })).toBeVisible();
+  await expect(component.getByRole("rowheader", { name: "Test-Retest Error", exact: true })).toBeVisible();
+  await expect(component.getByText(/Potential monitor.*First Class/)).toBeVisible();
+  await expect(component.getByText(/Current monitor.*Second Class/)).toBeVisible();
+  await expect(component.getByText("Calculation basis: variance components", { exact: true })).toBeVisible();
+  await component.getByRole("button", { name: "Measurement pattern", exact: true }).click();
+  await expect(component.getByRole("img", { name: "Parallelism plot", exact: true })).toBeVisible();
+  await component.getByRole("button", { name: "Diagnostics", exact: true }).click();
+  await expect(component.getByRole("img", { name: "Average chart", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("emp-core-dark-narrow.png"), fullPage: true });
+});
 
 test("MSA Chinese SD dispersion report stays contained at narrow width",async({mount,page})=>{
   await page.setViewportSize({width:460,height:900});

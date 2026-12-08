@@ -764,9 +764,10 @@ export const analysisCommandSchemas = (() => {
   },additionalProperties:false });
   const msaSettings = objectSchema({ required:["model","estimator","confidenceLevel","sigmaMultiplier","tolerance","referenceValue","tolerancePortion","historicalSigma","maxIterations","convergenceLimit","missingPolicy"],
     properties:{
-      model:enumSchema(MSA_MODELS),estimator:enumSchema(["reml","ems","averageRange"]),confidenceLevel:numberSchema({minimum:0,maximum:1}),
+      model:enumSchema(MSA_MODELS),estimator:enumSchema(["reml","ems","averageRange","auto"]),confidenceLevel:numberSchema({minimum:0,maximum:1}),
+      method:enumSchema(["emp","grr","typeI"]),
       chartDispersionType:enumSchema(["range","standardDeviation"]),
-      calculationMode:enumSchema(["dispersionMethodV1"]),
+      calculationMode:enumSchema(["dispersionMethodV1","jmpMethodV1"]),
       sigmaMultiplier:numberSchema({minimum:0}),tolerance:nullableSchema(numberSchema({minimum:0})),referenceValue:nullableSchema(numberSchema()),
       tolerancePortion:numberSchema({minimum:0,maximum:1}),historicalSigma:nullableSchema(numberSchema({minimum:0})),
       maxIterations:numberSchema({minimum:1,maximum:10000}),convergenceLimit:numberSchema({minimum:0,maximum:1}),missingPolicy:enumSchema(["exclude","error"]),
@@ -774,6 +775,7 @@ export const analysisCommandSchemas = (() => {
   const msaDefinition = objectSchema({required:["kind","study","roles","settings"],properties:{kind:{type:"string",const:"msa"},study:enumSchema(MSA_STUDIES),roles:msaRoles,settings:msaSettings},additionalProperties:false});
   const msaPresentation = objectSchema({required:["schemaVersion","layout"],properties:{
     schemaVersion:{type:"number",const:1},layout:{type:"string",const:"msa-v1"},
+    launcher:enumSchema(["msa","variabilityGauge"]),
     charts:objectSchema({properties:{
       section:enumSchema(["overview","pattern","diagnostics"]),percentage:enumSchema(["contributionPercent","studyPercent"]),
       facet:stringSchema(0),operator:stringSchema(0),

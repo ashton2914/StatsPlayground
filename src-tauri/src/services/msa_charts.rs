@@ -52,7 +52,11 @@ pub(super) fn gauge(d: &MsaDefinition, rows: &[MsaRow]) -> Result<MsaGaugeCharts
         });
     }
     let n = subgroups.first().map_or(0, |g| g.count);
-    let reason = if d.roles.third.is_some() || d.settings.model != MsaModel::Crossed {
+    let one_factor = d.settings.method == Some(MsaMethod::Emp) && d.roles.operator.is_none();
+    let reason = if d.roles.third.is_some()
+        || (d.settings.model != MsaModel::Crossed
+            && !(one_factor && d.settings.model == MsaModel::Main))
+    {
         Some("modelLimitsUnsupported")
     } else if n < 2 || subgroups.iter().any(|g| g.count < 2) {
         Some("singletonLimits")
@@ -63,8 +67,10 @@ pub(super) fn gauge(d: &MsaDefinition, rows: &[MsaRow]) -> Result<MsaGaugeCharts
     } else {
         let ops = rows.iter().map(|r| &r.operator).collect::<BTreeSet<_>>();
         let parts = rows.iter().map(|r| &r.part).collect::<BTreeSet<_>>();
-        (ops.len() < 2 || parts.len() < 2 || subgroups.len() != ops.len() * parts.len())
-            .then_some("incompleteLimits")
+        ((!one_factor && ops.len() < 2)
+            || parts.len() < 2
+            || subgroups.len() != ops.len() * parts.len())
+        .then_some("incompleteLimits")
     };
     let dispersion_values = subgroups
         .iter()

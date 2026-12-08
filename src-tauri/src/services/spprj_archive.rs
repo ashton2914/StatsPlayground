@@ -6036,8 +6036,11 @@ fn validate_msa_analysis_definition(definition: &Map<String, Value>, context: &s
 }
 
 fn validate_msa_analysis_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
-    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "charts")) {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "launcher" | "charts")) {
         return Err(AppError::FileIO(format!("{context} unsupported MSA presentation field")));
+    }
+    if presentation.get("launcher").is_some_and(|value| !matches!(value.as_str(), Some("msa" | "variabilityGauge"))) {
+        return Err(AppError::FileIO(format!("{context} invalid MSA launcher")));
     }
     if let Some(charts) = presentation.get("charts") {
         let charts = charts.as_object().ok_or_else(|| AppError::FileIO(format!("{context} invalid MSA chart preferences")))?;
@@ -10589,17 +10592,25 @@ mod tests {
     #[test]
     fn msa_analysis_and_report_embed_round_trip_without_computed_output() {
             let example: Value = serde_json::from_str(include_str!("../../../built-in-skills/sp-msa-analyze/references/examples.json")).unwrap();
-            let definition = example["examples"][1]["draft"]["definition"].clone();
+            let definition = example["examples"][0]["draft"]["definition"].clone();
             let analysis = json!({
                 "schemaVersion":1,"documentType":"analysis","analysisKind":"msa","id":"msa-1","name":"Gauge",
                 "configRevision":1,"source":{"datasetId":"fixture"},"definition":definition,
-                "presentation":{"schemaVersion":1,"layout":"msa-v1","charts":{"section":"diagnostics","percentage":"studyPercent","facet":"A / B","operator":"rater"}},
+                "presentation":{"schemaVersion":1,"layout":"msa-v1","launcher":"variabilityGauge","charts":{"section":"diagnostics","percentage":"studyPercent","facet":"A / B","operator":"rater"}},
                 "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
             });
             validate_analysis_value(&analysis,"MSA fixture").unwrap();
+            let mut emp = analysis.clone();
+            emp["id"] = json!("emp-1");
+            emp["name"] = json!("EMP");
+            emp["presentation"]["launcher"] = json!("msa");
+            emp["definition"]["settings"]["method"] = json!("emp");
+            emp["definition"]["settings"]["calculationMode"] = json!("jmpMethodV1");
+            emp["definition"]["settings"]["estimator"] = json!("auto");
+            validate_analysis_value(&emp,"EMP fixture").unwrap();
             let bundle=super::build_bundle_with_workflows(
                 "MSA".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),
-                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone()],
+                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone(),emp.clone()],
                 Vec::new(),Vec::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
                 &HashMap::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
                 Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new()
@@ -10607,10 +10618,14 @@ mod tests {
             let path=std::path::PathBuf::from(format!("msa-archive-{}.spprj",uuid::Uuid::new_v4()));
             write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
             let reopened=read_project_file(path.to_str().unwrap()).unwrap();
-            assert_eq!(reopened.analyses,vec![analysis.clone()]);
+            assert_eq!(reopened.analyses,vec![analysis.clone(),emp]);
             let mut legacy = analysis.clone();
             legacy["presentation"].as_object_mut().unwrap().remove("charts");
+            legacy["presentation"].as_object_mut().unwrap().remove("launcher");
             validate_analysis_value(&legacy,"MSA legacy presentation").unwrap();
+            let mut bad_launcher = analysis.clone();
+            bad_launcher["presentation"]["launcher"] = json!("unknown");
+            assert!(validate_analysis_value(&bad_launcher,"MSA invalid launcher").is_err());
             for charts in [json!({"section":"unknown"}),json!({"result":[1,2]}),json!({"percentage":"cumulative"}),json!({"facet":17})] {
                 let mut bad = analysis.clone();
                 bad["presentation"]["charts"] = charts;

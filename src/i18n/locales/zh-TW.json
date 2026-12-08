@@ -1,5 +1,29 @@
 {
   "msa": {
+    "qualityAndProcess":"品質與製程",
+    "variabilityGaugeTitle":"變異性 / 屬性量具研究",
+    "variableGauge":"變異性量具研究",
+    "gaugeStudyName":"量具研究",
+    "methodLabel":"MSA 方法","methods":{"emp":"EMP（量測過程評估）","grr":"量具 R&R","typeI":"I 型量具"},
+    "jmpModelLabel":"模型類型",
+    "jmpModels":{"main":"主效應","crossed":"交叉","twoFactorInteractions":"交叉（含雙因子交互作用）","nested":"巢狀","crossedThenNested":"先交叉後巢狀（僅限 3 因子）","nestedThenCrossed":"先巢狀後交叉（僅限 3 因子）"},
+    "analysisSettings":"分析設定","otherStudies":"其他 MSA 研究","primaryMethods":"返回 MSA 方法",
+    "legacyJmpWorkflow":"保留已儲存的計算行為。變更方法、模型或離散類型後採用 JMP 風格流程；其他編輯不改變計算流程。",
+    "empDispersion":"對於重複、平衡的單因子或雙因子交叉設計，EMP 結果採用全距；其他設計採用模型變異數。圖表仍顯示所選的全距或標準差。單因子主效應或交叉研究請將操作員留空。",
+    "empEstimation":"變異數分量：支援的平衡單/雙因子設計自動採用 EMS；其他設計採用有界 REML。六種模型均可獨立於圖表離散類型選擇。",
+    "emp":{
+      "title":"EMP 結果","ranges":"計算依據：全距","varianceComponents":"計算依據：變異數分量",
+      "testRetestError":"測試-重測誤差","degreesOfFreedom":"自由度","probableError":"可能誤差",
+      "intraclassNoBias":"組內相關係數（無偏差）","intraclassWithBias":"組內相關係數（含偏差）",
+      "intraclassWithInteraction":"組內相關係數（含偏差及交互作用）","biasImpact":"偏差影響","biasInteractionImpact":"偏差及交互作用影響",
+      "currentClass":"目前監測等級（含偏差及適用交互作用）","potentialClass":"潛在監測等級（無偏差）",
+      "class1":"第一類","class2":"第二類","class3":"第三類","class4":"第四類",
+      "dfUnavailable":"尚不提供 REML 的有效誤差自由度；不會以殘差計數近似替代。",
+      "componentBasis":"變異數分量表和圖始終基於模型變異數，即使 EMP 結果採用全距。表中的量具 R&R 彙總包含交互作用（AIAG 慣例），並非 EMP 量具 R&R 報告。",
+      "empCoreScope":"核心 EMP 報告包含組內相關係數、可能誤差、監測等級、均值/離散及平行圖。尚未實作 ANOM 檢定、偏移檢出機率及有效解析度。",
+      "empBoundaryComponents":"一個或多個 EMS 變異數估計位於零邊界；負估計已截斷為零。",
+      "parallelism":"平行圖","averageChart":"均值圖"
+    },
     "charts": {
       "coreCharts":"核心圖表","overview":"概覽","pattern":"量測模式","diagnostics":"診斷","percentage":"百分比顯示",
       "savingPreferences":"正在儲存圖表偏好設定…",

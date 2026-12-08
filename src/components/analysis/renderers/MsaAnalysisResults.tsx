@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AnalysisKindViewProps } from "@/components/analysis/analysisViewRegistry";
+import { describeAnalysisDocument } from "@/components/analysis/analysisEditorRegistry";
 import { AnalysisShell } from "@/components/analysis/presentation";
 import { useAnalysisExecution } from "@/components/analysis/useAnalysisExecution";
 import type { MsaChartPreferences } from "@/types/msa";
@@ -43,7 +44,7 @@ export function MsaAnalysisResults({ item, dataset, runtime, canEditInputs, onEd
     }
   };
   return <AnalysisShell title={item.name} sourceName={dataset?.name ?? t("workspace.analysisSourceMissing")}
-    summary={[{ key: "study", label: t("msa.studyLabel"), value: t(`msa.studies.${item.definition.study}`) },{ key: "response", label: t("msa.roles.response"), value: item.definition.roles.response.name }]}
+    summary={describeAnalysisDocument(item, dataset ?? null, t)}
     canEditInputs={!!canEditInputs && dataset != null} onEditInputs={onEditInputs}>
     <MsaAnalysisReport key={item.id} state={state} datasetMissing={dataset == null}
       preferences={currentSave?.charts ?? item.presentation.charts}

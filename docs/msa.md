@@ -8,20 +8,31 @@ the bundled `sp-msa-analyze` skill.
 
 ## Study models
 
-The Study dropdown has six categories: **GR&R**, **Attribute R&R (ARR)**,
-**Linearity Study**, **Stability Analysis**, **Destructive Testing MSA (Nested)**,
-and **Type I Gauge Study**. Crossed, advanced and expanded are dependent GR&R
-design choices, not separate top-level studies. The stored study identifiers
-remain unchanged for compatibility.
+The primary launcher follows JMP's documented order:
+**MSA Method** (EMP (Evaluating the Measurement Process), Gauge R&R, Type 1
+Gauge), **Chart Dispersion Type** (Range, Standard Deviation), then **Model
+Type** (Main, Crossed, Crossed with Two Factor Interactions, Nested, Crossed
+then Nested (3 Factors Only), Nested then Crossed (3 Factors Only)).
+New launches default to EMP / Range / Crossed. Type 1 uses its own reference
+value and repeated-measurement inputs, not grouping models.
 
-Gauge input order is Study → Dispersion → applicable design/model/estimator →
-roles. Range uses Average-and-Range for a balanced two-factor crossed design.
-Standard Deviation exposes all six model choices below, with bounded REML for
-each and balanced two-factor ANOVA/EMS only for crossed/nested. The two mixed
-models automatically require the expanded design and a third role. Expanded
-can also be selected for three-factor main/crossed/interaction/nested models.
-Destructive exposes only SD with the nested model. Other categories have no
-dispersion/model/estimator controls.
+Under **Analyze → Quality and Process**, **Variability / Attribute Gauge
+Study** is a sibling of **Measurement System Analysis (MSA)**, not nested
+inside it. Its Study selector offers Variability Gauge Study and Attribute
+R&R only; variable studies reuse the GR&R dispersion/model/estimator controls.
+MSA retains EMP, Gauge R&R and Type 1 Gauge. The presentation's optional
+`launcher:"variabilityGauge"` remembers the separate editor without changing
+statistical inputs, result fingerprints or the shared MSA Analysis kind.
+Older documents without a launcher continue opening in MSA.
+
+All six models remain available for either gauge chart dispersion. The two
+mixed models require a third factor; selecting a third factor maps to the
+stored expanded design for any model. Crossed/advanced/expanded are internal
+design identifiers, not additional methods or a required design dropdown.
+**Other MSA studies** separately retains Attribute R&R (ARR), Linearity Study,
+Stability Analysis and Destructive Testing MSA (Nested). Destructive retains
+its SD/nested workflow. Analysis settings contains estimator and convergence
+options; changing a GR&R chart to Range does not select Average-and-Range.
 
 All gauge models have a constant fixed mean and independent normal random
 effects. A is operator, B is part, C is the optional third grouping factor.
@@ -64,26 +75,69 @@ Destructive studies require globally unique parts nested within operators.
 Replicates must be homogeneous subsamples of the same part/batch. Otherwise
 within-part heterogeneity is confounded with equipment repeatability.
 
-## Dispersion-based methods and compatibility
+## Method workflow and compatibility
 
-New definitions record `settings.calculationMode:"dispersionMethodV1"`, default
-to Standard Deviation with bounded REML, and couple gauge dispersion to the
-calculation. Selecting Range explicitly records `estimator:"averageRange"`;
-selecting SD requires `"reml"` or applicable `"ems"`. There is no third
-"Standard Device" option. REML iteration/convergence inputs are shown and
-validated only for REML. Invalid Range designs are rejected with an instruction
-to switch to SD, never silently normalized to another design or estimator.
+The primary launcher records `settings.calculationMode:"jmpMethodV1"` and
+`settings.method:"emp"|"grr"|"typeI"`. EMP records `estimator:"auto"`:
+EMS for supported balanced one-factor or two-factor crossed/nested designs,
+bounded REML otherwise (including three-factor models). GR&R uses explicitly
+selected REML, applicable two-factor EMS, or Average-and-Range. Chart dispersion
+is independent of the GR&R estimator. Automatic EMS truncates negative EMP
+variance estimates to zero with a visible boundary warning; explicit GR&R EMS
+continues to reject negative estimates instead of silently replacing them.
 
-**Legacy definitions omit `calculationMode`.** They keep the earlier chart-only
-semantics, saved REML/EMS estimator and numerical results, even if their chart
-type is Range or omitted (omission means Range). Opening/submitting an editor,
-changing tolerance/roles, or renaming does not add the new identity. A visible
-legacy notice explains this. Only an explicit method/design/model/dispersion
-change or the conversion button opts in. Existing invalid/unbalanced Range
-charts remain valid legacy charts if their saved REML design was supported.
-Native/archive storage and MCP preserve the optional identity; request fencing
-checks returned workflow, model and executed estimator as well as chart type
-for explicit new gauge requests.
+Existing definitions with `dispersionMethodV1` retain the older Range-to-
+Average-and-Range coupling. Definitions omitting `calculationMode` retain the
+original chart-only REML/EMS behavior. An omitted chart type means Range.
+Opening/submitting an editor, changing tolerance or renaming does not migrate
+either format. Explicit method/model/dispersion or third-factor design edits
+adopt the new workflow. Native/archive validation and MCP retain all three
+formats; response fencing checks method, workflow, model, chart type and actual
+estimator, and requires an EMP payload for EMP requests.
+
+## EMP core results
+
+Rust computes Test-Retest Error, Probable Error, ICC without bias, ICC with bias,
+Bias Impact and potential/current monitor classes. Variance-based crossed
+models also show ICC with bias and interactions and their combined impact.
+For product variance P, pure-error variance E, bias-factor variance B and
+interaction variance I, the ICCs are `P/(P+E)`, `P/(P+B+E)` and
+`P/(P+B+I+E)`. Probable error is `Phi^-1(.75)*sqrt(E)`. Impacts are the
+differences from no-bias ICC. Monitor thresholds are .8, .5 and .2 for First
+through Fourth Class; an undefined ratio has no classification.
+
+EMP Results use ranges only for replicated, balanced one-factor or two-factor
+Crossed designs with Range selected. One-factor EMP uses the part role alone
+(Operator empty), with Main or Crossed. Other models/unequal replication or SD
+selection use model variance components, with the basis explicitly reported.
+The variance-component table/chart always stays variance-based, independent of
+the EMP Results basis. Its Gauge R&R aggregates include interactions (AIAG
+convention); it is not an EMP Gauge R&R report.
+
+For p parts, a operators and r trials, range-based EMP uses
+`E=(mean(cell ranges)/d2(r))^2`,
+`B=max(0,(range(operator means)/D(1,a))^2-E/(p*r))` (zero for one operator),
+and `P=max(0,(range(part means)/D(1,p))^2-E/(a*r))`.
+Unlike the Average-and-Range convention below, EMP uses ordinary d2 for
+repeatability and subtracts repeat-error noise from product variance.
+The same normal-range moments support 2-20 levels/trials.
+For m independent ranges, `A=2*d3(r)^2/(m*d2(r)^2)` and error degrees of
+freedom use `1/A-3*A/16+3*A^2/64+.25`. Balanced EMS uses pure-error residual
+degrees of freedom. Effective REML error degrees of freedom are explicitly
+unavailable, not replaced with a residual-count approximation.
+
+References: JMP [launch rules](https://www.jmp.com/support/help/en/19.2/jmp/launch-the-measurement-systems-analysis-platform.shtml),
+[EMP Results](https://www.jmp.com/support/help/en/19.2/jmp/emp-results-report.shtml),
+[ICC/probable-error formulas](https://www.jmp.com/support/help/en/19.2/jmp/statistical-details-for-measurement-systems-analysis.shtml),
+[range degrees of freedom](https://www.jmp.com/support/help/en/19.2/jmp/statistical-details-for-degrees-of-freedom-calculation.shtml),
+and the public [Wheeler range example](https://www.spcforexcel.com/knowledge/measurement-systems-analysis-gage-rr/evaluating-measurement-process-part-2/).
+The Gasket fixture matches the published JMP rounded test-retest error,
+probable error and ICCs. Range degrees of freedom differ slightly with constant
+table precision. This is not a blanket claim of JMP numerical/default parity.
+
+Core charts reuse the existing average/dispersion, parallelism and
+variance-component views. ANOM tests, shift-detection profilers/probabilities,
+effective resolution and misclassification remain outside the core scope.
 
 ### Average-and-Range convention
 

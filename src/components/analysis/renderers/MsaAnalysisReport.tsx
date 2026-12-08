@@ -25,6 +25,7 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
   }
   if (state.status !== "success" || state.analysisKind !== "msa") return <AnalysisText role="status">{t("msa.running")}</AnalysisText>;
   const result = state.result;
+  const emp = result.emp;
   const format = (v: number | null) => v == null ? "—" : new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 6 }).format(v);
   const label = (code: string) => {
     const [base, ...suffix] = code.split(":");
@@ -33,16 +34,29 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
   return (
     <AnalysisStack data-msa-report>
       <AnalysisFrame title={t("msa.method")}>
-        <AnalysisText>{t(`msa.categories.${msaCategory(result.study)}`)} · {t(result.estimator === "averageRange" ? "msa.averageRange" : `msa.estimators.${result.estimator}`, { defaultValue: result.estimator })} · {t("msa.observations")}: {result.observations}</AnalysisText>
-        {result.model && <AnalysisText>{t("msa.modelLabel")}: {t(`msa.models.${result.model}`)}</AnalysisText>}
+        <AnalysisText>{t(result.method ? `msa.methods.${result.method}` : `msa.categories.${msaCategory(result.study)}`)} · {t(result.estimator === "averageRange" ? "msa.averageRange" : `msa.estimators.${result.estimator}`, { defaultValue: result.estimator })} · {t("msa.observations")}: {result.observations}</AnalysisText>
+        {result.model && <AnalysisText>{t(result.method ? "msa.jmpModelLabel" : "msa.modelLabel")}: {t(`msa.${result.method ? "jmpModels" : "models"}.${result.model}`)}</AnalysisText>}
         {result.convergenceScore != null && <AnalysisText>{t("msa.iterations")}: {result.iterations} · {t("msa.convergence")}: {format(result.convergenceScore)}</AnalysisText>}
-        {result.warnings.map((code) => <AnalysisText key={code} role="status">{t(code === "averageRangeConvention" ? "msa.averageRangeConvention" : `msa.warnings.${code}`)}</AnalysisText>)}
+        {result.warnings.map((code) => <AnalysisText key={code} role="status">{t(code === "averageRangeConvention" ? "msa.averageRangeConvention" : `msa.${code.startsWith("emp") ? "emp" : "warnings"}.${code}`)}</AnalysisText>)}
       </AnalysisFrame>
+      {emp && <AnalysisFrame title={t("msa.emp.title")}>
+        <AnalysisText>{t(`msa.emp.${emp.basis}`)}</AnalysisText>
+        <AnalysisTable title={t("msa.summary")} columns={[
+          { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
+        ]} rows={([
+          "testRetestError", "degreesOfFreedom", "probableError", "intraclassNoBias", "intraclassWithBias", "biasImpact",
+          ...(emp.intraclassWithInteraction != null ? ["intraclassWithInteraction", "biasInteractionImpact"] as const : []),
+        ] as const).map((key) => ({ key, cells: [t(`msa.emp.${key}`), format(emp[key])] }))} />
+        <AnalysisText>{t("msa.emp.currentClass")}: {emp.currentClass == null ? "—" : t(`msa.emp.class${emp.currentClass}`)}</AnalysisText>
+        <AnalysisText>{t("msa.emp.potentialClass")}: {emp.potentialClass == null ? "—" : t(`msa.emp.class${emp.potentialClass}`)}</AnalysisText>
+        {emp.degreesOfFreedom == null && <AnalysisText>{t("msa.emp.dfUnavailable")}</AnalysisText>}
+        <AnalysisText>{t("msa.emp.componentBasis")}</AnalysisText>
+      </AnalysisFrame>}
       <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}
         preferenceSaveStatus={preferenceSaveStatus} onRetryPreferences={onRetryPreferences} onPreferencesChange={onPreferencesChange} />
-      <AnalysisTable title={t("msa.summary")} columns={[
+      {result.metrics.length > 0 && <AnalysisTable title={t("msa.summary")} columns={[
         { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
-      ]} rows={result.metrics.map((m) => ({ key: m.code, cells: [label(m.code), <span title={m.unavailableReason ? t("msa.unavailable") : undefined}>{format(m.value)}</span>] }))} />
+      ]} rows={result.metrics.map((m) => ({ key: m.code, cells: [label(m.code), <span title={m.unavailableReason ? t("msa.unavailable") : undefined}>{format(m.value)}</span>] }))} />}
       {result.components.length > 0 && <AnalysisFrame title={t("msa.components")} defaultExpanded={false}>
         <AnalysisTable title={t("msa.components")} width="wide"
           columns={["source", "variance", "standardDeviation", "studyVariation", "contributionPercent", "studyPercent", "tolerancePercent", "boundary"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "source" && key !== "boundary", rowHeader: key === "source" }))}
@@ -143,14 +157,14 @@ function MsaCoreCharts({ result, preferences, preferenceSaveStatus, onRetryPrefe
         </Select>}
         {section === "pattern" ? <>
           {chart("individuals-by-part", label("individualsByPart"), gaugePatternOption(groups, gauge.nestedParts, false, gauge.interactionSupported, label))}
-          {chart("means-by-part", label(gauge.interactionSupported ? "interaction" : "nestedMeans"), gaugePatternOption(groups, gauge.nestedParts, true, gauge.interactionSupported, label))}
+          {chart("means-by-part", result.method === "emp" && gauge.interactionSupported ? t("msa.emp.parallelism") : label(gauge.interactionSupported ? "interaction" : "nestedMeans"), gaugePatternOption(groups, gauge.nestedParts, true, gauge.interactionSupported, label))}
           <AnalysisFrame title={label("operatorMeans")} defaultExpanded={false}>
             {chart("operator-means", label("operatorMeans"), operatorMeansOption(gauge.operatorMeans.filter((m) => !facets.length || m.third === facet), label))}
           </AnalysisFrame>
           <AnalysisText>{label(gauge.interactionSupported ? "descriptiveInteraction" : "nestedScope")}</AnalysisText>
         </> : <>
           {chart("dispersion", t(`msa.dispersion.${result.dispersion?.chartType ?? "range"}Chart`), subgroupOption(groups, result.dispersion?.chartType === "standardDeviation" ? "standardDeviation" : "range", gauge.dispersionLimits, label, centers?.dispersion))}
-          {chart("subgroup-means", label(gauge.meanLimits ? "xbar" : "descriptiveMeans"), subgroupOption(groups, "mean", gauge.meanLimits, label, centers?.mean))}
+          {chart("subgroup-means", result.method === "emp" ? t("msa.emp.averageChart") : label(gauge.meanLimits ? "xbar" : "descriptiveMeans"), subgroupOption(groups, "mean", gauge.meanLimits, label, centers?.mean))}
           <AnalysisText role="status">{gauge.limitsUnavailableReason ? label(gauge.limitsUnavailableReason) : label("subgroupAssumptions")}</AnalysisText>
         </>}
       </>}

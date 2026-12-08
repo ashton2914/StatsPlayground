@@ -4,18 +4,19 @@ import { AnalysisView } from "../src/components/analysis/AnalysisView";
 import { MsaDialog } from "../src/components/msa/MsaDialog";
 import { dataService } from "../src/services/dataService";
 import { createMsaDocument } from "../src/components/analysis/adapters/msaAnalysisAdapter";
-import { createMsaDefinition, type MsaResponse, type MsaStudy, type MsaChartPreferences } from "../src/types/msa";
+import { createMsaDefinition, withMsaMethod, type MsaLauncher, type MsaMethod, type MsaResponse, type MsaStudy, type MsaChartPreferences } from "../src/types/msa";
 import type { DatasetMeta } from "../src/types/data";
 import i18n from "../src/i18n";
 import "../src/index.css";
 import "../src/components/msa/msa.css";
 
-export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", persisted, chartSaveFailure, holdChartSave=false }: {
+export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", method, persisted, chartSaveFailure, holdChartSave=false }: {
   locale?:string;dark?:boolean;dispersionType?:"range"|"standardDeviation";study?:MsaStudy;persisted?:MsaChartPreferences;
   chartSaveFailure?: "beforeUpdate" | "afterUpdate"; holdChartSave?: boolean;
+  method?: MsaMethod;
 }) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
-  const definition=createMsaDefinition({name:"Measurement",type:"continuous"});
+  let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
   definition.study=study;definition.settings.referenceValue=10;definition.settings.tolerance=30;
   const gauge=!!dispersionType || ["crossed","advanced","expanded","destructive"].includes(study);
   if(gauge) {
@@ -25,6 +26,7 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
     if(study==="destructive") definition.settings.model="nested";
     if(study==="expanded") definition.roles.third={name:"Third",type:"nominal"};
   }
+  if (method) definition = withMsaMethod(definition, method);
   const [item,setItem]=useState(()=>({...createMsaDocument("msa-1","Reference gauge",{sourceDatasetId:"fixture",definition}),
     presentation:{schemaVersion:1 as const,layout:"msa-v1" as const,charts:persisted}}));
   const saveAttempt = useRef(0);
@@ -42,10 +44,15 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
     }}
     runtime={{getDatasetGeneration:async()=>0,runMsa:async(request):Promise<MsaResponse>=>{
       const {definition,...identity}=request;
-      return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,
+      return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,method:definition.settings.method,
+        ...(definition.settings.method === "emp" ? { emp: {
+          basis: "varianceComponents" as const, testRetestError: 1, probableError: 0.67449, degreesOfFreedom: null,
+          intraclassNoBias: 0.81, intraclassWithBias: 0.65, intraclassWithInteraction: 0.6,
+          biasImpact: 0.16, biasInteractionImpact: 0.21, potentialClass: 1, currentClass: 2,
+        }} : {}),
         ...(gauge?{model:definition.settings.model}:{}),
         estimator:gauge ? definition.settings.estimator==="averageRange"?"averageRange":"boundedREML":"sampleStandardDeviation",observations:3,iterations:0,convergenceScore:null,
-        metrics:[{code:"mean",value:11,unavailableReason:null},{code:"bias",value:1,unavailableReason:null},{code:"cg",value:1,unavailableReason:null},{code:"cgk",value:2/3,unavailableReason:null}],
+        metrics:definition.settings.method === "emp" ? [] : [{code:"mean",value:11,unavailableReason:null},{code:"bias",value:1,unavailableReason:null},{code:"cg",value:1,unavailableReason:null},{code:"cgk",value:2/3,unavailableReason:null}],
         components:gauge?["repeatability","reproducibility","partVariation"].map((source,i)=>({source,variance:i+1,standardDeviation:i+1,studyVariation:i+1,contributionPercent:[10,20,70][i],studyPercent:[31.6,44.7,83.7][i],tolerancePercent:null,boundary:false})):[],
         agreements:study==="attribute"?[
           {comparison:"within:A",inspected:10,matched:8,agreement:0.8,lower:0.49,upper:0.94,kappa:null},
@@ -87,26 +94,30 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
     </div>;
 }
 
-export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false}: {legacy?:boolean;locale?:string;dark?:boolean}) {
+export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, method="grr", newStudy=false, launcher, includeThird=true}: {legacy?:boolean;locale?:string;dark?:boolean;method?:MsaMethod;newStudy?:boolean;launcher?:MsaLauncher;includeThird?:boolean}) {
   const [submitted,setSubmitted]=useState("");
   const [submittedDefinition,setSubmittedDefinition]=useState("");
+  const [submittedLauncher,setSubmittedLauncher]=useState("");
   useEffect(() => { document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale); }, [locale,dark]);
-  dataService.getColumns=async()=>[["Measurement","DOUBLE"],["Part","VARCHAR"],["Operator","VARCHAR"],["Third","VARCHAR"]];
+  dataService.getColumns=async()=>[["Measurement","DOUBLE"],["Part","VARCHAR"],["Operator","VARCHAR"],...(includeThird ? [["Third","VARCHAR"] as [string,string]] : [])];
   dataService.getColumnDisplayProps=async()=>[];
-  const definition=createMsaDefinition({name:"Measurement",type:"continuous"});
+  let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
   definition.roles.part={name:"Part",type:"nominal"};definition.roles.operator={name:"Operator",type:"nominal"};
   if(legacy) {
     delete definition.settings.chartDispersionType;
     delete definition.settings.calculationMode;
   }
+  else definition = withMsaMethod(definition, method);
   const dataset:DatasetMeta={id:"gauge",name:"Gauge fixture",sourcePath:null,sourceType:"manual",rowCount:12,colCount:3,generation:0,createdAt:"now",updatedAt:"now"};
-  return <><MsaDialog dataset={dataset} defaultName="Gauge" initialValue={{sourceDatasetId:"gauge",definition}}
-    onCancel={()=>{}} onSubmit={async(_name,item)=>{setSubmitted(JSON.stringify(item.definition.settings));setSubmittedDefinition(JSON.stringify(item.definition));}}/>
+  return <><MsaDialog dataset={dataset} defaultName="Gauge" launcher={newStudy ? launcher : undefined}
+    initialValue={newStudy ? undefined : {sourceDatasetId:"gauge",definition,launcher}}
+    onCancel={()=>{}} onSubmit={async(_name,item)=>{setSubmitted(JSON.stringify(item.definition.settings));setSubmittedDefinition(JSON.stringify(item.definition));setSubmittedLauncher(item.launcher ?? "");}}/>
     <output aria-label="Submitted MSA" style={{overflowWrap:"anywhere"}}>{submitted}</output>
-    <output aria-label="Submitted definition" style={{overflowWrap:"anywhere"}}>{submittedDefinition}</output></>;
+    <output aria-label="Submitted definition" style={{overflowWrap:"anywhere"}}>{submittedDefinition}</output>
+    <output aria-label="Submitted launcher">{submittedLauncher}</output></>;
 }
 
-export function MsaAttributeDialogHarness() {
+export function MsaAttributeDialogHarness({launcher}: {launcher?:MsaLauncher}) {
   useEffect(() => { void i18n.changeLanguage("en"); }, []);
   dataService.getColumns = async () => [["Rating", "VARCHAR"], ["Item", "VARCHAR"], ["Rater", "VARCHAR"]];
   dataService.getColumnDisplayProps = async () => [];
@@ -114,5 +125,5 @@ export function MsaAttributeDialogHarness() {
     id: "attribute", name: "Attribute fixture", sourcePath: null, sourceType: "manual",
     rowCount: 24, colCount: 3, generation: 0, createdAt: "now", updatedAt: "now",
   };
-  return <MsaDialog dataset={dataset} defaultName="Attribute gauge" onCancel={() => {}} onSubmit={async () => {}} />;
+  return <MsaDialog dataset={dataset} defaultName="Attribute gauge" launcher={launcher} onCancel={() => {}} onSubmit={async () => {}} />;
 }

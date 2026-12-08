@@ -5,20 +5,22 @@ import type { ApplicationCommand, ApplicationCommandRegistry } from "@/applicati
 import { createApplicationCommandBridge } from "@/services/applicationCommandBridge";
 import type { AnalysisDocument } from "@/types/analysis";
 import type { DatasetMeta } from "@/types/data";
-import { createMsaDefinition, withMsaDispersion, type MsaRequest } from "@/types/msa";
+import { createMsaDefinition, withMsaDispersion, withMsaMethod, type MsaRequest } from "@/types/msa";
 
 const dataset:DatasetMeta={id:"msa-data",name:"Shareable fixture",sourcePath:null,sourceType:"manual",generation:4,rowCount:3,colCount:1,createdAt:"now",updatedAt:"now"};
 type Command=ApplicationCommand<ApplicationCommandRegistry>;
 const definition=createMsaDefinition({name:"Measurement",type:"continuous"});
 definition.study="crossed";definition.roles.part={name:"Part",type:"nominal"};definition.roles.operator={name:"Operator",type:"nominal"};
 const commands:Command[]=[
-  {type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:dataset.id,draft:{name:"Reference gauge",definition}}},
+  {type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:dataset.id,draft:{name:"Reference gauge",definition,presentation:{schemaVersion:1,layout:"msa-v1",launcher:"variabilityGauge"}}}},
   {type:"analysis.run",input:{analysisId:"msa-1"}},
   {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:1,draft:{definition:withMsaDispersion(definition,"range")}}},
   {type:"analysis.run",input:{analysisId:"msa-1"}},
   {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:2,draft:{
-    definition:withMsaDispersion(definition,"range"),presentation:{schemaVersion:1,layout:"msa-v1",charts:{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A"}},
+    definition:withMsaDispersion(definition,"range"),presentation:{schemaVersion:1,layout:"msa-v1",launcher:"variabilityGauge",charts:{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A"}},
   }}},
+  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:2,draft:{definition:withMsaMethod(definition,"emp")}}},
+  {type:"analysis.run",input:{analysisId:"msa-1"}},
 ];
 function scenario() {
   let items:AnalysisDocument[]=[];
@@ -31,7 +33,9 @@ function scenario() {
     activateAnalysis:()=>{},markDirty:()=>{},recordAction:()=>{},
     executionRuntime:{getDatasetGeneration:async()=>4,runMsa:async(request)=>{
       requests.push(request);const {definition,...identity}=request;
-      return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,model:definition.settings.model,
+      return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,model:definition.settings.model,method:definition.settings.method,
+        ...(definition.settings.method === "emp" ? {emp:{basis:"varianceComponents" as const,testRetestError:1,degreesOfFreedom:4,probableError:0.67449,
+          intraclassNoBias:0.8,intraclassWithBias:0.6,intraclassWithInteraction:0.5,biasImpact:0.2,biasInteractionImpact:0.3,potentialClass:1,currentClass:2}}:{}),
         estimator:definition.settings.estimator==="averageRange"?"averageRange":"boundedREML",observations:3,iterations:0,convergenceScore:null,
         components:[],agreements:[],points:[],dispersion:{chartType:definition.settings.chartDispersionType??"range",average:2,subgroups:[{operator:"A",part:"P",third:null,count:3,value:2,unavailableReason:null}]},warnings:[],exclusions:[],
         metrics:[{code:"cg",value:definition.settings.tolerance!/30,unavailableReason:null}]};
@@ -58,6 +62,7 @@ for(const [index,command]of commands.entries()){
   assert.equal(remote.kind,"success",JSON.stringify(remote));
   assert.deepEqual(remote.data,direct.data,command.type);
   assert.equal(remote.changed,direct.changed);assert.equal(remote.projectRevision,direct.projectRevision);
+  if(index===4)assert.equal(mcp.documents()[0]?.configRevision,2,"Launcher/chart metadata must not change statistical revision");
 }
 assert.deepEqual(mcp.requests,ui.requests,"The Rust-bound compute request must be identical across UI and broker transport");
 assert.equal(mcp.requests[1]?.configRevision,2);
@@ -67,7 +72,12 @@ assert.equal(mcp.requests[1]?.definition.settings.estimator,"averageRange");
 assert.equal(mcp.requests[1]?.definition.settings.calculationMode,"dispersionMethodV1");
 assert.deepEqual(JSON.parse(JSON.stringify(mcp.documents())),ui.documents());
 assert.equal("result" in mcp.documents()[0]!,false);
-assert.equal(mcp.documents()[0]?.configRevision,2,"Presentation-only broker updates preserve the statistical revision");
+const persistedPresentation = mcp.documents()[0]?.presentation;
+assert.equal(persistedPresentation?.layout === "msa-v1" && persistedPresentation.launcher, "variabilityGauge");
+assert.equal(mcp.requests[2]?.definition.settings.method,"emp");
+assert.equal(mcp.requests[2]?.definition.settings.estimator,"auto");
+assert.equal(mcp.requests[2]?.configRevision,3);
+assert.equal(mcp.documents()[0]?.configRevision,3,"EMP method updates advance the statistical revision");
 assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A"});
 await lease.dispose();await ui.runtime.shutdown();await mcp.runtime.shutdown();
 console.log("MSA UI/MCP broker create-update-run results and persisted-document parity passed");

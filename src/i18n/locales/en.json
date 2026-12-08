@@ -1,5 +1,29 @@
 {
   "msa": {
+    "qualityAndProcess":"Quality and Process",
+    "variabilityGaugeTitle":"Variability / Attribute Gauge Study",
+    "variableGauge":"Variability Gauge Study",
+    "gaugeStudyName":"Gauge Study",
+    "methodLabel":"MSA Method","methods":{"emp":"EMP (Evaluating the Measurement Process)","grr":"Gauge R&R","typeI":"Type 1 Gauge"},
+    "jmpModelLabel":"Model Type",
+    "jmpModels":{"main":"Main","crossed":"Crossed","twoFactorInteractions":"Crossed with Two Factor Interactions","nested":"Nested","crossedThenNested":"Crossed then Nested (3 Factors Only)","nestedThenCrossed":"Nested then Crossed (3 Factors Only)"},
+    "analysisSettings":"Analysis settings","otherStudies":"Other MSA studies","primaryMethods":"Back to MSA methods",
+    "legacyJmpWorkflow":"Saved calculation behavior is retained. Changing the method, model, or dispersion adopts the JMP-style workflow; other edits do not.",
+    "empDispersion":"EMP Results use ranges for replicated, balanced one-factor or two-factor Crossed designs; other designs use model variances. Chart dispersion remains your selected Range or Standard Deviation. Leave Operator blank for one-factor Main or Crossed studies.",
+    "empEstimation":"Variance components: automatic EMS for supported balanced one/two-factor designs; bounded REML for other designs. All six models are available independently of chart dispersion.",
+    "emp":{
+      "title":"EMP Results","ranges":"Calculation basis: ranges","varianceComponents":"Calculation basis: variance components",
+      "testRetestError":"Test-Retest Error","degreesOfFreedom":"Degrees of Freedom","probableError":"Probable Error",
+      "intraclassNoBias":"Intraclass Correlation (no bias)","intraclassWithBias":"Intraclass Correlation (with bias)",
+      "intraclassWithInteraction":"Intraclass Correlation (with bias and interaction)","biasImpact":"Bias Impact","biasInteractionImpact":"Bias and Interaction Impact",
+      "currentClass":"Current monitor (with bias / applicable interactions)","potentialClass":"Potential monitor (no bias)",
+      "class1":"First Class","class2":"Second Class","class3":"Third Class","class4":"Fourth Class",
+      "dfUnavailable":"Effective error degrees of freedom for REML are not available; no residual-count approximation is substituted.",
+      "componentBasis":"The variance-component table and chart are model-variance based, even when EMP Results use ranges. Gauge R&R aggregates in that table include interactions (AIAG convention); they are not the EMP Gauge R&R report.",
+      "empCoreScope":"Core EMP reports include ICC, probable error, monitor classes, average/dispersion and parallelism charts. ANOM tests, shift-detection probabilities and effective resolution are not implemented.",
+      "empBoundaryComponents":"One or more EMS variance estimates are at zero; negative estimates are truncated at the variance boundary.",
+      "parallelism":"Parallelism plot","averageChart":"Average chart"
+    },
     "charts": {
       "coreCharts":"Core charts","overview":"Overview","pattern":"Measurement pattern","diagnostics":"Diagnostics","percentage":"Percentage display",
       "savingPreferences":"Saving chart preferences…",

@@ -1,5 +1,29 @@
 {
   "msa": {
+    "qualityAndProcess":"Chất lượng và quá trình",
+    "variabilityGaugeTitle":"Nghiên cứu thiết bị đo biến thiên / thuộc tính",
+    "variableGauge":"Nghiên cứu thiết bị đo biến thiên",
+    "gaugeStudyName":"Nghiên cứu thiết bị đo",
+    "methodLabel":"Phương pháp MSA","methods":{"emp":"EMP (Đánh giá quá trình đo)","grr":"Gauge R&R","typeI":"Thiết bị đo loại 1"},
+    "jmpModelLabel":"Loại mô hình",
+    "jmpModels":{"main":"Hiệu ứng chính","crossed":"Giao chéo","twoFactorInteractions":"Giao chéo với tương tác hai yếu tố","nested":"Lồng nhau","crossedThenNested":"Giao chéo rồi lồng nhau (chỉ 3 yếu tố)","nestedThenCrossed":"Lồng nhau rồi giao chéo (chỉ 3 yếu tố)"},
+    "analysisSettings":"Thiết lập phân tích","otherStudies":"Các nghiên cứu MSA khác","primaryMethods":"Quay lại phương pháp MSA",
+    "legacyJmpWorkflow":"Giữ nguyên cách tính đã lưu. Đổi phương pháp, mô hình hoặc loại phân tán sẽ dùng quy trình kiểu JMP; chỉnh sửa khác không đổi quy trình tính.",
+    "empDispersion":"Kết quả EMP dùng khoảng biến thiên cho thiết kế một yếu tố hoặc hai yếu tố giao chéo có lặp và cân bằng; thiết kế khác dùng phương sai mô hình. Biểu đồ vẫn dùng loại phân tán đã chọn. Để trống người đo cho nghiên cứu một yếu tố với mô hình chính hoặc giao chéo.",
+    "empEstimation":"Thành phần phương sai: tự động dùng EMS cho thiết kế một/hai yếu tố cân bằng được hỗ trợ; dùng REML có ràng buộc cho thiết kế khác. Cả sáu mô hình độc lập với loại phân tán biểu đồ.",
+    "emp":{
+      "title":"Kết quả EMP","ranges":"Cơ sở tính: khoảng biến thiên","varianceComponents":"Cơ sở tính: thành phần phương sai",
+      "testRetestError":"Sai số đo và đo lại","degreesOfFreedom":"Bậc tự do","probableError":"Sai số khả dĩ",
+      "intraclassNoBias":"Tương quan nội lớp (không độ chệch)","intraclassWithBias":"Tương quan nội lớp (có độ chệch)",
+      "intraclassWithInteraction":"Tương quan nội lớp (có độ chệch và tương tác)","biasImpact":"Ảnh hưởng độ chệch","biasInteractionImpact":"Ảnh hưởng độ chệch và tương tác",
+      "currentClass":"Cấp giám sát hiện tại (có độ chệch / tương tác phù hợp)","potentialClass":"Cấp giám sát tiềm năng (không độ chệch)",
+      "class1":"Cấp một","class2":"Cấp hai","class3":"Cấp ba","class4":"Cấp bốn",
+      "dfUnavailable":"Chưa có bậc tự do sai số hiệu dụng cho REML; không thay bằng xấp xỉ số dư.",
+      "componentBasis":"Bảng và biểu đồ thành phần phương sai luôn dựa trên phương sai mô hình, ngay cả khi kết quả EMP dùng khoảng biến thiên. Tổng hợp Gauge R&R trong bảng gồm tương tác (quy ước AIAG), không phải báo cáo EMP Gauge R&R.",
+      "empCoreScope":"Báo cáo EMP cốt lõi gồm ICC, sai số khả dĩ, cấp giám sát, biểu đồ trung bình/phân tán và song song. Chưa có kiểm định ANOM, xác suất phát hiện dịch chuyển hoặc độ phân giải hiệu dụng.",
+      "empBoundaryComponents":"Một hoặc nhiều ước lượng phương sai EMS ở biên không; giá trị âm được cắt về không.",
+      "parallelism":"Biểu đồ song song","averageChart":"Biểu đồ trung bình"
+    },
     "charts": {
       "coreCharts":"Biểu đồ cốt lõi","overview":"Tổng quan","pattern":"Mẫu đo lường","diagnostics":"Chẩn đoán","percentage":"Hiển thị phần trăm",
       "savingPreferences":"Đang lưu tùy chọn biểu đồ…",

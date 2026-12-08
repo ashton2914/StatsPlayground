@@ -499,7 +499,7 @@ export function Workspace() {
   const [showFitYByXDialog, setShowFitYByXDialog] = useState(false);
   const [showFitModelDialog, setShowFitModelDialog] = useState(false);
   const [showHypothesisTestDialog, setShowHypothesisTestDialog] = useState(false);
-  const [showMsaDialog, setShowMsaDialog] = useState(false);
+  const [showMsaDialog, setShowMsaDialog] = useState<"msa" | "variabilityGauge" | null>(null);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
   const [distributionColumns, setDistributionColumns] = useState<DistributionFieldInfo[]>([]);
@@ -2980,9 +2980,11 @@ export function Workspace() {
               </div>
               <div className="menu-sep" />
               <details className="msa-menu-group">
-                <summary className="menu-item" onClick={(event)=>event.stopPropagation()}>{t("msa.qualityEngineering")}</summary>
+                <summary className="menu-item" onClick={(event)=>event.stopPropagation()}>{t("msa.qualityAndProcess")}</summary>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
-                  onClick={()=>setShowMsaDialog(true)}>{t("msa.title")}</button>
+                  onClick={()=>setShowMsaDialog("variabilityGauge")}>{t("msa.variabilityGaugeTitle")}</button>
+                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
+                  onClick={()=>setShowMsaDialog("msa")}>{t("msa.title")}</button>
               </details>
             </MenuDropdown>
             <MenuDropdown label={t("menu.report")}>
@@ -3618,10 +3620,13 @@ export function Workspace() {
 
       {showMsaDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
         <MsaDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
-          defaultName={`MSA ${analysisItems.filter((a) => a.analysisKind === "msa").length + 1}`}
-          onCancel={() => setShowMsaDialog(false)} onSubmit={async (name,item) => {
-            await applicationRuntime.execute({ type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:item.sourceDatasetId,draft:{name,definition:item.definition}} },{kind:"ui"});
-            setShowMsaDialog(false);
+          launcher={showMsaDialog}
+          defaultName={`${showMsaDialog === "variabilityGauge" ? t("msa.gaugeStudyName") : "MSA"} ${analysisItems.filter((a) => a.analysisKind === "msa").length + 1}`}
+          onCancel={() => setShowMsaDialog(null)} onSubmit={async (name,item) => {
+            await applicationRuntime.execute({ type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:item.sourceDatasetId,draft:{
+              name,definition:item.definition,presentation:{schemaVersion:1,layout:"msa-v1",launcher:item.launcher},
+            }} },{kind:"ui"});
+            setShowMsaDialog(null);
           }} />
       )}
       {showHypothesisTestDialog && activeDatasetId && (

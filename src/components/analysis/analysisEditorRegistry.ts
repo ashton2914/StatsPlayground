@@ -50,7 +50,8 @@ interface AnalysisEditorPolicy<Kind extends AnalysisKind> {
 export const analysisEditorRegistry = {
   msa: {
     describe: (document, _dataset, t) => [
-      { key: "study", label: t("msa.studyLabel"), value: t(`msa.studies.${document.definition.study}`) },
+      { key: "study", label: t(document.definition.settings.method ? "msa.methodLabel" : "msa.studyLabel"),
+        value: t(document.definition.settings.method ? `msa.methods.${document.definition.settings.method}` : `msa.studies.${document.definition.study}`) },
       { key: "response", label: t("msa.roles.response"), value: document.definition.roles.response.name },
     ],
     toEditor: toMsaEditor,

@@ -3,6 +3,8 @@ import type { FieldRef } from "@/graphCore/types";
 export type MsaStudy = "crossed" | "advanced" | "expanded" | "attribute" | "linearityBias" | "stability" | "destructive" | "typeI";
 export type MsaModel = "main" | "crossed" | "twoFactorInteractions" | "nested" | "crossedThenNested" | "nestedThenCrossed";
 export type MsaChartDispersionType = "range" | "standardDeviation";
+export const MSA_METHODS = ["emp", "grr", "typeI"] as const;
+export type MsaMethod = typeof MSA_METHODS[number];
 export interface MsaRoles {
   response: FieldRef;
   part: FieldRef | null;
@@ -13,9 +15,10 @@ export interface MsaRoles {
 }
 export interface MsaSettings {
   model: MsaModel;
-  estimator: "reml" | "ems" | "averageRange";
+  estimator: "reml" | "ems" | "averageRange" | "auto";
+  method?: MsaMethod;
   chartDispersionType?: MsaChartDispersionType;
-  calculationMode?: "dispersionMethodV1";
+  calculationMode?: "dispersionMethodV1" | "jmpMethodV1";
   confidenceLevel: number;
   sigmaMultiplier: number;
   tolerance: number | null;
@@ -38,7 +41,8 @@ export interface MsaChartPreferences {
   facet?: string;
   operator?: string;
 }
-export interface MsaPresentation { schemaVersion: 1; layout: "msa-v1"; charts?: MsaChartPreferences }
+export type MsaLauncher = "msa" | "variabilityGauge";
+export interface MsaPresentation { schemaVersion: 1; layout: "msa-v1"; launcher?: MsaLauncher; charts?: MsaChartPreferences }
 export interface MsaChartLimits { center: number; lower: number; upper: number }
 export interface MsaChartSubgroup {
   id: string; partId: string; seriesId: string;
@@ -77,6 +81,8 @@ export interface MsaResponse extends Omit<MsaRequest, "definition"> {
   estimator: string;
   calculationMode?: MsaSettings["calculationMode"];
   model?: MsaModel;
+  method?: MsaMethod;
+  emp?: MsaEmpResults;
   observations: number;
   iterations: number;
   convergenceScore: number | null;
@@ -96,6 +102,19 @@ export interface MsaResponse extends Omit<MsaRequest, "definition"> {
   exclusions: { rowId: string; reason: string }[];
   warnings: string[];
 }
+export interface MsaEmpResults {
+  basis: "ranges" | "varianceComponents";
+  testRetestError: number;
+  degreesOfFreedom: number | null;
+  probableError: number;
+  intraclassNoBias: number | null;
+  intraclassWithBias: number | null;
+  intraclassWithInteraction: number | null;
+  biasImpact: number | null;
+  biasInteractionImpact: number | null;
+  potentialClass: number | null;
+  currentClass: number | null;
+}
 export const MSA_STUDIES: readonly MsaStudy[] = ["crossed", "advanced", "expanded", "attribute", "linearityBias", "stability", "destructive", "typeI"];
 export const MSA_MODELS: readonly MsaModel[] = ["main", "crossed", "twoFactorInteractions", "nested", "crossedThenNested", "nestedThenCrossed"];
 export const MSA_CATEGORIES = ["grr", "attribute", "linearityBias", "stability", "destructive", "typeI"] as const;
@@ -107,8 +126,42 @@ export function msaEmsApplicable(definition: MsaDefinition): boolean {
   return definition.study !== "expanded" && !definition.roles.third
     && ["crossed", "nested"].includes(definition.settings.model);
 }
+export function msaMethod(definition: MsaDefinition): MsaMethod | undefined {
+  return definition.settings.method ?? (msaCategory(definition.study) === "grr" ? "grr" : definition.study === "typeI" ? "typeI" : undefined);
+}
+export function withMsaMethod(definition: MsaDefinition, method: MsaMethod): MsaDefinition {
+  const typeI = method === "typeI";
+  const model = definition.settings.model;
+  const third = !!definition.roles.third || ["crossedThenNested", "nestedThenCrossed"].includes(model);
+  let estimator = definition.settings.estimator;
+  if (method === "emp") estimator = "auto";
+  else if (typeI || estimator === "auto"
+    || estimator === "averageRange" && (definition.settings.method !== "grr" || model !== "crossed" || third)
+    || estimator === "ems" && (third || !["crossed", "nested"].includes(model))) estimator = "reml";
+  return {
+    ...definition,
+    study: typeI ? "typeI" : third ? "expanded" : model === "crossed" ? "crossed" : "advanced",
+    roles: {
+      ...definition.roles,
+      part: typeI ? null : definition.roles.part,
+      operator: typeI ? null : definition.roles.operator,
+      third: typeI ? null : definition.roles.third,
+      reference: null,
+      order: null,
+    },
+    settings: {
+      ...definition.settings,
+      method,
+      calculationMode: "jmpMethodV1",
+      estimator,
+    },
+  };
+}
 /** Explicit method edits opt in; unrelated edits must never call this conversion. */
 export function withMsaDispersion(definition: MsaDefinition, dispersion: MsaChartDispersionType): MsaDefinition {
+  if (definition.settings.calculationMode === "jmpMethodV1") {
+    return { ...definition, settings: { ...definition.settings, chartDispersionType: dispersion } };
+  }
   const range = dispersion === "range";
   return {
     ...definition,

@@ -27,6 +27,7 @@ pub enum MsaModel {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum MsaEstimator {
+    Auto,
     Reml,
     Ems,
     AverageRange,
@@ -36,6 +37,15 @@ pub enum MsaEstimator {
 #[serde(rename_all = "camelCase")]
 pub enum MsaCalculationMode {
     DispersionMethodV1,
+    JmpMethodV1,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum MsaMethod {
+    Emp,
+    Grr,
+    TypeI,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -70,6 +80,8 @@ pub struct MsaRoles {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MsaSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<MsaMethod>,
     pub model: MsaModel,
     pub estimator: MsaEstimator,
     #[serde(default)]
@@ -300,6 +312,10 @@ pub struct MsaResponse {
     pub study: MsaStudy,
     pub estimator: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub method: Option<MsaMethod>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emp: Option<MsaEmpResults>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub calculation_mode: Option<MsaCalculationMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<MsaModel>,
@@ -314,4 +330,20 @@ pub struct MsaResponse {
     pub warnings: Vec<String>,
     pub iterations: usize,
     pub convergence_score: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaEmpResults {
+    pub basis: String,
+    pub test_retest_error: f64,
+    pub degrees_of_freedom: Option<f64>,
+    pub probable_error: f64,
+    pub intraclass_no_bias: Option<f64>,
+    pub intraclass_with_bias: Option<f64>,
+    pub intraclass_with_interaction: Option<f64>,
+    pub bias_impact: Option<f64>,
+    pub bias_interaction_impact: Option<f64>,
+    pub potential_class: Option<u8>,
+    pub current_class: Option<u8>,
 }

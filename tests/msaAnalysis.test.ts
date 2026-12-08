@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { analysisCommandFixtures, analysisCommandSchemas, analysisCreateAdapters, analysisUpdateValidators } from "../src/applicationCommands/analysisCommands";
-import { createMsaDocument, patchMsaDocument } from "../src/components/analysis/adapters/msaAnalysisAdapter";
+import { createMsaDocument, patchMsaDocument, toMsaEditor } from "../src/components/analysis/adapters/msaAnalysisAdapter";
 import { analysisExecutors } from "../src/components/analysis/analysisExecutors";
+import { describeAnalysisDocument } from "../src/components/analysis/analysisEditorRegistry";
 import { createMsaChartPresentationPatch } from "../src/components/analysis/analysisGraphPolicies";
 import { biasOption, componentOption, gaugePatternOption, histogramOption, stabilityOption } from "../src/components/analysis/renderers/msaChartOptions";
 import { createAnalysisExecutionController, executeAnalysisWithFence } from "../src/components/analysis/useAnalysisExecution";
 import { resolveReportDependency } from "../src/components/report/ReportEmbed";
 import { parseReportMarkdown } from "../src/utils/reportParser";
-import { createMsaDefinition, type MsaRequest, type MsaResponse, type MsaChartSubgroup } from "../src/types/msa";
+import { createMsaDefinition, withMsaMethod, withMsaDispersion, type MsaRequest, type MsaResponse, type MsaChartSubgroup } from "../src/types/msa";
 import type { DatasetMeta } from "../src/types/data";
 
 const definition = createMsaDefinition({name:"Measurement",type:"continuous"});
@@ -54,6 +55,11 @@ const created=await analysisCreateAdapters.msa.create(analysisCommandFixtures.ms
   getColumns:async()=>[["DIM1","DOUBLE"]],getColumnDisplayProps:async()=>[],
 });
 assert.equal(created.analysisKind,"msa");assert.equal(created.presentation.layout,"msa-v1");
+const gaugeLauncherDocument = createMsaDocument("variability", "Variable gauge", { sourceDatasetId: "data-1", definition, launcher: "variabilityGauge" });
+assert.equal(toMsaEditor(JSON.parse(JSON.stringify(gaugeLauncherDocument))).launcher, "variabilityGauge");
+assert.equal(analysisExecutors.msa.fingerprint(gaugeLauncherDocument), analysisExecutors.msa.fingerprint({ ...gaugeLauncherDocument, presentation: { schemaVersion: 1, layout: "msa-v1" } }));
+const keptLauncher = createMsaChartPresentationPatch(gaugeLauncherDocument, { section: "pattern" }, "later");
+assert.equal(keptLauncher.patch.presentation?.layout === "msa-v1" && keptLauncher.patch.presentation.launcher, "variabilityGauge");
 const legacyDefinition=structuredClone(definition);
 delete legacyDefinition.settings.chartDispersionType;
 delete legacyDefinition.settings.calculationMode;
@@ -81,9 +87,32 @@ assert.equal(schema.properties?.analysisKind.const,"msa");
 const settingsSchema=schema.properties?.draft.properties?.definition.properties?.settings;
 assert.deepEqual(settingsSchema?.properties?.chartDispersionType.enum,["range","standardDeviation"]);
 assert.equal(settingsSchema?.required?.includes("chartDispersionType"),false,"Legacy MCP definitions remain valid");
-assert.deepEqual(settingsSchema?.properties?.calculationMode.enum,["dispersionMethodV1"]);
+assert.deepEqual(settingsSchema?.properties?.calculationMode.enum,["dispersionMethodV1","jmpMethodV1"]);
 assert.equal(settingsSchema?.required?.includes("calculationMode"),false);
-assert.deepEqual(settingsSchema?.properties?.estimator.enum,["reml","ems","averageRange"]);
+assert.deepEqual(settingsSchema?.properties?.estimator.enum,["reml","ems","averageRange","auto"]);
+const empDefinition = withMsaMethod(gaugeDefinition, "emp");
+const empDocument = createMsaDocument("emp", "EMP", { sourceDatasetId: "data-1", definition: empDefinition });
+assert.deepEqual(describeAnalysisDocument(empDocument, dataset, (key) => key)[0],
+  { key: "study", label: "msa.methodLabel", value: "msa.methods.emp" }, "EMP must not be mislabeled as GR&R in the shared summary");
+const empRequest = analysisExecutors.msa.createRequest(empDocument, 4);
+const { definition: empInputs, ...empIdentity } = empRequest;
+const empResponse: MsaResponse = {
+  ...gaugeResponse, ...empIdentity,
+  method: "emp", calculationMode: empInputs.settings.calculationMode, estimator: "balancedEMS",
+  emp: { basis: "varianceComponents", testRetestError: 1, probableError: 0.67449, degreesOfFreedom: 4,
+    intraclassNoBias: 0.8, intraclassWithBias: 0.6, intraclassWithInteraction: 0.5,
+    biasImpact: 0.2, biasInteractionImpact: 0.3, potentialClass: 1, currentClass: 2 },
+};
+assert.equal(analysisExecutors.msa.responseMatches(empResponse, empRequest), true);
+assert.equal(analysisExecutors.msa.responseMatches({ ...empResponse, method: "grr" }, empRequest), false);
+assert.equal(analysisExecutors.msa.responseMatches({ ...empResponse, emp: undefined }, empRequest), false);
+assert.notEqual(analysisExecutors.msa.fingerprint(empDocument), analysisExecutors.msa.fingerprint(gaugeDocument));
+assert.equal(withMsaDispersion(withMsaMethod(gaugeDefinition, "grr"), "range").settings.estimator, "reml");
+const explicitAverageRange = withMsaMethod(gaugeDefinition, "grr");
+explicitAverageRange.settings.estimator = "averageRange";
+assert.equal(withMsaDispersion(withMsaMethod(explicitAverageRange, "grr"), "standardDeviation").settings.estimator, "averageRange");
+assert.equal(withMsaMethod({ ...explicitAverageRange, settings: { ...explicitAverageRange.settings, model: "nested" } }, "grr").settings.estimator, "reml");
+assert.deepEqual(JSON.parse(JSON.stringify(empDocument)).definition, empDefinition);
 for(const example of examples.examples) {
   assert.equal(example.analysisKind,"msa");
   const def=example.draft.definition;
