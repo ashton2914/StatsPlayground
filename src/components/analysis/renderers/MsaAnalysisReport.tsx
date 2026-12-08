@@ -118,7 +118,7 @@ function MsaCoreCharts({ result, preferences, onPreferencesChange }: {
   return <AnalysisFrame title={label("coreCharts")}>
     <AnalysisStack>
       {sections.length > 1 && <div className="analysis-msa-controls" role="group" aria-label={label("coreCharts")}>
-        {sections.map((s) => <AnalysisButton key={s} aria-pressed={section === s} tone={section === s ? "primary" : "default"} onClick={() => update({ section: s })}>{label(s)}</AnalysisButton>)}
+        {sections.map((s) => <AnalysisButton key={s} aria-pressed={section === s} onClick={() => update({ section: s })}>{label(s)}</AnalysisButton>)}
       </div>}
       {gauge && section === "overview" && <>
         <div className="analysis-msa-controls" role="group" aria-label={label("percentage")}>

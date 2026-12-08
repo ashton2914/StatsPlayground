@@ -234,6 +234,9 @@ instead of a wall of duplicate plots. Selected section, variance percentage,
 third-factor facet and attribute operator are presentation-only preferences:
 they survive save/reopen and appear in report embeds without changing a
 statistical revision. Legacy documents without preferences remain valid.
+All applicable chart sections stay visible: the active section and percentage
+metric use an accent border, tinted background and bold label; inactive options
+remain outlined. Both selectors support keyboard focus and light/dark themes.
 General Graph Builder editing is not advertised for these custom diagnostic
 charts. Results and ECharts options are never saved in the project.
 

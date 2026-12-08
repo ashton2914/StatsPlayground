@@ -6,6 +6,15 @@
 .analysis-msa-chart { height: 320px; width: 100%; min-width: 0; }
 .analysis-msa-controls { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .analysis-msa-controls .analysis-ui-button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.analysis-msa-controls .analysis-ui-button[aria-pressed="false"]:hover:not(:disabled) { background: var(--bg-btn-secondary-hover); }
+.analysis-msa-controls .analysis-ui-button[aria-pressed="true"] {
+  border-color: var(--fg-accent);
+  background: var(--bg-menu-hover);
+  color: var(--fg-primary);
+  font-weight: 600;
+}
+.analysis-msa-controls .analysis-ui-button[aria-pressed="true"]:hover:not(:disabled) { background: var(--bg-menu-hover); }
+.analysis-msa-controls .analysis-ui-button:focus-visible { outline: 2px solid var(--fg-accent); outline-offset: 2px; }
 [data-msa-report] .ui-select { max-width: 100%; min-width: 0; }
 @media (max-width: 560px) { .sp-msa-grid { grid-template-columns: minmax(0, 1fr); } }
 .msa-menu-group > summary { list-style: none; }

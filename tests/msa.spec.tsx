@@ -217,6 +217,49 @@ for(const study of ["crossed","advanced","expanded","attribute","linearityBias",
   });
 }
 
+for (const dark of [false, true]) {
+  test(`MSA core chart selection stays visible and highlighted in ${dark ? "dark" : "light"} theme`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 460, height: 1000 });
+    const component = await mount(<MsaViewHarness study="crossed" dark={dark} />);
+    const sections = component.getByRole("group", { name: "Core charts", exact: true });
+    const metrics = component.getByRole("group", { name: "Percentage display", exact: true });
+    const overview = sections.getByRole("button", { name: "Overview", exact: true });
+    const pattern = sections.getByRole("button", { name: "Measurement pattern", exact: true });
+    const diagnostics = sections.getByRole("button", { name: "Diagnostics", exact: true });
+    const contribution = metrics.getByRole("button", { name: "% contribution", exact: true });
+    const study = metrics.getByRole("button", { name: "% study variation", exact: true });
+    const appearance = (button: typeof overview) => button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, color: style.color, border: style.borderTopColor, weight: style.fontWeight };
+    });
+    for (const button of [overview, pattern, diagnostics, contribution, study]) await expect(button).toBeVisible();
+    await expect(overview).toHaveAttribute("aria-pressed", "true");
+    await expect(contribution).toHaveAttribute("aria-pressed", "true");
+    const selected = await appearance(overview);
+    const inactive = await appearance(pattern);
+    expect(selected.background).not.toBe(inactive.background);
+    expect(selected.border).not.toBe(inactive.border);
+    expect(selected.color).not.toBe(selected.background);
+    expect(Number(selected.weight)).toBeGreaterThan(Number(inactive.weight));
+    await study.click();
+    await expect(study).toHaveAttribute("aria-pressed", "true");
+    await expect(contribution).toHaveAttribute("aria-pressed", "false");
+    expect(await appearance(study)).toEqual(selected);
+    await overview.focus();
+    await page.keyboard.press("Tab");
+    await expect(pattern).toBeFocused();
+    await expect(pattern).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(pattern).toHaveAttribute("aria-pressed", "true");
+    await expect(overview).toHaveAttribute("aria-pressed", "false");
+    expect(await appearance(pattern)).toEqual(selected);
+    for (const button of [overview, pattern, diagnostics]) await expect(button).toBeVisible();
+    await overview.click();
+    await expect(study).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
 test("MSA reopened Chinese dark chart preferences select the saved facet and section",async({mount,page},testInfo)=>{
   await page.setViewportSize({width:460,height:1000});
   const component=await mount(<MsaViewHarness study="expanded" locale="zh-CN" dark persisted={{section:"pattern",facet:"C2",percentage:"studyPercent"}} />);
