@@ -704,3 +704,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.postgres-join-output input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+}

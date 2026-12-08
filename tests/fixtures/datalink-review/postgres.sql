@@ -23,3 +23,12 @@ CROSS JOIN generate_series(1, 2500) AS sample;
 GRANT CONNECT ON DATABASE statspg_review TO stats_reader;
 GRANT USAGE ON SCHEMA public TO stats_reader;
 GRANT SELECT ON cell_a_raw TO stats_reader;
+
+CREATE TABLE cell_metadata (
+    "Rec#" BIGINT NOT NULL,
+    "Channel" TEXT NOT NULL,
+    "Batch" TEXT NOT NULL,
+    PRIMARY KEY ("Rec#", "Channel")
+);
+INSERT INTO cell_metadata VALUES (1, 'Channel 1', 'A'), (2, 'Channel 2', 'B');
+GRANT SELECT ON cell_metadata TO stats_reader;

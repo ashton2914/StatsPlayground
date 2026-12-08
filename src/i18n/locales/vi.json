@@ -1,4 +1,19 @@
 {
+  "postgresJoins": {
+    "title": "Nối bảng",
+    "add": "Thêm phép nối",
+    "source": "Bảng hoặc dạng xem được nối",
+    "kind": "Kiểu nối",
+    "remove": "Xóa phép nối",
+    "chooseColumn": "Chọn cột",
+    "schemaError": "Không thể tải các cột của bảng được nối",
+    "loading": "Đang tải các cột của bảng được nối…",
+    "baseKey": "Cột bảng chính",
+    "joinedKey": "Cột bảng được nối",
+    "addKey": "Thêm khóa nối",
+    "output": "Tên đầu ra cho {{name}}",
+    "leftFilterHint": "Bộ lọc trên bảng được nối loại bỏ các hàng không khớp trong phép nối trái."
+  },
   "ai": {
     "mcpServer": {
       "vscode": {

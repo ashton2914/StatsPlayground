@@ -1,4 +1,19 @@
 {
+  "postgresJoins": {
+    "title": "表连接",
+    "add": "添加连接",
+    "source": "连接的表或视图",
+    "kind": "连接类型",
+    "remove": "移除连接",
+    "chooseColumn": "选择列",
+    "schemaError": "无法加载连接表的列",
+    "loading": "正在加载连接表的列…",
+    "baseKey": "主表列",
+    "joinedKey": "连接表列",
+    "addKey": "添加连接键",
+    "output": "{{name}} 的输出列名",
+    "leftFilterHint": "连接表的筛选条件会移除左连接中未匹配的行。"
+  },
   "projectPersistence": {
     "pending": "更改等待保存…",
     "saving": "正在保存…",

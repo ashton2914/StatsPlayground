@@ -1,4 +1,19 @@
 {
+  "postgresJoins": {
+    "title": "資料表聯結",
+    "add": "新增聯結",
+    "source": "聯結的資料表或檢視",
+    "kind": "聯結類型",
+    "remove": "移除聯結",
+    "chooseColumn": "選取欄位",
+    "schemaError": "無法載入聯結表欄位",
+    "loading": "正在載入聯結表欄位…",
+    "baseKey": "主表欄位",
+    "joinedKey": "聯結表欄位",
+    "addKey": "新增聯結鍵",
+    "output": "{{name}} 的輸出欄名",
+    "leftFilterHint": "聯結表的篩選條件會移除左聯結中未配對的資料列。"
+  },
   "projectPersistence": {
     "pending": "變更等待儲存…",
     "saving": "正在儲存…",

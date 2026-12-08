@@ -1,4 +1,19 @@
 {
+  "postgresJoins": {
+    "title": "Table joins",
+    "add": "Add join",
+    "source": "Joined table or view",
+    "kind": "Join type",
+    "remove": "Remove join",
+    "chooseColumn": "Select a column",
+    "schemaError": "Could not load joined columns",
+    "loading": "Loading joined columns…",
+    "baseKey": "Base column",
+    "joinedKey": "Joined column",
+    "addKey": "Add join key",
+    "output": "Output name for {{name}}",
+    "leftFilterHint": "Filters on the joined table remove unmatched rows from a left join."
+  },
   "projectPersistence": {
     "pending": "Changes waiting to save…",
     "saving": "Saving…",
