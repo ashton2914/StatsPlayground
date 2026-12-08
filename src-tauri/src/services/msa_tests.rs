@@ -433,8 +433,8 @@ fn msa_service_validates_generation_types_column_identity_and_missingness() {
         db.create_empty_table(
             &req.dataset_id,
             "MSA service fixture",
-            &["y".into(), "label".into()],
-            &["DOUBLE".into(), "VARCHAR".into()],
+            &["y".into(), "label".into(), "ord".into()],
+            &["DOUBLE".into(), "VARCHAR".into(), "DOUBLE".into()],
         )
         .unwrap();
         let table = crate::engine::duckdb_engine::DuckDbEngine::quote_identifier(
@@ -449,6 +449,9 @@ fn msa_service_validates_generation_types_column_identity_and_missingness() {
                 .execute(&sql, duckdb::params![i as i64 + 1, y])
                 .unwrap();
         }
+        db.conn()
+            .execute(&format!("UPDATE {table} SET ord=_row_id"), [])
+            .unwrap();
     }
     let service = MsaService::new(&state);
     let out = service.run(req.clone()).unwrap();
@@ -457,6 +460,28 @@ fn msa_service_validates_generation_types_column_identity_and_missingness() {
     assert_eq!(out.exclusions[0].reason, "missing");
     assert_eq!(out.exclusions[1].reason, "nonFinite");
     near(value(&out, "cg"), 1.0, 1e-12);
+    assert_eq!(
+        out.charts
+            .histogram
+            .as_ref()
+            .unwrap()
+            .bins
+            .iter()
+            .map(|b| b.count)
+            .sum::<usize>(),
+        3
+    );
+    let mut stability_request = req.clone();
+    stability_request.definition.study = MsaStudy::Stability;
+    stability_request.definition.roles.order = Some(field("ord", true));
+    let stability = service.run(stability_request).unwrap();
+    let chart = stability.charts.stability.unwrap();
+    assert_eq!(
+        chart.limits_unavailable_reason.as_deref(),
+        Some("excludedStability")
+    );
+    assert!(chart.moving_ranges.is_empty());
+    assert!(stability.metrics.iter().all(|m| m.code == "mean"));
     req.definition.settings.missing_policy = "error".into();
     assert!(service
         .run(req.clone())
@@ -854,6 +879,52 @@ fn msa_stability_imr_known_answer_and_order_validation() {
     near(value(&result, "mean"), 11.5, 1e-12);
     near(value(&result, "withinSigma"), (5.0 / 3.0) / 1.128, 1e-12);
     near(value(&result, "movingRangeUpper"), 3.267 * 5.0 / 3.0, 1e-12);
+    let mut reordered = rows.to_vec();
+    for (row, order) in reordered.iter_mut().zip([10.0, 2.0, 11.0, 1.0]) {
+        row.order = order;
+    }
+    let ordered = compute(&req, &reordered).unwrap();
+    let chart = ordered.charts.stability.unwrap();
+    assert_eq!(
+        chart.individuals.iter().map(|p| p.x).collect::<Vec<_>>(),
+        vec![1.0, 2.0, 10.0, 11.0]
+    );
+    assert_eq!(
+        chart
+            .individuals
+            .iter()
+            .map(|p| p.row_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["4", "2", "1", "3"]
+    );
+    assert_eq!(
+        chart.moving_ranges.iter().map(|p| p.y).collect::<Vec<_>>(),
+        vec![1.0, 2.0, 1.0]
+    );
+    let constant = rows
+        .iter()
+        .cloned()
+        .map(|mut r| {
+            r.y = 0.0;
+            r
+        })
+        .collect::<Vec<_>>();
+    let constant = compute(&req, &constant).unwrap();
+    near(value(&constant, "movingRangeMean"), 0.0, 1e-12);
+    assert!(constant
+        .metrics
+        .iter()
+        .find(|m| m.code == "individualLower")
+        .unwrap()
+        .value
+        .is_none());
+    assert!(constant
+        .charts
+        .stability
+        .as_ref()
+        .unwrap()
+        .individual_limits
+        .is_none());
     let mut invalid = rows.to_vec();
     invalid[1].order = 1.0;
     assert!(compute(&req, &invalid).is_err());
@@ -891,6 +962,37 @@ fn msa_attribute_cohen_fleiss_and_wilson_known_answer() {
     near(value(&result, "fleissKappa"), 29.0 / 45.0, 1e-12);
     let within = &result.agreements[0];
     near(within.lower, 0.5101091635454027, 1e-9);
+    let mut collision_rows = vec![];
+    for op in ["a", "a:b", "b:c", "c"] {
+        for part in ["p", "q"] {
+            for _ in 0..2 {
+                let mut r = row(0.0, part, op, collision_rows.len() + 1);
+                r.response = part.into();
+                collision_rows.push(r);
+            }
+        }
+    }
+    let mut no_reference = req.clone();
+    no_reference.definition.roles.reference = None;
+    let collisions = compute(&no_reference, &collision_rows).unwrap();
+    assert_eq!(
+        collisions
+            .agreements
+            .iter()
+            .filter(|a| a.comparison == "pair:a:b:c")
+            .count(),
+        2
+    );
+    let ids = collisions
+        .agreements
+        .iter()
+        .map(|a| &a.id)
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        ids.len(),
+        collisions.agreements.len(),
+        "Structured operator tuples disambiguate legacy comparison labels"
+    );
     let mut missing = rows.clone();
     missing.pop();
     assert!(compute(&req, &missing).is_err());

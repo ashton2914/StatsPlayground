@@ -77,7 +77,16 @@ Inspect
 `dispersion.subgroups`: each is a part/operator/(expanded third-factor)
 combination, with actual count and range or sample SD (n−1). Singleton groups
 have a null value and explicit reason, not zero; the average excludes them.
-Control limits and full vendor chart equivalence are not implemented.
+Inspect the additive `charts` diagnostics as well: subgroup row identities,
+means/counts/ranges/sample SDs, operator/facet summaries and explicitly eligible
+X-bar/R/S limits; categorical confusion counts; ordered I/MR and Type I
+histogram bins. Rust supplies all chart statistics. Limits require complete
+balanced two-factor crossed subgroups, at least two repeats per cell, nonzero
+dispersion and independent approximately normal repeated errors. R constants
+support n=2..10; S uses c4. Other models remain descriptive with a reason,
+including singleton/unbalanced designs. Do not invent missing cells or
+interpret nested-only roles as crossed interactions. Full EMP/vendor chart
+equivalence is not claimed; see `docs/msa.md` for formulas and public sources.
 
 ## Create and execute
 
@@ -129,6 +138,12 @@ agreement. Wilson score intervals are not cluster-adjusted. Do not claim JMP
 numeric parity for this repeat convention without matched reference evidence.
 Stability flags only points beyond phase-I 3-sigma limits; it does not implement
 subgroup charts, extra run rules, or prove stability from a small sample.
+When stability rows are excluded, adjacent MR and limits are suppressed,
+not recomputed across missing observations. Constant series retain zeros
+without claimed control limits. Attribute ARR remains categorical; confusion
+counts require a reference, never numerical averages/ranges of category codes.
+Linearity confidence bands concern mean bias, not control limits. Type I
+histograms use backend bins without a fitted-normal or process capability claim.
 Type I Cg=p*Tol/(k*s), Cgk=(p*Tol−2*abs(bias))/(k*s). A zero denominator is
 undefined. Linearity regresses measurement−reference on reference using OLS;
 the inference assumes independent repeated standards.
@@ -152,5 +167,10 @@ Read back with `statsplayground_document_get`. Save only when a project path is
 established using `statsplayground_project_save({})`. Report path-required errors
 honestly. Updating an analysis requires `analysisId`, `analysisKind:"msa"`,
 `expectedConfigRevision` and `draft.definition` (the complete definition).
+Optional `draft.presentation` preserves `{schemaVersion:1,layout:"msa-v1",
+charts:{section:"overview"|"pattern"|"diagnostics",
+percentage:"contributionPercent"|"studyPercent",facet:"<level>",operator:"<rater>"}}`.
+These chart choices are presentation-only, survive project save/reopen and
+are reused by report embeds. They do not change the statistical revision.
 Rerun after input changes and revise static conclusions. Never guess revisions
 or recreate duplicate documents after uncertain writes.

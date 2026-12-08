@@ -132,6 +132,8 @@ pub struct MsaComponent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MsaAgreement {
+    pub id: String,
+    pub operators: Vec<String>,
     pub comparison: String,
     pub inspected: usize,
     pub matched: usize,
@@ -181,6 +183,113 @@ pub struct MsaDispersion {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MsaChartObservation {
+    pub row_id: String,
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaChartSubgroup {
+    pub id: String,
+    pub part_id: String,
+    pub series_id: String,
+    pub operator: String,
+    pub part: String,
+    pub third: Option<String>,
+    pub observations: Vec<MsaChartObservation>,
+    pub count: usize,
+    pub mean: f64,
+    pub range: Option<f64>,
+    pub standard_deviation: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaChartLimits {
+    pub center: f64,
+    pub lower: f64,
+    pub upper: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaOperatorMean {
+    pub operator: String,
+    pub third: Option<String>,
+    pub mean: f64,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaFacetCenter {
+    pub third: Option<String>,
+    pub mean: f64,
+    pub dispersion: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaGaugeCharts {
+    pub subgroups: Vec<MsaChartSubgroup>,
+    pub nested_parts: bool,
+    pub interaction_supported: bool,
+    pub mean_center: f64,
+    pub dispersion_center: Option<f64>,
+    pub operator_means: Vec<MsaOperatorMean>,
+    pub facet_centers: Vec<MsaFacetCenter>,
+    pub mean_limits: Option<MsaChartLimits>,
+    pub dispersion_limits: Option<MsaChartLimits>,
+    pub limits_unavailable_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaConfusionCell {
+    pub operator: String,
+    pub reference: String,
+    pub rating: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaHistogramBin {
+    pub lower: f64,
+    pub upper: f64,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaHistogram {
+    pub bins: Vec<MsaHistogramBin>,
+    pub mean: f64,
+    pub reference: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaStabilityCharts {
+    pub individuals: Vec<MsaPoint>,
+    pub moving_ranges: Vec<MsaPoint>,
+    pub individual_limits: Option<MsaChartLimits>,
+    pub moving_range_limits: Option<MsaChartLimits>,
+    pub limits_unavailable_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaCharts {
+    pub gauge: Option<MsaGaugeCharts>,
+    pub confusion: Vec<MsaConfusionCell>,
+    pub histogram: Option<MsaHistogram>,
+    pub stability: Option<MsaStabilityCharts>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MsaResponse {
     pub analysis_kind: String,
     pub analysis_id: String,
@@ -200,6 +309,7 @@ pub struct MsaResponse {
     pub agreements: Vec<MsaAgreement>,
     pub points: Vec<MsaPoint>,
     pub dispersion: Option<MsaDispersion>,
+    pub charts: MsaCharts,
     pub exclusions: Vec<MsaExclusion>,
     pub warnings: Vec<String>,
     pub iterations: usize,

@@ -1565,12 +1565,13 @@ mod tests {
             "id":"msa-save","name":"Gauge","configRevision":1,
             "source":{"datasetId":"fixture"},
             "definition":examples["examples"][0]["draft"]["definition"],
-            "presentation":{"schemaVersion":1,"layout":"msa-v1"},
+            "presentation":{"schemaVersion":1,"layout":"msa-v1","charts":{"section":"pattern","percentage":"studyPercent","facet":"C / 1","operator":"A"}},
             "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
         });
         let mut legacy_analysis = analysis.clone();
         legacy_analysis["id"] = serde_json::json!("msa-legacy");
         legacy_analysis["name"] = serde_json::json!("Legacy gauge");
+        legacy_analysis["presentation"].as_object_mut().unwrap().remove("charts");
         legacy_analysis["definition"]["settings"].as_object_mut().unwrap().remove("chartDispersionType");
         legacy_analysis["definition"]["settings"].as_object_mut().unwrap().remove("calculationMode");
         legacy_analysis["definition"]["settings"]["estimator"] = serde_json::json!("reml");

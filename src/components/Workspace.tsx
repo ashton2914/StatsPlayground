@@ -3270,6 +3270,21 @@ export function Workspace() {
                     }
                   }}
                   onDefinitionChange={readOnly ? undefined : (patch) => {
+                    if (item.analysisKind === "msa" && patch.presentation?.layout === "msa-v1") {
+                      void applicationRuntime.execute(
+                        {
+                          type: "analysis.update",
+                          input: {
+                            analysisId: item.id,
+                            analysisKind: "msa",
+                            expectedConfigRevision: item.configRevision,
+                            draft: { definition: item.definition, presentation: patch.presentation },
+                          },
+                        },
+                        { kind: "ui" },
+                      ).catch((error) => { alert(String(error)); });
+                      return;
+                    }
                     if (item.analysisKind !== "fitModel" || patch.definition?.kind !== "fitModel") {
                       return;
                     }

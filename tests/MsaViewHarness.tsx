@@ -4,38 +4,73 @@ import { AnalysisView } from "../src/components/analysis/AnalysisView";
 import { MsaDialog } from "../src/components/msa/MsaDialog";
 import { dataService } from "../src/services/dataService";
 import { createMsaDocument } from "../src/components/analysis/adapters/msaAnalysisAdapter";
-import { createMsaDefinition, type MsaResponse } from "../src/types/msa";
+import { createMsaDefinition, type MsaResponse, type MsaStudy, type MsaChartPreferences } from "../src/types/msa";
 import type { DatasetMeta } from "../src/types/data";
 import i18n from "../src/i18n";
 import "../src/index.css";
 import "../src/components/msa/msa.css";
 
-export function MsaViewHarness({ locale="en", dark=false, dispersionType }: {locale?:string;dark?:boolean;dispersionType?:"range"|"standardDeviation"}) {
+export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", persisted }: {
+  locale?:string;dark?:boolean;dispersionType?:"range"|"standardDeviation";study?:MsaStudy;persisted?:MsaChartPreferences;
+}) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
   const definition=createMsaDefinition({name:"Measurement",type:"continuous"});
-  definition.study="typeI";definition.settings.referenceValue=10;definition.settings.tolerance=30;
-  if(dispersionType) {
-    definition.study="crossed";definition.settings.chartDispersionType=dispersionType;
+  definition.study=study;definition.settings.referenceValue=10;definition.settings.tolerance=30;
+  const gauge=!!dispersionType || ["crossed","advanced","expanded","destructive"].includes(study);
+  if(gauge) {
+    definition.study=dispersionType?"crossed":study;definition.settings.chartDispersionType=dispersionType ?? "standardDeviation";
     definition.settings.estimator=dispersionType==="range"?"averageRange":"reml";
     definition.roles.part={name:"Part",type:"nominal"};definition.roles.operator={name:"Operator",type:"nominal"};
+    if(study==="destructive") definition.settings.model="nested";
+    if(study==="expanded") definition.roles.third={name:"Third",type:"nominal"};
   }
-  const item=createMsaDocument("msa-1","Reference gauge",{sourceDatasetId:"fixture",definition});
+  const [item,setItem]=useState(()=>({...createMsaDocument("msa-1","Reference gauge",{sourceDatasetId:"fixture",definition}),
+    presentation:{schemaVersion:1 as const,layout:"msa-v1" as const,charts:persisted}}));
   const dataset:DatasetMeta={id:"fixture",name:"Shareable reference",sourcePath:null,sourceType:"manual",rowCount:3,colCount:1,generation:0,createdAt:"now",updatedAt:"now"};
   return <div style={{width:"100%",minWidth:0}} lang={locale}><AnalysisView item={item} dataset={dataset}
+    onDefinitionChange={(patch)=>{if(patch.presentation?.layout==="msa-v1")setItem({...item,presentation:patch.presentation});}}
     runtime={{getDatasetGeneration:async()=>0,runMsa:async(request):Promise<MsaResponse>=>{
       const {definition,...identity}=request;
       return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,
-        ...(dispersionType?{model:definition.settings.model}:{}),
-        estimator:dispersionType ? definition.settings.estimator==="averageRange"?"averageRange":"boundedREML":"sampleStandardDeviation",observations:3,iterations:0,convergenceScore:null,
+        ...(gauge?{model:definition.settings.model}:{}),
+        estimator:gauge ? definition.settings.estimator==="averageRange"?"averageRange":"boundedREML":"sampleStandardDeviation",observations:3,iterations:0,convergenceScore:null,
         metrics:[{code:"mean",value:11,unavailableReason:null},{code:"bias",value:1,unavailableReason:null},{code:"cg",value:1,unavailableReason:null},{code:"cgk",value:2/3,unavailableReason:null}],
-        components:[],agreements:[],warnings:[],exclusions:[{rowId:"4",reason:"missing"}],
-        dispersion:dispersionType ? {chartType:dispersionType,average:dispersionType==="range"?4:2,subgroups:[
+        components:gauge?["repeatability","reproducibility","partVariation"].map((source,i)=>({source,variance:i+1,standardDeviation:i+1,studyVariation:i+1,contributionPercent:[10,20,70][i],studyPercent:[31.6,44.7,83.7][i],tolerancePercent:null,boundary:false})):[],
+        agreements:study==="attribute"?[
+          {comparison:"within:A",inspected:10,matched:8,agreement:0.8,lower:0.49,upper:0.94,kappa:null},
+          {comparison:"reference:A",inspected:20,matched:16,agreement:0.8,lower:0.58,upper:0.92,kappa:0.6},
+          {comparison:"betweenAllRaters",inspected:10,matched:7,agreement:0.7,lower:0.4,upper:0.89,kappa:null},
+        ]:[],warnings:[],exclusions:[{rowId:"4",reason:"missing"}],
+        charts:{
+          gauge:gauge?{
+            subgroups:(study==="expanded"?["C1","C2"]:[null]).flatMap((third)=>[
+              {id:JSON.stringify(["A","P1",third]),partId:'[null,"P1"]',seriesId:JSON.stringify(["A",third]),operator:"A",part:"P1",third,count:3,mean:11,range:4,standardDeviation:2,
+                observations:[{rowId:"1",value:9},{rowId:"2",value:11},{rowId:"3",value:13}]},
+              {id:JSON.stringify(["A","P2",third]),partId:'[null,"P2"]',seriesId:JSON.stringify(["A",third]),operator:"A",part:"P2",third,count:1,mean:14,range:null,standardDeviation:null,
+                observations:[{rowId:"5",value:14}]},
+            ]),
+            nestedParts:study==="destructive",interactionSupported:study!=="destructive",
+            meanCenter:12.5,dispersionCenter:dispersionType==="range"?4:2,
+            facetCenters:(study==="expanded"?["C1","C2"]:[null]).map((third)=>({third,mean:12.5,dispersion:dispersionType==="range"?4:2})),
+            operatorMeans:(study==="expanded"?["C1","C2"]:[null]).map((third)=>({operator:"A",third,mean:11.75,count:4})),
+            meanLimits:null,dispersionLimits:null,limitsUnavailableReason:"singletonLimits",
+          }:null,
+          confusion:study==="attribute"?[{operator:"A",reference:"pass",rating:"pass",count:16},{operator:"A",reference:"pass",rating:"fail",count:4}]:[],
+          histogram:!gauge&&study==="typeI"?{bins:[{lower:10,upper:11,count:1},{lower:11,upper:12,count:2}],mean:11,reference:10}:null,
+          stability:study==="stability"?{
+            individuals:[{rowId:"1",x:2,y:10,group:"individuals",fitted:11,lower:8,upper:14},{rowId:"2",x:10,y:12,group:"individuals",fitted:11,lower:8,upper:14},{rowId:"3",x:11,y:11,group:"individuals",fitted:11,lower:8,upper:14}],
+            movingRanges:[{rowId:"2",x:10,y:2,group:"movingRange",fitted:1.5,lower:0,upper:4.9005},{rowId:"3",x:11,y:1,group:"movingRange",fitted:1.5,lower:0,upper:4.9005}],
+            individualLimits:{center:11,lower:7.01063829787234,upper:14.98936170212766},
+            movingRangeLimits:{center:1.5,lower:0,upper:4.9005},limitsUnavailableReason:null,
+          }:null,
+        },
+        dispersion:gauge ? {chartType:dispersionType??"standardDeviation",average:dispersionType==="range"?4:2,subgroups:[
           {operator:"A",part:"P1",third:null,count:3,value:dispersionType==="range"?4:2,unavailableReason:null},
           {operator:"A",part:"P2",third:null,count:1,value:null,unavailableReason:"singletonSubgroup"},
         ]}:null,
-        points:[10,11,12].map((y,i)=>({rowId:String(i+1),x:i+1,y,group:"measurements",fitted:10,lower:7,upper:13})),
+        points:[10,11,12].map((y,i)=>({rowId:String(i+1),x:i+1,y:study==="linearityBias"?y-10:y,group:"measurements",fitted:study==="linearityBias"?i+1:10,lower:study==="linearityBias"?i:7,upper:study==="linearityBias"?i+2:13})),
       };
-    }}} /></div>;
+    }}} /><output aria-label="Saved chart preferences">{JSON.stringify(item.presentation.charts)}</output></div>;
 }
 
 export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false}: {legacy?:boolean;locale?:string;dark?:boolean}) {

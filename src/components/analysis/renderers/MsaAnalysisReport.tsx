@@ -1,35 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { EChartsOption } from "echarts";
 
 import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import type { AnalysisExecutionState } from "@/components/analysis/useAnalysisExecution";
-import { msaCategory, type MsaResponse } from "@/types/msa";
+import { Select } from "@/components/ui";
+import { msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types/msa";
 import { MsaChart } from "./MsaChart";
+import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
 
-function plotOption(result: MsaResponse, group: string, color: string, text: string, border: string): EChartsOption {
-  const points = result.points.filter((p) => group === "all" ? p.group !== "residuals" : p.group === group).slice().sort((a,b) => a.x-b.x);
-  const series: NonNullable<EChartsOption["series"]> = [{
-    type: result.study === "linearityBias" || result.components.length > 0 ? "scatter" : "line", name: group,
-    data: points.map((p) => [p.x,p.y]), symbolSize: 5, connectNulls: false,
-    lineStyle: { color }, itemStyle: { color },
-  }];
-  for (const key of ["fitted","lower","upper"] as const) {
-    if (points.some((p) => p[key] != null)) series.push({
-      type: "line", data: points.map((p) => [p.x,p[key]]), symbol: "none",
-      lineStyle: { color: key === "fitted" ? text : border, type: key === "fitted" ? "solid" : "dashed" },
-    });
-  }
-  return {
-    animation: false, backgroundColor: "transparent", textStyle: { color: text },
-    tooltip: { trigger: "axis" }, grid: { left: 64, right: 28, top: 28, bottom: 45 },
-    xAxis: { type: "value", axisLabel: { color: text }, splitLine: { lineStyle: { color: border } } },
-    yAxis: { type: "value", scale: true, axisLabel: { color: text }, splitLine: { lineStyle: { color: border } } },
-    series,
-  };
-}
-
-export function MsaAnalysisReport({ state, datasetMissing }: { state: AnalysisExecutionState; datasetMissing: boolean }) {
+export function MsaAnalysisReport({ state, datasetMissing, preferences, onPreferencesChange }: {
+  state: AnalysisExecutionState; datasetMissing: boolean;
+  preferences?: MsaChartPreferences;
+  onPreferencesChange?: (preferences: MsaChartPreferences) => void;
+}) {
   const { t, i18n } = useTranslation();
   const [showExclusions, setShowExclusions] = useState(false);
   if (datasetMissing) return <AnalysisText role="alert">{t("workspace.analysisSourceMissing")}</AnalysisText>;
@@ -41,14 +25,9 @@ export function MsaAnalysisReport({ state, datasetMissing }: { state: AnalysisEx
   const result = state.result;
   const format = (v: number | null) => v == null ? "—" : new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 6 }).format(v);
   const label = (code: string) => {
-    const [base,...suffix] = code.split(":");
+    const [base, ...suffix] = code.split(":");
     return `${t(`msa.metrics.${base}`, { defaultValue: base })}${suffix.length ? ` (${suffix.join(":")})` : ""}`;
   };
-  const style = typeof document === "undefined" ? null : getComputedStyle(document.documentElement);
-  const text = style?.getPropertyValue("--fg-primary").trim() || "#5a5a5a";
-  const border = style?.getPropertyValue("--border-main").trim() || "#a0a0a0";
-  const accent = style?.getPropertyValue("--fg-accent").trim() || "#237b9a";
-  const groups = result.study === "stability" ? ["individuals","movingRange"] : result.points.some((p) => p.group === "residuals") ? ["all","residuals"] : ["all"];
   return (
     <AnalysisStack data-msa-report>
       <AnalysisFrame title={t("msa.method")}>
@@ -57,37 +36,25 @@ export function MsaAnalysisReport({ state, datasetMissing }: { state: AnalysisEx
         {result.convergenceScore != null && <AnalysisText>{t("msa.iterations")}: {result.iterations} · {t("msa.convergence")}: {format(result.convergenceScore)}</AnalysisText>}
         {result.warnings.map((code) => <AnalysisText key={code} role="status">{t(code === "averageRangeConvention" ? "msa.averageRangeConvention" : `msa.warnings.${code}`)}</AnalysisText>)}
       </AnalysisFrame>
+      <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences} onPreferencesChange={onPreferencesChange} />
       <AnalysisTable title={t("msa.summary")} columns={[
         { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
       ]} rows={result.metrics.map((m) => ({ key: m.code, cells: [label(m.code), <span title={m.unavailableReason ? t("msa.unavailable") : undefined}>{format(m.value)}</span>] }))} />
-      {result.components.length > 0 && <AnalysisTable title={t("msa.components")} width="wide"
-        columns={["source","variance","standardDeviation","studyVariation","contributionPercent","studyPercent","tolerancePercent","boundary"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "source" && key !== "boundary", rowHeader: key === "source" }))}
-        rows={result.components.map((c) => ({ key: c.source, cells: [
-          t(`msa.sources.${c.source}`, { defaultValue: c.source }),format(c.variance),format(c.standardDeviation),format(c.studyVariation),
-          format(c.contributionPercent),format(c.studyPercent),format(c.tolerancePercent), c.boundary ? t("msa.yes") : "—",
-        ] }))} />}
+      {result.components.length > 0 && <AnalysisFrame title={t("msa.components")} defaultExpanded={false}>
+        <AnalysisTable title={t("msa.components")} width="wide"
+          columns={["source", "variance", "standardDeviation", "studyVariation", "contributionPercent", "studyPercent", "tolerancePercent", "boundary"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "source" && key !== "boundary", rowHeader: key === "source" }))}
+          rows={result.components.map((c) => ({ key: c.source, cells: [
+            t(`msa.sources.${c.source}`, { defaultValue: c.source }), format(c.variance), format(c.standardDeviation), format(c.studyVariation),
+            format(c.contributionPercent), format(c.studyPercent), format(c.tolerancePercent), c.boundary ? t("msa.yes") : "—",
+          ] }))} />
+      </AnalysisFrame>}
       {result.agreements.length > 0 && <AnalysisTable title={t("msa.agreement")} width="wide"
-        columns={["comparison","inspected","matched","agreement","lower","upper","kappa"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "comparison", rowHeader: key === "comparison" }))}
-        rows={result.agreements.map((a) => ({ key: a.comparison, cells: [
-          label(a.comparison),a.inspected,a.matched,format(a.agreement),format(a.lower),format(a.upper),format(a.kappa),
+        columns={["comparison", "inspected", "matched", "agreement", "lower", "upper", "kappa"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "comparison", rowHeader: key === "comparison" }))}
+        rows={result.agreements.map((a, index) => ({ key: a.id ?? String(index), cells: [
+          a.operators?.length ? `${t(`msa.metrics.${a.comparison.split(":")[0]}`)} (${JSON.stringify(a.operators)})` : label(a.comparison),
+          a.inspected, a.matched, format(a.agreement), format(a.lower), format(a.upper), format(a.kappa),
         ] }))} />}
-      {result.dispersion && <>
-        <AnalysisGraph title={t(`msa.dispersion.${result.dispersion.chartType}Chart`)} graphRole="msa-dispersion"
-          strategy={{ mode: "custom", render: () => <MsaChart title={t(`msa.dispersion.${result.dispersion!.chartType}Chart`)} option={{
-            animation: false, textStyle: { color: text },
-            tooltip: { trigger: "axis" }, grid: { left: 64, right: 28, top: 40, bottom: 100 },
-            xAxis: { type: "category", data: result.dispersion!.subgroups.map((g) => [g.operator, g.part, g.third].filter((v) => v !== null).join(" / ")),
-              axisLabel: { color: text, rotate: 35, hideOverlap: true } },
-            yAxis: { type: "value", min: 0, name: t(`msa.dispersion.${result.dispersion!.chartType}`),
-              axisLabel: { color: text }, splitLine: { lineStyle: { color: border } } },
-            series: [{ type: "line", connectNulls: false, data: result.dispersion!.subgroups.map((g) => g.value),
-              lineStyle: { color: accent }, itemStyle: { color: accent },
-              markLine: result.dispersion!.average == null ? undefined : {
-                silent: true, symbol: "none", lineStyle: { color: text, type: "dashed" },
-                label: { formatter: t("msa.dispersion.average"), color: text, position: "insideEndTop" },
-                data: [{ yAxis: result.dispersion!.average }],
-              } }],
-          }} /> }} />
+      {result.dispersion && <AnalysisFrame title={t("msa.dispersion.subgroups")} defaultExpanded={false}>
         <AnalysisTable title={t("msa.dispersion.subgroups")} width="wide"
           columns={[
             { key: "operator", label: t("msa.roles.operator"), rowHeader: true },
@@ -101,27 +68,106 @@ export function MsaAnalysisReport({ state, datasetMissing }: { state: AnalysisEx
             g.operator, g.part, ...(result.study === "expanded" ? [g.third ?? "—"] : []),
             g.count, format(g.value), g.unavailableReason ? t(`msa.dispersion.${g.unavailableReason}`) : "—",
           ] }))} />
-        <AnalysisText>{t("msa.dispersion.scope")}</AnalysisText>
-      </>}
-      {groups.map((group) => result.points.length > 0 && <AnalysisGraph key={group} title={t(`msa.plots.${group}`)} graphRole={`msa-${group}`} strategy={{ mode: "custom", render: () => <MsaChart title={t(`msa.plots.${group}`)} option={plotOption(result,group,accent,text,border)} /> }} />)}
-      {result.components.length > 0 && <AnalysisGraph title={t("msa.components")} graphRole="msa-variation" strategy={{ mode:"custom",render:()=><MsaChart title={t("msa.components")} option={{
-        animation:false,textStyle:{color:text},grid:{left:60,right:25,top:25,bottom:65},tooltip:{trigger:"axis"},
-        xAxis:{type:"category",data:["repeatability","reproducibility","partVariation"].map((key)=>t(`msa.sources.${key}`)),axisLabel:{color:text}},
-        yAxis:{type:"value",name:t("msa.columns.contributionPercent"),axisLabel:{color:text},splitLine:{lineStyle:{color:border}}},
-        series:[{type:"bar",itemStyle:{color:accent},data:["repeatability","reproducibility","partVariation"].map((key)=>result.components.find((c)=>c.source===key)?.contributionPercent ?? null)}],
-      }} /> }} />}
-      {result.agreements.length > 0 && <AnalysisGraph title={t("msa.agreement")} graphRole="msa-agreement" strategy={{mode:"custom",render:()=><MsaChart title={t("msa.agreement")} option={{
-        animation:false,textStyle:{color:text},grid:{left:180,right:30,top:20,bottom:35},tooltip:{trigger:"axis"},
-        yAxis:{type:"category",data:result.agreements.map((a)=>label(a.comparison)),axisLabel:{color:text}},
-        xAxis:{type:"value",min:0,max:1,axisLabel:{color:text},splitLine:{lineStyle:{color:border}}},
-        series:[{type:"bar",itemStyle:{color:accent},data:result.agreements.map((a)=>a.agreement)}],
-      }} />}} />}
+      </AnalysisFrame>}
       <AnalysisFrame title={t("msa.exclusions")}>
         <AnalysisText>{t("msa.excludedCount", { count: result.exclusions.length })}</AnalysisText>
         <AnalysisButton onClick={() => setShowExclusions(!showExclusions)} aria-expanded={showExclusions}>{t("msa.showExclusions")}</AnalysisButton>
-        {showExclusions && <AnalysisTable title={t("msa.exclusions")} columns={[{ key: "row", label: t("msa.row") },{ key: "reason", label: t("msa.reason") }]}
-          rows={result.exclusions.map((e) => ({ key: e.rowId, cells: [e.rowId,t(`msa.exclusionReasons.${e.reason}`)] }))} />}
+        {showExclusions && <AnalysisTable title={t("msa.exclusions")} columns={[{ key: "row", label: t("msa.row") }, { key: "reason", label: t("msa.reason") }]}
+          rows={result.exclusions.map((e) => ({ key: e.rowId, cells: [e.rowId, t(`msa.exclusionReasons.${e.reason}`)] }))} />}
       </AnalysisFrame>
     </AnalysisStack>
   );
+}
+
+function MsaCoreCharts({ result, preferences, onPreferencesChange }: {
+  result: MsaResponse; preferences?: MsaChartPreferences;
+  onPreferencesChange?: (preferences: MsaChartPreferences) => void;
+}) {
+  const { t } = useTranslation();
+  const [local, setLocal] = useState<MsaChartPreferences>(preferences ?? {});
+  useEffect(() => { setLocal(preferences ?? {}); }, [preferences]);
+  const prefs = local;
+  const update = (patch: MsaChartPreferences) => {
+    const next = { ...prefs, ...patch };
+    setLocal(next);
+    onPreferencesChange?.(next);
+  };
+  const label = (key: string) => {
+    if (["repeatability", "reproducibility", "partVariation"].includes(key)) return t(`msa.sources.${key}`);
+    if (key === "contributionPercent" || key === "studyPercent") return t(`msa.columns.${key}`);
+    if (key.includes(":") || key === "betweenAllRaters") {
+      const [base, ...suffix] = key.split(":");
+      return `${t(`msa.metrics.${base}`)}${suffix.length ? ` (${suffix.join(" · ")})` : ""}`;
+    }
+    return t(`msa.charts.${key}`);
+  };
+  const chart = (role: string, title: string, option: EChartsOption) => <AnalysisGraph key={role} title={title} graphRole={`msa-${role}`}
+    strategy={{ mode: "custom", render: () => <MsaChart title={title} option={option} /> }} />;
+  const gauge = result.charts?.gauge;
+  const histogram = result.charts?.histogram;
+  const stability = result.charts?.stability;
+  const sections = gauge ? ["overview", "pattern", "diagnostics"] as const : result.study === "attribute" ? ["overview", "diagnostics"] as const : ["overview"] as const;
+  const section = sections.find((s) => s === prefs.section) ?? "overview";
+  const percentage = prefs.percentage ?? "contributionPercent";
+  const facets = [...new Set(gauge?.subgroups.map((g) => g.third).filter((v): v is string => v !== null))];
+  const facet = facets.includes(prefs.facet ?? "") ? prefs.facet! : facets[0];
+  const groups = gauge?.subgroups.filter((g) => !facets.length || g.third === facet) ?? [];
+  const centers = gauge?.facetCenters.find((c) => c.third === (facet ?? null));
+  const operators = [...new Set(result.charts?.confusion.map((c) => c.operator) ?? [])];
+  const operator = operators.includes(prefs.operator ?? "") ? prefs.operator! : operators[0];
+  return <AnalysisFrame title={label("coreCharts")}>
+    <AnalysisStack>
+      {sections.length > 1 && <div className="analysis-msa-controls" role="group" aria-label={label("coreCharts")}>
+        {sections.map((s) => <AnalysisButton key={s} aria-pressed={section === s} tone={section === s ? "primary" : "default"} onClick={() => update({ section: s })}>{label(s)}</AnalysisButton>)}
+      </div>}
+      {gauge && section === "overview" && <>
+        <div className="analysis-msa-controls" role="group" aria-label={label("percentage")}>
+          {(["contributionPercent", "studyPercent"] as const).map((p) => <AnalysisButton key={p} aria-pressed={percentage === p} onClick={() => update({ percentage: p })}>{label(p)}</AnalysisButton>)}
+        </div>
+        {chart("variation", t("msa.components"), componentOption(result, percentage, label))}
+        <AnalysisText>{label("componentScope")}</AnalysisText>
+      </>}
+      {gauge && section !== "overview" && <>
+        {facets.length > 0 && <Select label={t("msa.roles.third")} value={facet} onChange={(e) => update({ facet: e.target.value })}>
+          {facets.map((f) => <option key={f} value={f}>{f}</option>)}
+        </Select>}
+        {section === "pattern" ? <>
+          {chart("individuals-by-part", label("individualsByPart"), gaugePatternOption(groups, gauge.nestedParts, false, gauge.interactionSupported, label))}
+          {chart("means-by-part", label(gauge.interactionSupported ? "interaction" : "nestedMeans"), gaugePatternOption(groups, gauge.nestedParts, true, gauge.interactionSupported, label))}
+          <AnalysisFrame title={label("operatorMeans")} defaultExpanded={false}>
+            {chart("operator-means", label("operatorMeans"), operatorMeansOption(gauge.operatorMeans.filter((m) => !facets.length || m.third === facet), label))}
+          </AnalysisFrame>
+          <AnalysisText>{label(gauge.interactionSupported ? "descriptiveInteraction" : "nestedScope")}</AnalysisText>
+        </> : <>
+          {chart("dispersion", t(`msa.dispersion.${result.dispersion?.chartType ?? "range"}Chart`), subgroupOption(groups, result.dispersion?.chartType === "standardDeviation" ? "standardDeviation" : "range", gauge.dispersionLimits, label, centers?.dispersion))}
+          {chart("subgroup-means", label(gauge.meanLimits ? "xbar" : "descriptiveMeans"), subgroupOption(groups, "mean", gauge.meanLimits, label, centers?.mean))}
+          <AnalysisText role="status">{gauge.limitsUnavailableReason ? label(gauge.limitsUnavailableReason) : label("subgroupAssumptions")}</AnalysisText>
+        </>}
+      </>}
+      {result.study === "attribute" && (section === "overview"
+        ? <>{chart("agreement", t("msa.agreement"), agreementOption(result, label, (a) => a.operators?.length
+          ? `${t(`msa.metrics.${a.comparison.split(":")[0]}`)} (${JSON.stringify(a.operators)})` : label(a.comparison)))}<AnalysisText>{label("agreementScope")}</AnalysisText></>
+        : operators.length > 0 ? <>
+          <Select label={t("msa.roles.operator")} value={operator} onChange={(e) => update({ operator: e.target.value })}>
+            {operators.map((o) => <option key={o} value={o}>{o}</option>)}
+          </Select>
+          {chart("confusion", label("confusion"), confusionOption(result, operator, label))}
+          <AnalysisText>{label("confusionScope")}</AnalysisText>
+        </> : <AnalysisText role="status">{label("referenceRequired")}</AnalysisText>)}
+      {result.study === "linearityBias" && <>
+        {chart("bias", label("linearity"), biasOption(result, label))}
+        <AnalysisText>{label("linearityScope")}</AnalysisText>
+      </>}
+      {histogram && <>
+        {chart("distribution", label("distribution"), histogramOption(result, label))}
+        <AnalysisText>{label("histogramScope")}</AnalysisText>
+      </>}
+      {stability && <>
+        {chart("individuals", label("individuals"), stabilityOption(stability.individuals, stability.individualLimits, !!stability.limitsUnavailableReason, label))}
+        {stability.movingRanges.length > 0 && chart("movingRange", label("movingRange"), stabilityOption(stability.movingRanges, stability.movingRangeLimits, false, label))}
+        <AnalysisText role="status">{label(stability.limitsUnavailableReason ?? "stabilityAssumptions")}</AnalysisText>
+      </>}
+      {!result.charts && result.study !== "linearityBias" && result.study !== "attribute" && <AnalysisText role="status">{label("payloadUnavailable")}</AnalysisText>}
+    </AnalysisStack>
+  </AnalysisFrame>;
 }

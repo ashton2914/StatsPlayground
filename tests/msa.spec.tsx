@@ -156,8 +156,10 @@ for(const dispersionType of ["range","standardDeviation"] as const) {
   test(`MSA ${dispersionType} chart and singleton gaps at narrow width`,async({mount,page})=>{
     await page.setViewportSize({width:460,height:900});
     const component=await mount(<MsaViewHarness dispersionType={dispersionType} dark={dispersionType==="standardDeviation"} />);
+    await component.getByRole("button",{name:"Diagnostics",exact:true}).click();
     const title=dispersionType==="range"?"Range chart":"Standard deviation chart";
     await expect(component.getByRole("img",{name:title,exact:true})).toBeVisible();
+    await component.getByRole("button",{name:"Subgroup dispersion",exact:true}).click();
     await expect(component.getByText("At least two retained measurements are required.",{exact:true})).toBeVisible();
     const table=component.getByRole("table").filter({hasText:"P1"});
     await expect(table.getByText(dispersionType==="range"?"4":"2",{exact:true})).toBeVisible();
@@ -168,7 +170,58 @@ for(const dispersionType of ["range","standardDeviation"] as const) {
 test("MSA Chinese SD dispersion report stays contained at narrow width",async({mount,page})=>{
   await page.setViewportSize({width:460,height:900});
   const component=await mount(<MsaViewHarness locale="zh-CN" dispersionType="standardDeviation" />);
+  await component.getByRole("button",{name:"诊断",exact:true}).click();
+  await component.getByRole("button",{name:"子组离散值",exact:true}).click();
   await expect(component.getByRole("img",{name:"标准差图",exact:true})).toBeVisible();
   await expect(component.getByText("至少需要两个有效测量值。",{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+for(const study of ["crossed","advanced","expanded","attribute","linearityBias","stability","destructive","typeI"] as const) {
+  test(`MSA ${study} core charts paint data and preserve navigation`,async({mount,page},testInfo)=>{
+    const errors:string[]=[];
+    page.on("pageerror",(error)=>errors.push(error.message));
+    await page.setViewportSize({width:460,height:1000});
+    const component=await mount(<MsaViewHarness study={study} dark />);
+    const assertPainted = async() => {
+      const canvases=component.locator(".analysis-msa-chart canvas");
+      await expect(canvases.first()).toBeVisible();
+      await expect.poll(async()=>canvases.evaluateAll((nodes)=>nodes.every((node)=>{
+        const canvas=node as HTMLCanvasElement;
+        const data=canvas.getContext("2d")?.getImageData(0,0,canvas.width,canvas.height).data;
+        if(!data)return false;
+        let colored=0;
+        for(let i=0;i<data.length;i+=4)if(data[i+3]>100&&Math.max(data[i],data[i+1],data[i+2])-Math.min(data[i],data[i+1],data[i+2])>45)colored++;
+        return colored>30;
+      }))).toBe(true);
+    };
+    await assertPainted();
+    if(["crossed","advanced","expanded","destructive"].includes(study)) {
+      await component.getByRole("button",{name:"% study variation",exact:true}).click();
+      await component.getByRole("button",{name:"Measurement pattern",exact:true}).click();
+      await assertPainted();
+      if(study==="expanded")await component.getByRole("combobox",{name:"Third factor (C)",exact:true}).selectOption("C2");
+      await component.getByRole("button",{name:"Diagnostics",exact:true}).click();
+      await assertPainted();
+      const prefs=JSON.parse(await component.getByLabel("Saved chart preferences").innerText());
+      expect(prefs.section).toBe("diagnostics");expect(prefs.percentage).toBe("studyPercent");
+      if(study==="expanded")expect(prefs.facet).toBe("C2");
+    } else if(study==="attribute") {
+      await component.getByRole("button",{name:"Diagnostics",exact:true}).click();
+      await expect(component.getByRole("img",{name:"Reference × rating counts",exact:true})).toBeVisible();
+      await assertPainted();
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+    await page.screenshot({path:testInfo.outputPath(`${study}-core-dark-narrow.png`),fullPage:true});
+  });
+}
+
+test("MSA reopened Chinese dark chart preferences select the saved facet and section",async({mount,page},testInfo)=>{
+  await page.setViewportSize({width:460,height:1000});
+  const component=await mount(<MsaViewHarness study="expanded" locale="zh-CN" dark persisted={{section:"pattern",facet:"C2",percentage:"studyPercent"}} />);
+  await expect(component.getByRole("combobox",{name:"第三因子 (C)",exact:true})).toHaveValue("C2");
+  await expect(component.getByRole("img",{name:"按操作员比较零件均值",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath("expanded-core-zh-dark-narrow.png"),fullPage:true});
 });

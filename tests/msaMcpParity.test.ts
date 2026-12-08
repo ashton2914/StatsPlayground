@@ -16,6 +16,9 @@ const commands:Command[]=[
   {type:"analysis.run",input:{analysisId:"msa-1"}},
   {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:1,draft:{definition:withMsaDispersion(definition,"range")}}},
   {type:"analysis.run",input:{analysisId:"msa-1"}},
+  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:2,draft:{
+    definition:withMsaDispersion(definition,"range"),presentation:{schemaVersion:1,layout:"msa-v1",charts:{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A"}},
+  }}},
 ];
 function scenario() {
   let items:AnalysisDocument[]=[];
@@ -64,5 +67,7 @@ assert.equal(mcp.requests[1]?.definition.settings.estimator,"averageRange");
 assert.equal(mcp.requests[1]?.definition.settings.calculationMode,"dispersionMethodV1");
 assert.deepEqual(JSON.parse(JSON.stringify(mcp.documents())),ui.documents());
 assert.equal("result" in mcp.documents()[0]!,false);
+assert.equal(mcp.documents()[0]?.configRevision,2,"Presentation-only broker updates preserve the statistical revision");
+assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A"});
 await lease.dispose();await ui.runtime.shutdown();await mcp.runtime.shutdown();
 console.log("MSA UI/MCP broker create-update-run results and persisted-document parity passed");

@@ -8,6 +8,6 @@ export function MsaAnalysisReportEmbed({ source,runtime }: {
   const state = useAnalysisExecution(source.item,source.dataset,runtime);
   return <section className="sp-report-embed-card" data-kind="msa">
     <div className="sp-report-embed-header"><span className="sp-report-embed-title">{source.name}</span></div>
-    <MsaAnalysisReport state={state} datasetMissing={false} />
+    <MsaAnalysisReport state={state} datasetMissing={false} preferences={source.item.presentation.charts} />
   </section>;
 }

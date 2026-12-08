@@ -145,9 +145,9 @@ This follows the subgroup-statistic semantics in JMP 19.2's public
 [Dispersion Chart](https://www.jmp.com/support/help/en/19.2/jmp/dispersion-chart.shtml)
 documentation. The launch documentation describes **EMP-specific**
 estimator coupling; the explicit workflow here implements Average-and-Range
-GR&R, not full EMP. This chart does not implement
-JMP's control-limit/shading or separator options and is not a full JMP chart
-parity claim.
+GR&R, not full EMP. The core dashboard below adds explicitly eligible NIST
+X-bar/R/S limits; it does not reproduce JMP's full EMP limits, shading or
+separator options and is not a full JMP chart parity claim.
 
 ## Native project persistence
 
@@ -224,3 +224,83 @@ skill-example and locale contracts; run `cargo test --manifest-path
 src-tauri/Cargo.toml msa --lib` for numerical, dataset and archive tests.
 On Windows, the test linker selects common-controls v6, as native dialogs
 require `TaskDialogIndirect` even in unit-test executables.
+
+## Core chart dashboard
+
+The six study families share the existing Analysis frames, graph primitive,
+ECharts engine/GraphCore theme, source/stale fences, project lifecycle and report
+embeds. Overview, Measurement pattern and Diagnostics show study-specific views
+instead of a wall of duplicate plots. Selected section, variance percentage,
+third-factor facet and attribute operator are presentation-only preferences:
+they survive save/reopen and appear in report embeds without changing a
+statistical revision. Legacy documents without preferences remain valid.
+General Graph Builder editing is not advertised for these custom diagnostic
+charts. Results and ECharts options are never saved in the project.
+
+- **GR&R (crossed/advanced/expanded):** disjoint repeatability, reproducibility
+  and part-to-part components, selectable %contribution or %study variation;
+  actual individual measurements, part means by operator, optional operator
+  means, and the selected subgroup R or sample S (n−1). Composite tuple IDs
+  prevent delimiter collisions. Third-factor levels are selectable facets.
+  Only observed cells exist; missing series cells are gaps. Means are
+  descriptive, not fitted model predictions or inferential comparisons.
+- **Destructive/nested:** parent/part identities remain distinct; no crossed
+  interaction is implied by nested-only roles. Nested and mixed three-factor
+  models have descriptive means/dispersion and explicitly unavailable limits.
+- **Attribute ARR:** categorical within-rater, between-rater and reference
+  agreement with the backend Wilson intervals and existing kappa table.
+  Reference × rating counts are separated by operator when references exist.
+  Numeric-looking category labels remain categories, never R/S measurements.
+- **Linearity:** every observation's measurement-minus-reference bias,
+  OLS mean-bias regression/confidence curves and actual horizontal zero bias.
+  These curves are not prediction intervals or control limits.
+- **Stability:** numeric chronological order (never lexical order), adjacent
+  absolute differences and existing retrospective I/MR calculations.
+  When any role row is excluded, only unconnected descriptive observations
+  remain: adjacent MR estimates, limits and beyond-limit counts are suppressed,
+  rather than silently connecting across an unknown missing observation.
+  Constant series retain zeros but have no claimed control limits.
+- **Type I:** Rust equal-width count bins, `ceil(sqrt(n))` bins capped at 30;
+  interior bins are left-closed/right-open and the last includes its upper
+  endpoint. Constant samples use one centered bin of width
+  `max(1, .01*abs(value))`. Reference and sample mean accompany the existing
+  bias, bias CI and Cg/Cgk summary. There is no fitted normality assumption or
+  process capability substitute.
+
+### Subgroup limits and interpretation
+
+Limits are retrospective three-sigma **within-cell repeat error** diagnostics,
+not the REML/EMS/Average-and-Range variance-component estimator and not a
+promise of statistical control. Eligibility is deliberately conservative:
+complete, balanced, two-factor **crossed** design with at least two parts,
+two operators and two repeats in every cell; nonzero average dispersion.
+All other supported models remain available with descriptive facet centers
+and explicit reasons, including singleton and unequal-count cells.
+
+For subgroup size n=2..10, X-bar/R uses the published NIST A2, D3 and D4
+table (including its rounded constants): X-bar limits = grand mean ± A2×Rbar;
+R limits = D3×Rbar and D4×Rbar. For S, c4 =
+sqrt(2/(n−1)) Γ(n/2)/Γ((n−1)/2), evaluated using log-gamma; X-bar limits =
+grand mean ± 3×Sbar/(c4 sqrt(n)); S limits =
+Sbar×max(0,1−3 sqrt(1−c4²)/c4) and Sbar×(1+3 sqrt(1−c4²)/c4).
+R sizes above 10 have descriptive centers only. These methods require
+independent approximately normal repeated errors and stable within-cell
+variance; deliberate part differences are not evidence of process incapability.
+Short Phase I studies have uncertain limits. I/MR needs at least three retained
+observations with distinct explicit chronological values and nonzero MRbar;
+sigma=MRbar/1.128, I=mean±3sigma, MR=[0,3.267MRbar]. No extra run rules,
+full EMP suite, ANOM, modeled misclassification, effective resolution or
+process Cp/Cpk/Pp/Ppk are introduced.
+
+Public formula/scope references:
+- [NIST X-bar/R/S formulas and constants](https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc321.htm)
+- [NIST individuals and adjacent moving ranges](https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc322.htm)
+- [JMP Gauge R&R report scope](https://www.jmp.com/support/help/en/19.2/jmp/gauge-rr-report.shtml)
+- [JMP agreement report scope](https://www.jmp.com/support/help/en/19.2/jmp/agreement-reports.shtml)
+
+Rust chart tests independently check R/S/X-bar known answers, subgroup
+means/counts, zero and singleton cells, unequal replication, unsupported
+models, composite identities/facets, histogram endpoints, categorical counts,
+excluded-row stability and native archive round-trips. Frontend tests exercise
+presentation persistence and chart geometry/series composition, not statistical
+reconstruction. No full JMP parity is claimed.

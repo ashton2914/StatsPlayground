@@ -6036,8 +6036,22 @@ fn validate_msa_analysis_definition(definition: &Map<String, Value>, context: &s
 }
 
 fn validate_msa_analysis_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
-    if presentation.len() != 2 {
-        return Err(AppError::FileIO(format!("{context} MSA presentation may contain only schemaVersion and layout")));
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "charts")) {
+        return Err(AppError::FileIO(format!("{context} unsupported MSA presentation field")));
+    }
+    if let Some(charts) = presentation.get("charts") {
+        let charts = charts.as_object().ok_or_else(|| AppError::FileIO(format!("{context} invalid MSA chart preferences")))?;
+        for (key, value) in charts {
+            let valid = match key.as_str() {
+                "section" => value.as_str().is_some_and(|s| matches!(s, "overview" | "pattern" | "diagnostics")),
+                "percentage" => value.as_str().is_some_and(|s| matches!(s, "contributionPercent" | "studyPercent")),
+                "facet" | "operator" => value.as_str().is_some(),
+                _ => false,
+            };
+            if !valid {
+                return Err(AppError::FileIO(format!("{context} invalid MSA chart preference {key}")));
+            }
+        }
     }
     Ok(())
 }
@@ -10579,7 +10593,7 @@ mod tests {
             let analysis = json!({
                 "schemaVersion":1,"documentType":"analysis","analysisKind":"msa","id":"msa-1","name":"Gauge",
                 "configRevision":1,"source":{"datasetId":"fixture"},"definition":definition,
-                "presentation":{"schemaVersion":1,"layout":"msa-v1"},
+                "presentation":{"schemaVersion":1,"layout":"msa-v1","charts":{"section":"diagnostics","percentage":"studyPercent","facet":"A / B","operator":"rater"}},
                 "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
             });
             validate_analysis_value(&analysis,"MSA fixture").unwrap();
@@ -10594,6 +10608,14 @@ mod tests {
             write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
             let reopened=read_project_file(path.to_str().unwrap()).unwrap();
             assert_eq!(reopened.analyses,vec![analysis.clone()]);
+            let mut legacy = analysis.clone();
+            legacy["presentation"].as_object_mut().unwrap().remove("charts");
+            validate_analysis_value(&legacy,"MSA legacy presentation").unwrap();
+            for charts in [json!({"section":"unknown"}),json!({"result":[1,2]}),json!({"percentage":"cumulative"}),json!({"facet":17})] {
+                let mut bad = analysis.clone();
+                bad["presentation"]["charts"] = charts;
+                assert!(validate_analysis_value(&bad,"MSA invalid charts").is_err());
+            }
             assert_eq!(parse_report_embed_line("{{sp-embed kind=\"msa\" id=\"msa-1\"}}").unwrap().kind,ProjectDocumentKind::Analysis);
             let mut bad=analysis.clone();bad["definition"]["settings"]["confidenceLevel"]=json!(1.0);
             assert!(validate_analysis_value(&bad,"MSA invalid").is_err());

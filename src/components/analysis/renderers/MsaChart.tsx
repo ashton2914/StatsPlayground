@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts";
 import type { EChartsOption } from "echarts";
+import { getGraphTheme } from "@/graphCore/theme";
 import "@/components/msa/msa.css";
 
 export function MsaChart({ option, title }: { option: EChartsOption; title: string }) {
@@ -12,8 +13,16 @@ export function MsaChart({ option, title }: { option: EChartsOption; title: stri
     const element = ref.current;
     if (!element) return;
     const render = () => {
+      const theme = getGraphTheme();
       chart.current?.dispose();
-      chart.current = echarts.init(element);
+      chart.current = echarts.init(element, {
+        color: theme.categorical, backgroundColor: "transparent",
+        textStyle: { color: theme.fgPrimary },
+        categoryAxis: { axisLabel: { color: theme.fgPrimary }, axisLine: { lineStyle: { color: theme.axisLine } } },
+        valueAxis: { axisLabel: { color: theme.fgPrimary }, nameTextStyle: { color: theme.fgSecondary }, splitLine: { lineStyle: { color: theme.gridLine } } },
+        legend: { textStyle: { color: theme.fgPrimary } },
+        tooltip: { backgroundColor: theme.bgCanvas, textStyle: { color: theme.fgPrimary }, borderColor: theme.axisLine },
+      });
       chart.current.setOption(latest.current);
     };
     render();

@@ -85,7 +85,7 @@ export function AnalysisView({
   }
 
   if (item.analysisKind === "msa") {
-    return <analysisViewRegistry.msa item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+    return <analysisViewRegistry.msa item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} onDefinitionChange={onDefinitionChange} />;
   }
 
   if (item.analysisKind === "fitModel") {

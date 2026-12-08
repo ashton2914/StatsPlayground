@@ -9,6 +9,9 @@ use crate::error::AppError;
 use crate::models::msa::*;
 use crate::state::AppState;
 
+#[path = "msa_charts.rs"]
+mod charts;
+
 #[derive(Debug, Clone)]
 pub(crate) struct MsaRow {
     pub id: String,
@@ -236,6 +239,19 @@ impl<'a> MsaService<'a> {
             return Err(range_invalid());
         }
         let mut result = compute(&request, &rows)?;
+        if request.definition.study == MsaStudy::Stability && !exclusions.is_empty() {
+            result.charts.stability = Some(charts::stability(&result.points, true));
+            result.points.retain(|p| p.group == "individuals");
+            for point in &mut result.points {
+                point.fitted = None;
+                point.lower = None;
+                point.upper = None;
+            }
+            result.metrics.retain(|m| m.code == "mean");
+            result
+                .warnings
+                .retain(|w| w != "stabilityPhaseILimitsThreeSigma");
+        }
         result.exclusions = exclusions;
         // Reject any overflow before it can become an ambiguous JSON null.
         let encoded = serde_json::to_value(&result).map_err(|e| AppError::Stats(e.to_string()))?;
@@ -386,10 +402,10 @@ fn metric(out: &mut MsaResponse, code: &str, value: Option<f64>) {
     });
 }
 
-fn mean(values: &[f64]) -> f64 {
+pub(super) fn mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }
-fn variance(values: &[f64]) -> f64 {
+pub(super) fn variance(values: &[f64]) -> f64 {
     let m = mean(values);
     values.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (values.len() - 1) as f64
 }
@@ -432,6 +448,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         agreements: vec![],
         points: vec![],
         dispersion: None,
+        charts: MsaCharts::default(),
         exclusions: vec![],
         warnings: vec![],
         iterations: 0,
@@ -444,6 +461,23 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         MsaStudy::Attribute => attribute(&request.definition, rows, &mut out)?,
         _ => gauge(&request.definition, rows, &mut out)?,
     }
+    match request.definition.study {
+        MsaStudy::TypeI => {
+            out.charts.histogram = Some(charts::histogram(
+                rows,
+                request
+                    .definition
+                    .settings
+                    .reference_value
+                    .ok_or_else(|| invalid("Reference required"))?,
+            ));
+        }
+        MsaStudy::Attribute => out.charts.confusion = charts::confusion(rows),
+        MsaStudy::Stability => out.charts.stability = Some(charts::stability(&out.points, false)),
+        MsaStudy::LinearityBias => {}
+        _ => out.charts.gauge = Some(charts::gauge(&request.definition, rows)?),
+    }
+    charts::validate(&out.charts)?;
     if out.points.iter().any(|p| {
         !p.x.is_finite()
             || !p.y.is_finite()
@@ -694,7 +728,11 @@ fn stability(_d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Resu
         ("movingRangeUpper", 3.267 * mr_mean),
         ("outsideLimits", outside as f64),
     ] {
-        metric(out, code, Some(v));
+        let is_limit = matches!(
+            code,
+            "individualLower" | "individualUpper" | "movingRangeUpper" | "outsideLimits"
+        );
+        metric(out, code, (!is_limit || sigma > 0.0).then_some(v));
     }
     out.points = sorted
         .iter()
@@ -704,8 +742,8 @@ fn stability(_d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Resu
             y: r.y,
             group: "individuals".into(),
             fitted: Some(center),
-            lower: Some(lower),
-            upper: Some(upper),
+            lower: (sigma > 0.0).then_some(lower),
+            upper: (sigma > 0.0).then_some(upper),
         })
         .collect();
     out.points
@@ -715,10 +753,12 @@ fn stability(_d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Resu
             y: *v,
             group: "movingRange".into(),
             fitted: Some(mr_mean),
-            lower: Some(0.0),
-            upper: Some(3.267 * mr_mean),
+            lower: (sigma > 0.0).then_some(0.0),
+            upper: (sigma > 0.0).then_some(3.267 * mr_mean),
         }));
-    out.warnings.push("stabilityPhaseILimitsThreeSigma".into());
+    if sigma > 0.0 {
+        out.warnings.push("stabilityPhaseILimitsThreeSigma".into());
+    }
     if sigma == 0.0 {
         out.warnings.push("zeroVariation".into());
     }
@@ -758,9 +798,13 @@ fn agreement(
     n: usize,
     kappa: Option<f64>,
     confidence: f64,
+    operators: &[&str],
 ) -> Result<(), AppError> {
     let (lower, upper) = score_interval(matched, n, confidence)?;
     out.agreements.push(MsaAgreement {
+        id: serde_json::to_string(&(label.split(':').next(), operators))
+            .map_err(|e| AppError::Stats(e.to_string()))?,
+        operators: operators.iter().map(|s| (*s).to_owned()).collect(),
         comparison: label,
         inspected: n,
         matched,
@@ -826,6 +870,7 @@ fn attribute(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Resul
             parts.len(),
             None,
             confidence,
+            &[operator.as_str()],
         )?;
         if !standards.is_empty() {
             let actual = parts
@@ -848,6 +893,7 @@ fn attribute(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Resul
                 actual.len(),
                 cohen(&actual, &reference),
                 confidence,
+                &[operator.as_str()],
             )?;
         }
     }
@@ -868,6 +914,7 @@ fn attribute(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Resul
         parts.len(),
         None,
         confidence,
+        &[],
     )?;
     let ops = operators.iter().collect::<Vec<_>>();
     for i in 0..ops.len() {
@@ -891,6 +938,7 @@ fn attribute(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Resul
                 a.len(),
                 cohen(&a, &b),
                 confidence,
+                &[ops[i].as_str(), ops[j].as_str()],
             )?;
         }
     }

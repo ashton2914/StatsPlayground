@@ -32,7 +32,37 @@ export interface MsaDefinition {
   roles: MsaRoles;
   settings: MsaSettings;
 }
-export interface MsaPresentation { schemaVersion: 1; layout: "msa-v1" }
+export interface MsaChartPreferences {
+  section?: "overview" | "pattern" | "diagnostics";
+  percentage?: "contributionPercent" | "studyPercent";
+  facet?: string;
+  operator?: string;
+}
+export interface MsaPresentation { schemaVersion: 1; layout: "msa-v1"; charts?: MsaChartPreferences }
+export interface MsaChartLimits { center: number; lower: number; upper: number }
+export interface MsaChartSubgroup {
+  id: string; partId: string; seriesId: string;
+  operator: string; part: string; third: string | null;
+  count: number; mean: number; range: number | null; standardDeviation: number | null;
+  observations: { rowId: string; value: number }[];
+}
+export interface MsaCharts {
+  gauge: {
+    subgroups: MsaChartSubgroup[]; nestedParts: boolean; interactionSupported: boolean;
+    meanCenter: number; dispersionCenter: number | null;
+    operatorMeans: { operator: string; third: string | null; mean: number; count: number }[];
+    facetCenters: { third: string | null; mean: number; dispersion: number | null }[];
+    meanLimits: MsaChartLimits | null; dispersionLimits: MsaChartLimits | null;
+    limitsUnavailableReason: string | null;
+  } | null;
+  confusion: { operator: string; reference: string; rating: string; count: number }[];
+  histogram: { bins: { lower: number; upper: number; count: number }[]; mean: number; reference: number } | null;
+  stability: {
+    individuals: MsaResponse["points"]; movingRanges: MsaResponse["points"];
+    individualLimits: MsaChartLimits | null; movingRangeLimits: MsaChartLimits | null;
+    limitsUnavailableReason: string | null;
+  } | null;
+}
 export interface MsaRequest {
   analysisKind: "msa";
   analysisId: string;
@@ -55,13 +85,14 @@ export interface MsaResponse extends Omit<MsaRequest, "definition"> {
     source: string; variance: number; standardDeviation: number; studyVariation: number;
     contributionPercent: number | null; studyPercent: number | null; tolerancePercent: number | null; boundary: boolean;
   }[];
-  agreements: { comparison: string; inspected: number; matched: number; agreement: number; lower: number; upper: number; kappa: number | null }[];
+  agreements: { id?: string; operators?: string[]; comparison: string; inspected: number; matched: number; agreement: number; lower: number; upper: number; kappa: number | null }[];
   points: { rowId: string; x: number; y: number; group: string; fitted: number | null; lower: number | null; upper: number | null }[];
   dispersion: {
     chartType: MsaChartDispersionType;
     average: number | null;
     subgroups: { operator: string; part: string; third: string | null; count: number; value: number | null; unavailableReason: string | null }[];
   } | null;
+  charts?: MsaCharts;
   exclusions: { rowId: string; reason: string }[];
   warnings: string[];
 }

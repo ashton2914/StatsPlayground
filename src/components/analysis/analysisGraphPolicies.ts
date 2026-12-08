@@ -1,6 +1,19 @@
 import type { AnalysisDocumentByKind, AnalysisDocumentPatch, AnalysisKind } from "@/types/analysis";
 import type { EmbeddedGraphConfig } from "@/types/graphBuilder";
 import { cloneValue } from "@/utils/cloneValue";
+import type { MsaChartPreferences } from "@/types/msa";
+
+/** Custom MSA charts persist presentation, never their computed payload or statistical inputs. */
+export function createMsaChartPresentationPatch(
+  document: AnalysisDocumentByKind["msa"],
+  charts: MsaChartPreferences,
+  updatedAt: string,
+): AnalysisGraphPersistenceResult {
+  return {
+    patch: { presentation: { ...document.presentation, charts: cloneValue(charts) }, updatedAt },
+    statisticalInputsChanged: false,
+  };
+}
 
 export type AnalysisGraphRoleByKind = {
   msa: never;

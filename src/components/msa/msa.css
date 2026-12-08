@@ -4,6 +4,9 @@
 .sp-msa-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .sp-msa-note { color: var(--fg-secondary); font-size: 12px; }
 .analysis-msa-chart { height: 320px; width: 100%; min-width: 0; }
+.analysis-msa-controls { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.analysis-msa-controls .analysis-ui-button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+[data-msa-report] .ui-select { max-width: 100%; min-width: 0; }
 @media (max-width: 560px) { .sp-msa-grid { grid-template-columns: minmax(0, 1fr); } }
 .msa-menu-group > summary { list-style: none; }
 .msa-menu-group > summary::after { content: "▸"; float: right; }

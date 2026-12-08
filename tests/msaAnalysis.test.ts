@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs";
 import { analysisCommandFixtures, analysisCommandSchemas, analysisCreateAdapters, analysisUpdateValidators } from "../src/applicationCommands/analysisCommands";
 import { createMsaDocument, patchMsaDocument } from "../src/components/analysis/adapters/msaAnalysisAdapter";
 import { analysisExecutors } from "../src/components/analysis/analysisExecutors";
+import { createMsaChartPresentationPatch } from "../src/components/analysis/analysisGraphPolicies";
+import { biasOption, componentOption, gaugePatternOption, histogramOption, stabilityOption } from "../src/components/analysis/renderers/msaChartOptions";
 import { createAnalysisExecutionController, executeAnalysisWithFence } from "../src/components/analysis/useAnalysisExecution";
 import { resolveReportDependency } from "../src/components/report/ReportEmbed";
 import { parseReportMarkdown } from "../src/utils/reportParser";
-import { createMsaDefinition, type MsaRequest, type MsaResponse } from "../src/types/msa";
+import { createMsaDefinition, type MsaRequest, type MsaResponse, type MsaChartSubgroup } from "../src/types/msa";
 import type { DatasetMeta } from "../src/types/data";
 
 const definition = createMsaDefinition({name:"Measurement",type:"continuous"});
@@ -98,4 +100,44 @@ const reportSource=readFileSync(new URL("../src/components/analysis/renderers/Ms
 for(const primitive of ["AnalysisFrame","AnalysisStack","AnalysisText","AnalysisTable","AnalysisButton","AnalysisGraph"])assert.ok(reportSource.includes(`<${primitive}`),primitive);
 assert.equal(/<(table|button)\b/.test(reportSource),false);
 assert.equal(/DistributionView|FitYByXView/.test(reportSource),false);
+const presentationChange=createMsaChartPresentationPatch(document,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater"},"later");
+assert.equal(presentationChange.statisticalInputsChanged,false);
+assert.equal(presentationChange.patch.definition,undefined);
+assert.equal(presentationChange.patch.configRevision,undefined);
+const presented=analysisUpdateValidators.msa.buildNext(document,{analysisId:document.id,analysisKind:"msa",expectedConfigRevision:document.configRevision,
+  draft:{definition:document.definition,presentation:presentationChange.patch.presentation as typeof document.presentation}},"later");
+assert.equal(presented.configRevision,document.configRevision,"Chart choices must not change statistical revision");
+assert.equal(analysisExecutors.msa.fingerprint(presented),analysisExecutors.msa.fingerprint(document));
+assert.deepEqual(JSON.parse(JSON.stringify(presented)).presentation.charts,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater"});
+
+const subgroup=(id:string,partId:string,seriesId:string,mean:number):MsaChartSubgroup=>({
+  id,partId,seriesId,operator:seriesId,part:partId,third:null,count:2,mean,range:2,standardDeviation:1.414,
+  observations:[{rowId:`${id}-1`,value:mean-1},{rowId:`${id}-2`,value:mean+1}],
+});
+const pattern=gaugePatternOption([subgroup("ap","p","a",0),subgroup("aq","q","a",2),subgroup("bq","q","b",4)],false,true,true,(k)=>k);
+const patternSeries=pattern.series as {type:string;connectNulls:boolean;data:{value:(number|null)[]}[]}[];
+assert.equal(patternSeries[1].data[0].value[1],null,"Absent cells are gaps, not invented means or zeros");
+assert.equal(patternSeries[0].data[0].value[1],0,"Genuine zero means must survive");
+assert.equal(patternSeries.every((s)=>s.connectNulls===false),true);
+const nested=gaugePatternOption([subgroup("ap","[a,p]","a",0),subgroup("bp","[b,p]","b",4)],true,true,false,(k)=>k);
+assert.equal((nested.series as {type:string}[]).every((s)=>s.type==="scatter"),true);
+const composed={...response(req),components:["repeatability","reproducibility","partVariation","gaugeRR","totalVariation"].map((source,i)=>({
+  source,variance:i,standardDeviation:i,studyVariation:i,contributionPercent:[0,20,80,20,100][i],studyPercent:[0,44.7,89.4,44.7,100][i],tolerancePercent:null,boundary:i===0,
+}))};
+assert.deepEqual((componentOption(composed,"contributionPercent",(k)=>k).series as {data:number[]}[])[0].data,[0,20,80]);
+assert.deepEqual((componentOption(composed,"studyPercent",(k)=>k).series as {data:number[]}[])[0].data,[0,44.7,89.4]);
+const biasResult={...response(req),points:[10,2,1].map((x)=>({rowId:String(x),x,y:x,group:"bias",fitted:x+3,lower:x+2,upper:x+4}))};
+const bias=biasOption(biasResult,(k)=>k);
+const biasSeries=bias.series as {data:number[][];markLine?:{data:{yAxis:number}[]}}[];
+assert.equal(biasSeries[0].markLine!.data[0].yAxis,0,"The bias reference is zero, not the fitted intercept");
+assert.deepEqual(biasSeries[1].data,[[1,4],[2,5],[10,13]],"Regressions sort numeric reference coordinates, never lexically");
+const ordered=stabilityOption(biasResult.points,null,true,(k)=>k);
+assert.equal((ordered.series as {type:string}[])[0].type,"scatter","Descriptive excluded series cannot connect gaps");
+const histResult={...response(req),charts:{gauge:null,confusion:[],stability:null,histogram:{bins:[{lower:10,upper:11,count:1},{lower:11,upper:12,count:2}],mean:11,reference:10}}};
+const hist=histogramOption(histResult,(k)=>k);
+const histSeries=hist.series as {clip:boolean;encode?:unknown;data:number[][]}[];
+assert.equal(histSeries[0].clip,true);
+assert.equal(histSeries[0].encode,undefined);
+assert.deepEqual(histSeries[0].data,[[10,1,11],[11,2,12]],"Histogram uses backend boundaries/counts verbatim");
+assert.equal((hist.xAxis as {max:number}).max,12,"Custom histogram must include the last upper edge in the axis");
 console.log("MSA contracts, request identities, stale execution, editor/persistence, report embedding, skill and locale parity passed");

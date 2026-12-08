@@ -584,7 +584,8 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 export const analysisCreateAdapters = {
   msa: {
     async create(input, context) {
-      return createMsaDocument(context.analysisId,context.name,{sourceDatasetId:input.sourceDatasetId,definition:input.draft.definition},context.createdAt);
+      const document = createMsaDocument(context.analysisId,context.name,{sourceDatasetId:input.sourceDatasetId,definition:input.draft.definition},context.createdAt);
+      return input.draft.presentation ? { ...document, presentation: clone(input.draft.presentation) } : document;
     },
   },
   distribution: {
@@ -674,7 +675,8 @@ export const analysisCreateAdapters = {
 export const analysisUpdateValidators = {
   msa: {
     buildNext(current,input,updatedAt) {
-      const next = { ...current,definition:clone(input.draft.definition),updatedAt };
+      const next = { ...current,definition:clone(input.draft.definition),
+        presentation:clone(input.draft.presentation ?? current.presentation),updatedAt };
       return { ...next,configRevision:createNextConfigRevision(current,next) };
     },
   },
@@ -770,6 +772,13 @@ export const analysisCommandSchemas = (() => {
       maxIterations:numberSchema({minimum:1,maximum:10000}),convergenceLimit:numberSchema({minimum:0,maximum:1}),missingPolicy:enumSchema(["exclude","error"]),
     },additionalProperties:false });
   const msaDefinition = objectSchema({required:["kind","study","roles","settings"],properties:{kind:{type:"string",const:"msa"},study:enumSchema(MSA_STUDIES),roles:msaRoles,settings:msaSettings},additionalProperties:false});
+  const msaPresentation = objectSchema({required:["schemaVersion","layout"],properties:{
+    schemaVersion:{type:"number",const:1},layout:{type:"string",const:"msa-v1"},
+    charts:objectSchema({properties:{
+      section:enumSchema(["overview","pattern","diagnostics"]),percentage:enumSchema(["contributionPercent","studyPercent"]),
+      facet:stringSchema(0),operator:stringSchema(0),
+    },additionalProperties:false}),
+  },additionalProperties:false});
   const specLimitsOverrideSchema = objectSchema({
     required: ["lsl", "target", "usl"],
     properties: {
@@ -1040,11 +1049,11 @@ export const analysisCommandSchemas = (() => {
       analysisKind:"msa",supportsGraphPresentation:false,supportsReportEmbedding:true,
       create:objectSchema({required:["analysisKind","sourceDatasetId","draft"],properties:{
         analysisKind:{type:"string",const:"msa"},sourceDatasetId:stringSchema(),
-        draft:objectSchema({required:["definition"],properties:{name:stringSchema(),definition:msaDefinition},additionalProperties:false}),
+        draft:objectSchema({required:["definition"],properties:{name:stringSchema(),definition:msaDefinition,presentation:msaPresentation},additionalProperties:false}),
       },additionalProperties:false}),
       update:objectSchema({required:["analysisId","analysisKind","expectedConfigRevision","draft"],properties:{
         analysisId:stringSchema(),analysisKind:{type:"string",const:"msa"},expectedConfigRevision:numberSchema(),
-        draft:objectSchema({required:["definition"],properties:{definition:msaDefinition},additionalProperties:false}),
+        draft:objectSchema({required:["definition"],properties:{definition:msaDefinition,presentation:msaPresentation},additionalProperties:false}),
       },additionalProperties:false}),
       run:objectSchema({required:["analysisId"],properties:{analysisId:stringSchema()},additionalProperties:false}),
     },
