@@ -1,12 +1,23 @@
 # Normal Process Capability 计算逻辑
 
-**分析入口：** Distribution → Process Capability
+**分析入口：** Analyze → Quality Engineering → Process Capability；也可使用 Distribution → Process Capability
 **方法 ID：** `capability.normal.individuals`
 **默认方法版本：** `1.1.0`
 **Nested Subgroup 方法版本：** `2.0.0`
 **状态：** Individuals / Moving Range、Nested Subgroup 与 Count Histogram 已实现
 
 ## 1. 适用范围
+
+Quality Engineering 的专用入口提供一个连续响应、可选 By 分组、可选嵌套子组和置信水平。
+规格限来自同一套列属性；“管理列规格限”打开现有列属性管理器。修改后，重新打开入口或
+Edit Inputs 可继续保留的草稿，并读取最新规格限。缺少或无效规格限会在输入窗口内提示并禁用 Apply，
+不弹出额外确认窗口。关闭输入窗口会丢弃草稿。
+
+此入口保存为现有 Distribution Analysis，presentation 中的可选 `launcher: "processCapability"`
+保留专用 Edit Inputs 和报告布局。旧项目不含此字段时仍使用完整 Distribution。
+专用报告只呈现后端 capability histogram、Process Summary、Within/Overall 指标、置信区间和
+不合格率；不显示普通 Distribution 图、分位数或拟合模型比较。报告嵌入保留同一布局。
+计算结果不保存在 Analysis 文档中。过程稳定性和正态性需要另行验证，不能由能力指数自动证明。
 
 该方法适用于连续响应变量 $Y$，并假设过程输出服从正态分布。至少需要一个有效规格限：下规格限 $LSL$ 或上规格限 $USL$。Target 单独存在时不启用 Process Capability。
 

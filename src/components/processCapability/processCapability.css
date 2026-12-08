@@ -1,0 +1,10 @@
+.sp-capability-dialog { width: min(720px, 95vw); max-height: 90vh; }
+.sp-capability-dialog .sp-dialog-body { overflow-y: auto; }
+.sp-capability-dialog fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.sp-capability-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.sp-capability-specs { margin-top: 16px; padding: 12px; border: 1px solid var(--border-default); border-radius: 6px; }
+.sp-capability-specs dl { display: flex; flex-wrap: wrap; gap: 32px; }
+.sp-capability-specs dd { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.sp-capability-dialog p { color: var(--fg-secondary); font-size: 12px; }
+.sp-capability-dialog [role="alert"] { color: var(--fg-danger); }
+@media (max-width: 560px) { .sp-capability-grid { grid-template-columns: minmax(0, 1fr); } }

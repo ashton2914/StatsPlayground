@@ -771,12 +771,13 @@ function collectGraphSignatures(frame: GraphDataFrame | null | undefined): strin
 }
 
 interface AnalysisViewHarnessProps {
+  capabilityOnly?: boolean;
   mode?: "default" | "unsupportedPresentation" | "yBound" | "multiResponse" | "multiResponseBy" | "multiResponseMissingResult" | "loading" | "error";
   summaryConfidenceLevel?: number;
   locale?: Locale;
 }
 
-export function AnalysisViewHarness({ mode = "default", summaryConfidenceLevel, locale = "en" }: AnalysisViewHarnessProps) {
+export function AnalysisViewHarness({ mode = "default", summaryConfidenceLevel, locale = "en", capabilityOnly = false }: AnalysisViewHarnessProps) {
   useEffect(() => {
     const previousLanguage = i18n.language;
     void i18n.changeLanguage(locale);
@@ -784,6 +785,7 @@ export function AnalysisViewHarness({ mode = "default", summaryConfidenceLevel, 
   }, [locale]);
   const [dataset] = useState(createDataset());
   const [item, setItem] = useState(() => {
+    const createItem = () => {
     if (mode === "unsupportedPresentation") return createUnsupportedPresentationDocument();
     if (mode === "multiResponse") {
       return createAnalysisDocument({ responses: MULTI_RESPONSE_FIELDS });
@@ -795,8 +797,13 @@ export function AnalysisViewHarness({ mode = "default", summaryConfidenceLevel, 
       return createAnalysisDocument({ responses: MULTI_RESPONSE_FIELDS, by: [SITE_BY_FIELD] });
     }
     return createAnalysisDocument({ responseAxis: mode === "yBound" ? "y" : "x" });
+    };
+    const item = createItem();
+    if (capabilityOnly && item.analysisKind === "distribution") item.presentation.launcher = "processCapability";
+    return item;
   });
   const [current, setCurrent] = useState(() => {
+    const createCurrent = () => {
     if (mode === "multiResponse") {
       return createMultiResponseDistributionResponse(false, {
         responseOrder: [MULTI_RESPONSE_FIELDS[2]!, MULTI_RESPONSE_FIELDS[0]!, MULTI_RESPONSE_FIELDS[1]!],
@@ -815,6 +822,23 @@ export function AnalysisViewHarness({ mode = "default", summaryConfidenceLevel, 
       });
     }
     return createResponse(101.044792, 4);
+    };
+    const response = createCurrent();
+    if (capabilityOnly) for (const group of response.groups) for (const result of group.yResults) for (const block of result.blocks) {
+      if (!block.capabilityData) continue;
+      const { specification, processSummary } = block.capabilityData;
+      const mean = processSummary.mean;
+      block.capabilityData.chartData = {
+        bins: [{ lower: mean - 12, upper: mean, count: 16, probability: 0.5, density: 1 / 24, belowCount: 0, aboveCount: 0 },
+          { lower: mean, upper: mean + 12, count: 16, probability: 0.5, density: 1 / 24, belowCount: 0, aboveCount: 0 }],
+        specificationLines: specification,
+        overallDensity: { state: "available", reasonCode: null, coordinates: [{ x: mean - 12, y: 0.01 }, { x: mean, y: 0.08 }, { x: mean + 12, y: 0.01 }] },
+        withinDensity: null,
+        provenance: { capabilityMethod: "capability.normal.individuals", normalDensityMethod: "normal.pdf.closedForm.v1",
+          computationId: block.blockId, specFingerprint: "fixture" },
+      };
+    }
+    return response;
   });
   const [computeCalls, setComputeCalls] = useState(0);
   const [generationCalls, setGenerationCalls] = useState(0);

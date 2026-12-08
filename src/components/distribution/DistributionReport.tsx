@@ -40,6 +40,7 @@ interface DistributionReportProps {
 
 export interface DistributionResponseReportProps {
   result: DistributionYResultV1;
+  capabilityOnly?: boolean;
   renderProcessCapabilityGraph?: (data: ProcessCapabilityDataV1) => ReactNode;
   selectedFitDistributionId?: ContinuousDistributionIdV1;
   onSelectedFitDistributionIdChange?: (distributionId: ContinuousDistributionIdV1) => void;
@@ -142,6 +143,7 @@ function GroupSection({
 
 export function DistributionResponseReport({
   result,
+  capabilityOnly = false,
   renderProcessCapabilityGraph,
   selectedFitDistributionId,
   onSelectedFitDistributionIdChange,
@@ -169,7 +171,7 @@ export function DistributionResponseReport({
 
   return (
     <AnalysisStack>
-      <AnalysisFrame title={t("distribution.report.overall")} data-analysis-surface="overall">
+      {!capabilityOnly && <AnalysisFrame title={t("distribution.report.overall")} data-analysis-surface="overall">
         <AnalysisStack>
           <AnalysisTable
             title={t("distribution.report.quantiles")}
@@ -190,8 +192,8 @@ export function DistributionResponseReport({
           />
           {summaryBlock?.summaryData && <SummaryDataTables summaryData={summaryBlock.summaryData} />}
         </AnalysisStack>
-      </AnalysisFrame>
-      {activeFitBlock?.distributionFitData && (
+      </AnalysisFrame>}
+      {!capabilityOnly && activeFitBlock?.distributionFitData && (
         <AnalysisFrame
           title={t("distribution.report.continuousFit")}
           data-testid="distribution-continuous-fit"
@@ -220,7 +222,7 @@ export function DistributionResponseReport({
         </AnalysisFrame>
       )}
       {result.blocks
-        .filter((block) => block !== summaryBlock && !block.distributionFitData && hasReportContent(block))
+        .filter((block) => (!capabilityOnly || block.kind === "processCapability") && block !== summaryBlock && !block.distributionFitData && hasReportContent(block))
         .map((block) => (
           <ReportBlock
             key={block.blockId}
@@ -228,6 +230,8 @@ export function DistributionResponseReport({
             renderProcessCapabilityGraph={renderProcessCapabilityGraph}
           />
         ))}
+      {capabilityOnly && !result.blocks.some((block) => block.kind === "processCapability" && hasReportContent(block)) &&
+        <AnalysisText>{t("processCapability.unavailable")}</AnalysisText>}
     </AnalysisStack>
   );
 }

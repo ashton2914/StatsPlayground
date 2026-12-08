@@ -218,6 +218,7 @@ export type DistributionAnalysisCreateDraft = Omit<
   name?: string;
   analysis?: import("@/types/distribution").DistributionAnalysisConfig;
   graphs?: import("@/types/distribution").DistributionItem["graphs"];
+  presentation?: import("@/types/analysis").DistributionAnalysisPresentation;
 };
 
 export interface FitYByXAnalysisCreateDraft {
@@ -272,7 +273,7 @@ export type AnalysisCreateInput = AnalysisCreateInputByKind[import("@/types/anal
 export type DistributionAnalysisUpdateDraft = Omit<
   import("@/types/distribution").DistributionItem,
   "id" | "name" | "sourceDatasetId" | "createdAt"
->;
+> & { presentation?: import("@/types/analysis").DistributionAnalysisPresentation };
 
 export interface FitYByXAnalysisUpdateDraft {
   response: import("@/graphCore/types").FieldRef;

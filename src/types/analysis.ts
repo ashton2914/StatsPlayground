@@ -21,6 +21,7 @@ export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesis
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
   layout: "distribution-v1";
+  launcher?: "processCapability";
 }
 
 export interface FitYByXAnalysisPresentation {

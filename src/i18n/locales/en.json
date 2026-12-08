@@ -1,4 +1,20 @@
 {
+  "processCapability": {
+    "title": "Process Capability",
+    "response": "Measurement",
+    "by": "By group (optional)",
+    "subgroup": "Nested subgroup (optional)",
+    "none": "None",
+    "specifications": "Column specification limits",
+    "sharedSpecs": "Limits are shared column properties. After editing limits, reopen Process Capability or Edit Inputs to resume your retained draft.",
+    "invalidSpecs": "Set at least one finite limit. LSL must be below USL and the target must lie within the supplied limits.",
+    "manageSpecs": "Manage column specifications",
+    "assumptions": "Normal capability: within sigma uses MR(2); overall sigma uses sample standard deviation. Assess process stability and normality separately.",
+    "subgroupHint": "Rows follow source row order. Nested subgroups pool MR(2) pairs within each label and By group, including noncontiguous rows; this is not pooled subgroup SD.",
+    "invalidInputs": "Select distinct valid roles and a confidence level strictly between 0 and 1.",
+    "unavailable": "Capability unavailable. Check column specifications, retained observations and estimator requirements.",
+    "readOnly": "This project is read-only."
+  },
   "controlChart": {
     "title": "Control Charts",
     "chartType": "Chart type",

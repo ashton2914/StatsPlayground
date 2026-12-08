@@ -112,6 +112,8 @@ import type { FitYByXItem } from "@/types/fitYByX";
 import type { FitModelPrefill } from "@/types/fitModel";
 import type { ReportItem } from "@/types/report";
 import type { DistributionItem } from "@/types/distribution";
+import { ProcessCapabilityDialog } from "@/components/processCapability/ProcessCapabilityDialog";
+import { capabilityCommandDraft } from "@/components/processCapability/processCapabilityConfig";
 import type { TabulateItem } from "@/types/tabulate";
 import { open, save, confirm } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
@@ -504,6 +506,8 @@ export function Workspace() {
   const [showControlChartDialog, setShowControlChartDialog] = useState(false);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
+  const [showProcessCapabilityDialog, setShowProcessCapabilityDialog] = useState(false);
+  const [capabilityDraft, setCapabilityDraft] = useState<{ analysisId: string | null; item: DistributionItem } | null>(null);
   const [distributionColumns, setDistributionColumns] = useState<DistributionFieldInfo[]>([]);
   const [editingAnalysisId, setEditingAnalysisId] = useState<string | null>(null);
   const [analysisEditorColumns, setAnalysisEditorColumns] = useState<DistributionFieldInfo[]>([]);
@@ -1183,7 +1187,7 @@ export function Workspace() {
     }
   };
 
-  const handleCreateDistribution = async () => {
+  const handleCreateDistribution = async (capability = false) => {
     if (readOnly) return;
     if (!activeDatasetId) {
       alert(t("alert.selectDatasetFirst"));
@@ -1208,7 +1212,8 @@ export function Workspace() {
         return;
       }
       setDistributionColumns(buildDistributionFieldInfo(columns, displayProps));
-      setShowDistributionDialog(true);
+      if (capability) setShowProcessCapabilityDialog(true);
+      else setShowDistributionDialog(true);
     } catch (error) {
       alert(t("distribution.loadFieldsFailed", {
         defaultValue: "Failed to load fields: {{message}}",
@@ -1292,6 +1297,7 @@ export function Workspace() {
 
   const handleManageDistributionProperties = useCallback((request: DistributionManagePropertiesRequest) => {
     setShowDistributionDialog(false);
+    setShowProcessCapabilityDialog(false);
     setEditingAnalysisId(null);
     setPropertyManagerRequest({
       requestId: crypto.randomUUID(),
@@ -2970,7 +2976,7 @@ export function Workspace() {
               </div>
               <div
                 className={`menu-item${activeDatasetId && !readOnly ? "" : " menu-item-disabled"}`}
-                onClick={activeDatasetId && !readOnly ? handleCreateDistribution : undefined}
+                onClick={activeDatasetId && !readOnly ? () => handleCreateDistribution() : undefined}
               >
                 {t("menu.distribution")}
               </div>
@@ -2985,6 +2991,8 @@ export function Workspace() {
                 <summary className="menu-item" onClick={(event)=>event.stopPropagation()}>{t("msa.qualityAndProcess")}</summary>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={() => setShowControlChartDialog(true)}>{t("controlChart.title")}</button>
+                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
+                   onClick={() => void handleCreateDistribution(true)}>{t("processCapability.title")}</button>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={()=>setShowMsaDialog("variabilityGauge")}>{t("msa.variabilityGaugeTitle")}</button>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
@@ -3652,6 +3660,25 @@ export function Workspace() {
         />
       )}
 
+      {showProcessCapabilityDialog && activeDatasetId && (
+        <ProcessCapabilityDialog datasetId={activeDatasetId} columns={distributionColumns}
+          defaultName={t("processCapability.title")}
+          initialItem={capabilityDraft?.analysisId === null && capabilityDraft.item.sourceDatasetId === activeDatasetId ? capabilityDraft.item : undefined}
+          onCancel={() => { setShowProcessCapabilityDialog(false); setCapabilityDraft(null); }}
+          onManageSpecifications={(item, colIndex) => {
+            setCapabilityDraft({ analysisId: null, item });
+            handleManageDistributionProperties({ datasetId: item.sourceDatasetId, colIndices: [colIndex] });
+          }}
+          onSubmit={async (item) => {
+            if (readOnly) throw new Error(t("processCapability.readOnly"));
+            await applicationRuntime.execute({ type: "analysis.create", input: {
+              analysisKind: "distribution", sourceDatasetId: item.sourceDatasetId, draft: capabilityCommandDraft(item),
+            } }, { kind: "ui" });
+            setShowProcessCapabilityDialog(false); setCapabilityDraft(null);
+          }}
+        />
+      )}
+
       {showDistributionDialog && activeDatasetId && (
         <DistributionDialog
           open={showDistributionDialog}
@@ -3723,6 +3750,26 @@ export function Workspace() {
             />
           );
         }
+        if (editingAnalysis.analysisKind === "distribution" && editingAnalysis.presentation.launcher === "processCapability") return (
+          <ProcessCapabilityDialog editing datasetId={dataset.id} columns={analysisEditorColumns} defaultName={editingAnalysis.name}
+            initialItem={capabilityDraft?.analysisId === editingAnalysis.id ? capabilityDraft.item : toAnalysisEditorItem(editingAnalysis)}
+            onCancel={() => { setEditingAnalysisId(null); setCapabilityDraft(null); }}
+            onManageSpecifications={(item, colIndex) => {
+              setCapabilityDraft({ analysisId: editingAnalysis.id, item });
+              handleManageDistributionProperties({ datasetId: item.sourceDatasetId, colIndices: [colIndex] });
+            }}
+            onSubmit={async (item) => {
+              if (readOnly) throw new Error(t("processCapability.readOnly"));
+              const { name: _name, ...draft } = capabilityCommandDraft(item);
+              await applicationRuntime.execute({ type: "analysis.update", input: {
+                analysisId: editingAnalysis.id, analysisKind: "distribution", expectedConfigRevision: editingAnalysis.configRevision, draft: {
+                  ...draft, analysis: item.analysis, graphs: item.graphs,
+                },
+              } }, { kind: "ui" });
+              setEditingAnalysisId(null); setCapabilityDraft(null);
+            }}
+          />
+        );
         return (
           <DistributionDialog
             open

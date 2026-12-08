@@ -815,6 +815,22 @@ impl<'a> DistributionService<'a> {
         dataset_id: &str,
         column_index: usize,
     ) -> Result<Option<serde_json::Value>, AppError> {
+        let database = self
+            .state
+            .project_database
+            .read()
+            .map_err(|error| AppError::Database(error.to_string()))?
+            .clone();
+        if let Some(database) = database {
+            let columns = database.with_reader(database.epoch(), |engine| {
+                super::project_column_settings::read(engine, dataset_id)
+            })?;
+            return Ok(columns
+                .into_iter()
+                .find(|column| column.col_index == column_index)
+                .and_then(|column| column.extras)
+                .and_then(|extras| extras.get("spec").cloned()));
+        }
         let display = self
             .state
             .column_display
@@ -3568,6 +3584,43 @@ mod tests {
             }],
             warnings: vec!["warning.synthetic.none".to_string()],
         }
+    }
+
+    #[test]
+    fn capability_reads_native_column_specs_instead_of_legacy_memory() {
+        use crate::models::project_persistence::ProjectWriteContext;
+        use crate::models::table::{ColumnDisplayPropsWithoutIndex, CreateManagedTableRequest, CreateTableColumn};
+        use crate::services::project_database::ProjectDatabase;
+        use crate::services::project_native_service::NativeProjectService;
+
+        let directory = tempfile::tempdir().unwrap();
+        let database = std::sync::Arc::new(ProjectDatabase::create(&directory.path().join("capability.spprj"), false).unwrap());
+        let state = AppState::new().unwrap();
+        let context = ProjectWriteContext {
+            operation_id: "capability-spec".into(), expected_project_id: database.header().unwrap().project_id,
+            expected_epoch: database.epoch(), expected_revision: 0, request_digest: String::new(),
+            document_revisions: vec![], dataset_generations: vec![],
+        };
+        *state.project_database.write().unwrap() = Some(database.clone());
+        let spec = serde_json::json!({"lsl":9.0,"target":10.0,"usl":11.0});
+        let created = NativeProjectService::new(&state).create_managed_table(&context, &CreateManagedTableRequest {
+            name: "Capability".into(), columns: vec![CreateTableColumn {
+                name: "Measurement".into(), column_type: "DOUBLE".into(),
+                display: Some(ColumnDisplayPropsWithoutIndex { width: None, format: None,
+                    extras: Some(std::collections::BTreeMap::from([("spec".into(), spec.clone())])) }),
+            }], rows: vec![vec![serde_json::json!(10.1)]],
+        }).unwrap();
+        let dataset_id = created.value.dataset.id;
+        state.column_display.lock().unwrap().insert(dataset_id.clone(), vec![crate::models::table::ColumnDisplayProps {
+            col_index: 0, width: None, format: None,
+            extras: Some(std::collections::BTreeMap::from([("spec".into(), serde_json::json!({"usl":100.0}))])),
+        }]);
+        let service = DistributionService::new(&state);
+        assert_eq!(service.column_specification(&dataset_id, 0).unwrap(), Some(spec));
+        assert_eq!(service.column_specification(&dataset_id, 1).unwrap(), None);
+        *state.project_database.write().unwrap() = None;
+        assert_eq!(service.column_specification(&dataset_id, 0).unwrap(), Some(serde_json::json!({"usl":100.0})));
+        database.shutdown().unwrap();
     }
 
     #[test]

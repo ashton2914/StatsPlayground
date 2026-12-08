@@ -45,6 +45,7 @@ import type {
   AnalysisDocumentByKind,
   AnalysisDocumentPatch,
   AnalysisKind,
+  DistributionAnalysisPresentation,
   FitModelAnalysisDefinition,
   FitYByXAnalysisDefinition,
 } from "@/types/analysis";
@@ -207,6 +208,15 @@ function resolveAnalysis(dependencies: AnalysisCommandDependencies, analysisId: 
 
 function clone<T>(value: T): T {
   return cloneValue(value);
+}
+
+function validateDistributionPresentation(presentation: DistributionAnalysisPresentation | undefined): void {
+  if (presentation === undefined) return;
+  if (!presentation || presentation.schemaVersion !== 1 || presentation.layout !== "distribution-v1"
+    || ("launcher" in presentation && presentation.launcher !== "processCapability")
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout", "launcher"].includes(key))) {
+    throw new CommandExecutionError("invalid_input", "Unsupported Distribution presentation");
+  }
 }
 
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
@@ -618,7 +628,9 @@ export const analysisCreateAdapters = {
         createdAt: context.createdAt,
       });
       item.graphs = clone(input.draft.graphs ?? createDefaultDistributionGraphs(item.responses[0]!));
-      return createDistributionAnalysisDocument(item, context.createdAt) as AnalysisDocumentByKind["distribution"];
+      validateDistributionPresentation(input.draft.presentation);
+      const document = createDistributionAnalysisDocument(item, context.createdAt) as AnalysisDocumentByKind["distribution"];
+      return input.draft.presentation ? { ...document, presentation: clone(input.draft.presentation) } : document;
     },
   },
   fitYByX: {
@@ -699,6 +711,7 @@ export const analysisUpdateValidators = {
   },
   distribution: {
     buildNext(current, input, updatedAt) {
+      validateDistributionPresentation(input.draft.presentation);
       const nextDefinition = {
         kind: "distribution" as const,
         responses: clone(input.draft.responses),
@@ -712,6 +725,7 @@ export const analysisUpdateValidators = {
       const next = {
         ...current,
         definition: nextDefinition,
+        presentation: clone(input.draft.presentation ?? current.presentation),
         updatedAt,
       } as AnalysisDocumentByKind["distribution"];
       return {
@@ -836,6 +850,11 @@ export const analysisCommandSchemas = (() => {
     },
     additionalProperties: false,
   });
+  const distributionPresentationSchema = objectSchema({
+    required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "distribution-v1" },
+      launcher: enumSchema(["processCapability"]) }, additionalProperties: false,
+  });
   const distributionDraftCreateSchema = objectSchema({
     required: ["responses", "weight", "frequency", "by", "nestedSubgroup"],
     properties: {
@@ -847,6 +866,7 @@ export const analysisCommandSchemas = (() => {
       nestedSubgroup: nullableSchema(fieldRefSchema()),
       analysis: distributionConfigSchema,
       graphs: distributionGraphsSchema,
+      presentation: distributionPresentationSchema,
     },
     additionalProperties: false,
   });
@@ -860,6 +880,7 @@ export const analysisCommandSchemas = (() => {
       nestedSubgroup: nullableSchema(fieldRefSchema()),
       analysis: distributionConfigSchema,
       graphs: distributionGraphsSchema,
+      presentation: distributionPresentationSchema,
     },
     additionalProperties: false,
   });

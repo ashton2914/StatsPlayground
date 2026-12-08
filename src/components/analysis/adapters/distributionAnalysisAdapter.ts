@@ -29,7 +29,7 @@ export function describeDistributionAnalysis(
     {
       key: "analysis",
       label: translate("workspace.analysis", { defaultValue: "Analysis" }),
-      value: translate("distribution.title", { defaultValue: "Distribution" }),
+      value: translate(document.presentation.launcher === "processCapability" ? "processCapability.title" : "distribution.title"),
     },
     {
       key: "response",

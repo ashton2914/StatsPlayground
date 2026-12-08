@@ -5767,9 +5767,17 @@ const HYPOTHESIS_TEST_METHOD_IDS: &[&str] = &[
 ];
 
 fn validate_distribution_analysis_presentation(
-    _presentation: &Map<String, Value>,
-    _context: &str,
+    presentation: &Map<String, Value>,
+    context: &str,
 ) -> Result<(), AppError> {
+    if presentation
+        .get("launcher")
+        .is_some_and(|v| v.as_str() != Some("processCapability"))
+    {
+        return Err(AppError::FileIO(format!(
+            "{context} invalid Distribution launcher"
+        )));
+    }
     Ok(())
 }
 
@@ -10610,6 +10618,39 @@ mod tests {
             );
         }
 
+    }
+
+    #[test]
+    fn process_capability_presentation_accepts_legacy_and_validates_launcher() {
+        for presentation in [
+            json!({"schemaVersion":1,"layout":"distribution-v1"}),
+            json!({"schemaVersion":1,"layout":"distribution-v1","launcher":"processCapability"}),
+        ] {
+            validate_distribution_analysis_presentation(presentation.as_object().unwrap(), "capability").unwrap();
+        }
+        for launcher in [json!("invalid"), json!(null), json!(1), json!(true)] {
+            let presentation = json!({"schemaVersion":1,"layout":"distribution-v1","launcher":launcher});
+            assert!(validate_distribution_analysis_presentation(presentation.as_object().unwrap(), "capability").is_err());
+        }
+    }
+
+    #[test]
+    fn process_capability_archive_round_trip_preserves_focused_launcher() {
+        let mut analysis = analysis_doc("capability-1", "Process Capability");
+        analysis["presentation"]["launcher"] = json!("processCapability");
+        let bundle = super::build_bundle_with_workflows(
+            "Capability".into(), "4.0.0".into(), "2026-12-08T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+            vec![analysis.clone()], Vec::new(), Vec::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = temp_project_path("process-capability-round-trip");
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
     }
 
     #[test]

@@ -1,4 +1,20 @@
 {
+  "processCapability": {
+    "title": "Năng lực quá trình",
+    "response": "Giá trị đo",
+    "by": "Phân nhóm (tùy chọn)",
+    "subgroup": "Nhóm con lồng nhau (tùy chọn)",
+    "none": "Không",
+    "specifications": "Giới hạn kỹ thuật của cột",
+    "sharedSpecs": "Giới hạn là thuộc tính dùng chung của cột. Sau khi chỉnh sửa, mở lại Năng lực quá trình hoặc Sửa đầu vào để tiếp tục bản nháp đã giữ.",
+    "invalidSpecs": "Cần ít nhất một giới hạn hữu hạn. LSL phải nhỏ hơn USL và mục tiêu phải nằm trong các giới hạn đã cung cấp.",
+    "manageSpecs": "Quản lý giới hạn kỹ thuật của cột",
+    "assumptions": "Năng lực theo phân phối chuẩn: sigma trong nhóm dùng MR(2); sigma tổng thể dùng độ lệch chuẩn mẫu. Hãy đánh giá riêng tính ổn định và tính chuẩn.",
+    "subgroupHint": "Tính theo thứ tự dòng nguồn. Nhóm con gộp các cặp MR(2) theo từng nhãn trong mỗi nhóm, kể cả dòng không liền nhau; đây không phải độ lệch chuẩn gộp của nhóm con.",
+    "invalidInputs": "Chọn các vai trò hợp lệ, không trùng nhau và mức tin cậy lớn hơn 0, nhỏ hơn 1.",
+    "unavailable": "Không có kết quả năng lực. Kiểm tra giới hạn cột, quan sát được giữ và yêu cầu của phương pháp ước lượng.",
+    "readOnly": "Dự án này chỉ đọc."
+  },
   "controlChart": {
     "title": "Biểu đồ kiểm soát",
     "chartType": "Loại biểu đồ",
