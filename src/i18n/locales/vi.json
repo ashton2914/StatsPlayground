@@ -2,6 +2,9 @@
   "msa": {
     "charts": {
       "coreCharts":"Biểu đồ cốt lõi","overview":"Tổng quan","pattern":"Mẫu đo lường","diagnostics":"Chẩn đoán","percentage":"Hiển thị phần trăm",
+      "savingPreferences":"Đang lưu tùy chọn biểu đồ…",
+      "preferencesSaveFailed":"Biểu đồ đã hiển thị nhưng chưa lưu được tùy chọn chế độ xem. Hãy thử lại tại đây hoặc thử lưu lại dự án.",
+      "retryPreferences":"Thử lưu lại biểu đồ",
       "individualsByPart":"Phép đo riêng theo chi tiết / người đo","interaction":"Trung bình chi tiết theo người đo","nestedMeans":"Trung bình nhóm lồng nhau","descriptiveMeans":"Trung bình nhóm (mô tả)","xbar":"Biểu đồ X-bar",
       "operatorMeans":"Trung bình người đo (mô tả)","mean":"Trung bình","measurement":"Giá trị đo","range":"Khoảng biến thiên","standardDeviation":"Độ lệch chuẩn mẫu","row":"Dòng","center":"Đường tâm","lcl":"Giới hạn dưới","ucl":"Giới hạn trên",
       "agreement":"Độ đồng thuận","confidenceInterval":"Khoảng tin cậy","confusion":"Số đếm tham chiếu × đánh giá","rating":"Đánh giá","reference":"Tham chiếu","count":"Số đếm",

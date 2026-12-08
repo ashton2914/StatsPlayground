@@ -3271,7 +3271,7 @@ export function Workspace() {
                   }}
                   onDefinitionChange={readOnly ? undefined : (patch) => {
                     if (item.analysisKind === "msa" && patch.presentation?.layout === "msa-v1") {
-                      void applicationRuntime.execute(
+                      return applicationRuntime.execute(
                         {
                           type: "analysis.update",
                           input: {
@@ -3282,8 +3282,7 @@ export function Workspace() {
                           },
                         },
                         { kind: "ui" },
-                      ).catch((error) => { alert(String(error)); });
-                      return;
+                      ).then(() => undefined);
                     }
                     if (item.analysisKind !== "fitModel" || patch.definition?.kind !== "fitModel") {
                       return;

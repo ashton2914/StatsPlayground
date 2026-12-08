@@ -260,6 +260,44 @@ for (const dark of [false, true]) {
   });
 }
 
+for (const chartSaveFailure of ["beforeUpdate", "afterUpdate"] as const) {
+  test(`MSA chart save failure ${chartSaveFailure} stays inline and retries without a popup`, async ({ mount, page }) => {
+    const dialogs: string[] = [];
+    const errors: string[] = [];
+    page.on("dialog", async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 460, height: 1000 });
+    const component = await mount(<MsaViewHarness study="attribute" chartSaveFailure={chartSaveFailure} dark />);
+    await component.getByRole("button", { name: "Diagnostics", exact: true }).click();
+    await expect(component.getByRole("alert")).toHaveText("The chart is shown, but its view preference could not be saved. Retry here, or retry saving the project.");
+    await expect(component.getByRole("img", { name: "Reference × rating counts", exact: true })).toBeVisible();
+    await expect(component.getByRole("button", { name: "Diagnostics", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(component.getByLabel("Chart preference save attempts")).toHaveText("1");
+    await component.getByRole("button", { name: "Retry chart save", exact: true }).click();
+    await expect(component.getByRole("alert")).toHaveCount(0);
+    await expect(component.getByLabel("Chart preference save attempts")).toHaveText("2");
+    await expect(component.getByLabel("Saved chart preferences")).toContainText('"section":"diagnostics"');
+    await component.getByRole("button", { name: "Diagnostics", exact: true }).click();
+    await expect(component.getByLabel("Chart preference save attempts")).toHaveText("2");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(dialogs).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("MSA pending chart saves keep the chosen chart visible and prevent duplicate updates", async ({ mount }) => {
+  const component = await mount(<MsaViewHarness study="attribute" holdChartSave />);
+  await component.getByRole("button", { name: "Diagnostics", exact: true }).click();
+  await expect(component.getByRole("status", { name: "", exact: true })).toHaveText("Saving chart preferences…");
+  await expect(component.getByRole("button", { name: "Overview", exact: true })).toBeDisabled();
+  await expect(component.getByRole("combobox", { name: "Operator / rater (A)", exact: true })).toBeDisabled();
+  await expect(component.getByRole("img", { name: "Reference × rating counts", exact: true })).toBeVisible();
+  await component.getByRole("button", { name: "Finish chart save", exact: true }).click();
+  await expect(component.getByRole("status", { name: "", exact: true })).toHaveCount(0);
+  await expect(component.getByRole("button", { name: "Overview", exact: true })).toBeEnabled();
+  await expect(component.getByLabel("Chart preference save attempts")).toHaveText("1");
+});
+
 test("MSA reopened Chinese dark chart preferences select the saved facet and section",async({mount,page},testInfo)=>{
   await page.setViewportSize({width:460,height:1000});
   const component=await mount(<MsaViewHarness study="expanded" locale="zh-CN" dark persisted={{section:"pattern",facet:"C2",percentage:"studyPercent"}} />);

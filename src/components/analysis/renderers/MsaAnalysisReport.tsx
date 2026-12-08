@@ -9,9 +9,11 @@ import { msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types
 import { MsaChart } from "./MsaChart";
 import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
 
-export function MsaAnalysisReport({ state, datasetMissing, preferences, onPreferencesChange }: {
+export function MsaAnalysisReport({ state, datasetMissing, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange }: {
   state: AnalysisExecutionState; datasetMissing: boolean;
   preferences?: MsaChartPreferences;
+  preferenceSaveStatus?: "saving" | "failed";
+  onRetryPreferences?: () => void;
   onPreferencesChange?: (preferences: MsaChartPreferences) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -36,7 +38,8 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, onPrefer
         {result.convergenceScore != null && <AnalysisText>{t("msa.iterations")}: {result.iterations} · {t("msa.convergence")}: {format(result.convergenceScore)}</AnalysisText>}
         {result.warnings.map((code) => <AnalysisText key={code} role="status">{t(code === "averageRangeConvention" ? "msa.averageRangeConvention" : `msa.warnings.${code}`)}</AnalysisText>)}
       </AnalysisFrame>
-      <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences} onPreferencesChange={onPreferencesChange} />
+      <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}
+        preferenceSaveStatus={preferenceSaveStatus} onRetryPreferences={onRetryPreferences} onPreferencesChange={onPreferencesChange} />
       <AnalysisTable title={t("msa.summary")} columns={[
         { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
       ]} rows={result.metrics.map((m) => ({ key: m.code, cells: [label(m.code), <span title={m.unavailableReason ? t("msa.unavailable") : undefined}>{format(m.value)}</span>] }))} />
@@ -79,9 +82,11 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, onPrefer
   );
 }
 
-function MsaCoreCharts({ result, preferences, onPreferencesChange }: {
+function MsaCoreCharts({ result, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange }: {
   result: MsaResponse; preferences?: MsaChartPreferences;
   onPreferencesChange?: (preferences: MsaChartPreferences) => void;
+  preferenceSaveStatus?: "saving" | "failed";
+  onRetryPreferences?: () => void;
 }) {
   const { t } = useTranslation();
   const [local, setLocal] = useState<MsaChartPreferences>(preferences ?? {});
@@ -117,18 +122,23 @@ function MsaCoreCharts({ result, preferences, onPreferencesChange }: {
   const operator = operators.includes(prefs.operator ?? "") ? prefs.operator! : operators[0];
   return <AnalysisFrame title={label("coreCharts")}>
     <AnalysisStack>
+      {preferenceSaveStatus === "saving" && <AnalysisText role="status">{label("savingPreferences")}</AnalysisText>}
+      {preferenceSaveStatus === "failed" && <div className="analysis-msa-save-error">
+        <AnalysisText role="alert">{label("preferencesSaveFailed")}</AnalysisText>
+        {onRetryPreferences && <AnalysisButton onClick={onRetryPreferences}>{label("retryPreferences")}</AnalysisButton>}
+      </div>}
       {sections.length > 1 && <div className="analysis-msa-controls" role="group" aria-label={label("coreCharts")}>
-        {sections.map((s) => <AnalysisButton key={s} aria-pressed={section === s} onClick={() => update({ section: s })}>{label(s)}</AnalysisButton>)}
+        {sections.map((s) => <AnalysisButton key={s} disabled={preferenceSaveStatus === "saving"} aria-pressed={section === s} onClick={() => { if (section !== s) update({ section: s }); }}>{label(s)}</AnalysisButton>)}
       </div>}
       {gauge && section === "overview" && <>
         <div className="analysis-msa-controls" role="group" aria-label={label("percentage")}>
-          {(["contributionPercent", "studyPercent"] as const).map((p) => <AnalysisButton key={p} aria-pressed={percentage === p} onClick={() => update({ percentage: p })}>{label(p)}</AnalysisButton>)}
+          {(["contributionPercent", "studyPercent"] as const).map((p) => <AnalysisButton key={p} disabled={preferenceSaveStatus === "saving"} aria-pressed={percentage === p} onClick={() => { if (percentage !== p) update({ percentage: p }); }}>{label(p)}</AnalysisButton>)}
         </div>
         {chart("variation", t("msa.components"), componentOption(result, percentage, label))}
         <AnalysisText>{label("componentScope")}</AnalysisText>
       </>}
       {gauge && section !== "overview" && <>
-        {facets.length > 0 && <Select label={t("msa.roles.third")} value={facet} onChange={(e) => update({ facet: e.target.value })}>
+        {facets.length > 0 && <Select disabled={preferenceSaveStatus === "saving"} label={t("msa.roles.third")} value={facet} onChange={(e) => update({ facet: e.target.value })}>
           {facets.map((f) => <option key={f} value={f}>{f}</option>)}
         </Select>}
         {section === "pattern" ? <>
@@ -148,7 +158,7 @@ function MsaCoreCharts({ result, preferences, onPreferencesChange }: {
         ? <>{chart("agreement", t("msa.agreement"), agreementOption(result, label, (a) => a.operators?.length
           ? `${t(`msa.metrics.${a.comparison.split(":")[0]}`)} (${JSON.stringify(a.operators)})` : label(a.comparison)))}<AnalysisText>{label("agreementScope")}</AnalysisText></>
         : operators.length > 0 ? <>
-          <Select label={t("msa.roles.operator")} value={operator} onChange={(e) => update({ operator: e.target.value })}>
+          <Select disabled={preferenceSaveStatus === "saving"} label={t("msa.roles.operator")} value={operator} onChange={(e) => update({ operator: e.target.value })}>
             {operators.map((o) => <option key={o} value={o}>{o}</option>)}
           </Select>
           {chart("confusion", label("confusion"), confusionOption(result, operator, label))}

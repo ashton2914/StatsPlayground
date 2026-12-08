@@ -25,7 +25,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
   runtime?: AnalysisViewRuntime;
   canEditInputs?: boolean;
   onEditInputs?: () => void;
-  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void;
+  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void | Promise<void>;
   onDatasetChanged?: () => Promise<void>;
   onGraphConfigChange?: (
     role: AnalysisGraphRoleByKind[Kind],

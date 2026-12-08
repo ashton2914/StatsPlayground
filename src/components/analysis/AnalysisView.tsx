@@ -22,7 +22,7 @@ interface AnalysisViewProps {
   runtime?: AnalysisViewRuntime;
   canEditInputs?: boolean;
   onEditInputs?: () => void;
-  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void;
+  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void | Promise<void>;
   onDatasetChanged?: () => Promise<void>;
   onGraphConfigChange?: (
     role: AnalysisGraphRoleByKind[AnalysisDocument["analysisKind"]],

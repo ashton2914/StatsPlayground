@@ -237,6 +237,11 @@ statistical revision. Legacy documents without preferences remain valid.
 All applicable chart sections stay visible: the active section and percentage
 metric use an accent border, tinted background and bold label; inactive options
 remain outlined. Both selectors support keyboard focus and light/dark themes.
+Chart preference saves do not use blocking native error popups. The selected
+chart remains visible while saving; controls briefly pause to avoid duplicate
+updates. If saving fails, a localized inline message offers Retry and points to
+project-save recovery. The preview is not a confirmation that the preference is
+durable; the underlying error is logged and a project save failure is not hidden.
 General Graph Builder editing is not advertised for these custom diagnostic
 charts. Results and ECharts options are never saved in the project.
 

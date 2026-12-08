@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AnalysisView } from "../src/components/analysis/AnalysisView";
 import { MsaDialog } from "../src/components/msa/MsaDialog";
@@ -10,8 +10,9 @@ import i18n from "../src/i18n";
 import "../src/index.css";
 import "../src/components/msa/msa.css";
 
-export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", persisted }: {
+export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", persisted, chartSaveFailure, holdChartSave=false }: {
   locale?:string;dark?:boolean;dispersionType?:"range"|"standardDeviation";study?:MsaStudy;persisted?:MsaChartPreferences;
+  chartSaveFailure?: "beforeUpdate" | "afterUpdate"; holdChartSave?: boolean;
 }) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
   const definition=createMsaDefinition({name:"Measurement",type:"continuous"});
@@ -26,9 +27,19 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
   }
   const [item,setItem]=useState(()=>({...createMsaDocument("msa-1","Reference gauge",{sourceDatasetId:"fixture",definition}),
     presentation:{schemaVersion:1 as const,layout:"msa-v1" as const,charts:persisted}}));
+  const saveAttempt = useRef(0);
+  const [attempts, setAttempts] = useState(0);
+  const [finishSave, setFinishSave] = useState<(() => void) | null>(null);
   const dataset:DatasetMeta={id:"fixture",name:"Shareable reference",sourcePath:null,sourceType:"manual",rowCount:3,colCount:1,generation:0,createdAt:"now",updatedAt:"now"};
   return <div style={{width:"100%",minWidth:0}} lang={locale}><AnalysisView item={item} dataset={dataset}
-    onDefinitionChange={(patch)=>{if(patch.presentation?.layout==="msa-v1")setItem({...item,presentation:patch.presentation});}}
+    onDefinitionChange={async (patch) => {
+      const attempt = ++saveAttempt.current;
+      setAttempts(attempt);
+      if (holdChartSave) await new Promise<void>((resolve) => setFinishSave(() => resolve));
+      if (attempt === 1 && chartSaveFailure === "beforeUpdate") throw new Error("project_catalog_session_stale");
+      if (patch.presentation?.layout === "msa-v1") setItem({ ...item, presentation: patch.presentation });
+      if (attempt === 1 && chartSaveFailure === "afterUpdate") throw new Error("project_document_revision_conflict");
+    }}
     runtime={{getDatasetGeneration:async()=>0,runMsa:async(request):Promise<MsaResponse>=>{
       const {definition,...identity}=request;
       return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,
@@ -70,7 +81,10 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
         ]}:null,
         points:[10,11,12].map((y,i)=>({rowId:String(i+1),x:i+1,y:study==="linearityBias"?y-10:y,group:"measurements",fitted:study==="linearityBias"?i+1:10,lower:study==="linearityBias"?i:7,upper:study==="linearityBias"?i+2:13})),
       };
-    }}} /><output aria-label="Saved chart preferences">{JSON.stringify(item.presentation.charts)}</output></div>;
+    }}} /><output aria-label="Saved chart preferences">{JSON.stringify(item.presentation.charts)}</output>
+    <output aria-label="Chart preference save attempts">{attempts}</output>
+    {finishSave && <button onClick={() => { finishSave(); setFinishSave(null); }}>Finish chart save</button>}
+    </div>;
 }
 
 export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false}: {legacy?:boolean;locale?:string;dark?:boolean}) {

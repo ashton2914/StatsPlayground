@@ -2,6 +2,9 @@
   "msa": {
     "charts": {
       "coreCharts":"核心圖表","overview":"概覽","pattern":"量測模式","diagnostics":"診斷","percentage":"百分比顯示",
+      "savingPreferences":"正在儲存圖表偏好設定…",
+      "preferencesSaveFailed":"圖表已顯示，但檢視偏好設定無法儲存。請在此重試，或重試儲存專案。",
+      "retryPreferences":"重試儲存圖表",
       "individualsByPart":"依零件／操作員顯示個別量測","interaction":"依操作員比較零件平均值","nestedMeans":"巢狀子組平均值","descriptiveMeans":"子組平均值（描述性）","xbar":"平均值管制圖",
       "operatorMeans":"操作員平均值（描述性）","mean":"平均值","measurement":"量測值","range":"全距","standardDeviation":"樣本標準差","row":"列","center":"中心線","lcl":"管制下限","ucl":"管制上限",
       "agreement":"一致率","confidenceInterval":"信賴區間","confusion":"參考類別 × 評級計數","rating":"評級","reference":"參考值","count":"計數",

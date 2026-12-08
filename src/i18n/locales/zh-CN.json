@@ -2,6 +2,9 @@
   "msa": {
     "charts": {
       "coreCharts":"核心图表","overview":"概览","pattern":"测量模式","diagnostics":"诊断","percentage":"百分比显示",
+      "savingPreferences":"正在保存图表偏好设置…",
+      "preferencesSaveFailed":"图表已显示，但视图偏好设置未能保存。请在此重试，或重试保存项目。",
+      "retryPreferences":"重试保存图表",
       "individualsByPart":"按零件／操作员显示单次测量","interaction":"按操作员比较零件均值","nestedMeans":"嵌套子组均值","descriptiveMeans":"子组均值（描述性）","xbar":"均值控制图",
       "operatorMeans":"操作员均值（描述性）","mean":"均值","measurement":"测量值","range":"极差","standardDeviation":"样本标准差","row":"行","center":"中心线","lcl":"下控制限","ucl":"上控制限",
       "agreement":"一致率","confidenceInterval":"置信区间","confusion":"参考类别 × 评级计数","rating":"评级","reference":"参考值","count":"计数",
