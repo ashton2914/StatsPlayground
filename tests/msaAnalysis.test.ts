@@ -124,6 +124,9 @@ for(const locale of ["en","zh-CN","zh-TW","vi"]){
   const baseline=JSON.parse(readFileSync(new URL("../src/i18n/locales/en.json",import.meta.url),"utf8")).msa;
   const paths=(value:Record<string,unknown>,prefix=""):string[]=>Object.entries(value).flatMap(([key,val])=>val&&typeof val==="object"?paths(val as Record<string,unknown>,`${prefix}${key}.`):[`${prefix}${key}`]);
   assert.deepEqual(paths(content.msa).sort(),paths(baseline).sort(),locale);
+  const strings = (value: unknown): string[] => typeof value === "string" ? [value]
+    : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
+  assert.equal(strings(content).some((text) => /jmp/i.test(text)), false, `${locale} app copy must remain vendor-neutral`);
 }
 const reportSource=readFileSync(new URL("../src/components/analysis/renderers/MsaAnalysisReport.tsx",import.meta.url),"utf8");
 for(const primitive of ["AnalysisFrame","AnalysisStack","AnalysisText","AnalysisTable","AnalysisButton","AnalysisGraph"])assert.ok(reportSource.includes(`<${primitive}`),primitive);

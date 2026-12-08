@@ -8,7 +8,7 @@ the bundled `sp-msa-analyze` skill.
 
 ## Study models
 
-The primary launcher follows JMP's documented order:
+The primary launcher uses the following order:
 **MSA Method** (EMP (Evaluating the Measurement Process), Gauge R&R, Type 1
 Gauge), **Chart Dispersion Type** (Range, Standard Deviation), then **Model
 Type** (Main, Crossed, Crossed with Two Factor Interactions, Nested, Crossed
@@ -24,6 +24,10 @@ MSA retains EMP, Gauge R&R and Type 1 Gauge. The presentation's optional
 `launcher:"variabilityGauge"` remembers the separate editor without changing
 statistical inputs, result fingerprints or the shared MSA Analysis kind.
 Older documents without a launcher continue opening in MSA.
+
+Dialog guidance focuses on tolerance inputs, random-effects assumptions, nested
+factor IDs and the REML observation limit, without product-comparison disclaimers.
+Historical workflow identifiers remain unchanged for saved-project compatibility.
 
 All six models remain available for either gauge chart dispersion. The two
 mixed models require a third factor; selecting a third factor maps to the
