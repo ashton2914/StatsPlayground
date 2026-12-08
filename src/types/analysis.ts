@@ -1,5 +1,6 @@
 import type { FieldRef } from "../graphCore/types";
 import type { MsaDefinition, MsaPresentation } from "./msa";
+import type { ControlChartDefinition, ControlChartPresentation } from "./controlChart";
 
 import type { DistributionAnalysisConfig, DistributionItem } from "./distribution";
 import type { EmbeddedGraphConfig } from "./graphBuilder";
@@ -15,7 +16,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -38,6 +39,7 @@ export type AnalysisPresentation =
   | FitYByXAnalysisPresentation
   | FitModelAnalysisPresentation
   | MsaPresentation
+  | ControlChartPresentation
   | HypothesisTestAnalysisPresentation;
 
 export interface DistributionAnalysisDefinition {
@@ -130,7 +132,15 @@ export type AnalysisDocument =
   | FitYByXAnalysisDocument
   | FitModelAnalysisDocument
   | HypothesisTestAnalysisDocument
-  | MsaAnalysisDocument;
+  | MsaAnalysisDocument
+  | ControlChartAnalysisDocument;
+
+export interface ControlChartAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "controlChart";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: ControlChartDefinition; presentation: ControlChartPresentation;
+  createdAt: string; updatedAt: string;
+}
 
 export interface MsaAnalysisDocument {
   schemaVersion: 1;

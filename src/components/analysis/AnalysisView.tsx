@@ -84,6 +84,9 @@ export function AnalysisView({
     );
   }
 
+  if (item.analysisKind === "controlChart") {
+    return <analysisViewRegistry.controlChart item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
   if (item.analysisKind === "msa") {
     return <analysisViewRegistry.msa item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} onDefinitionChange={onDefinitionChange} />;
   }

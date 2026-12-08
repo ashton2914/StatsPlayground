@@ -1,0 +1,13 @@
+use crate::error::AppError;
+use crate::models::control_chart::{ControlChartRequest, ControlChartResponse};
+use crate::services::control_chart_service::ControlChartService;
+use crate::state::AppState;
+use tauri::State;
+
+#[tauri::command]
+pub fn run_control_chart(
+    state: State<'_, AppState>,
+    request: ControlChartRequest,
+) -> Result<ControlChartResponse, AppError> {
+    ControlChartService::new(&state).run(request)
+}

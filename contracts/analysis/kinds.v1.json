@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "controlChart",
+      "documentSchemaVersion": 1,
+      "definitionKind": "controlChart",
+      "presentation": { "schemaVersion": 1, "layout": "control-chart-v1" }
+    },
+    {
       "analysisKind": "msa",
       "documentSchemaVersion": 1,
       "definitionKind": "msa",

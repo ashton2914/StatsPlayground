@@ -239,6 +239,10 @@ export const tableTransformOperationAdapter: WorkflowOperationAdapter<BoundTable
 };
 
 function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
+  if (analysis.analysisKind === "controlChart") {
+    const { response, subgroup, order, sampleSizeColumn } = analysis.definition;
+    return tableRequirement([response, subgroup, order, sampleSizeColumn].flatMap((field) => field ? [field.name] : []));
+  }
   if (analysis.analysisKind === "msa") return tableRequirement(Object.values(analysis.definition.roles).flatMap((field) => field ? [field.name] : []));
   if (analysis.analysisKind === "fitYByX") {
     return tableRequirement([

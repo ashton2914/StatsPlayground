@@ -1,0 +1,82 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ControlChartType {
+    Imr,
+    XbarR,
+    XbarS,
+    Run,
+    P,
+    Np,
+    C,
+    U,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartField {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub field_type: String,
+    pub column_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartDefinition {
+    pub kind: String,
+    pub chart_type: ControlChartType,
+    pub response: ControlChartField,
+    pub subgroup: Option<ControlChartField>,
+    pub order: Option<ControlChartField>,
+    pub sample_size_column: Option<ControlChartField>,
+    pub sample_size: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartRequest {
+    pub analysis_kind: String,
+    pub analysis_id: String,
+    pub dataset_id: String,
+    pub generation: u64,
+    pub config_revision: u64,
+    pub request_fingerprint: String,
+    pub definition: ControlChartDefinition,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartPoint {
+    pub label: String,
+    pub row_ids: Vec<String>,
+    pub value: f64,
+    pub center: f64,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
+    pub count: usize,
+    pub beyond_limits: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartSeries {
+    pub code: String,
+    pub points: Vec<ControlChartPoint>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartResponse {
+    pub analysis_kind: String,
+    pub analysis_id: String,
+    pub dataset_id: String,
+    pub generation: u64,
+    pub config_revision: u64,
+    pub request_fingerprint: String,
+    pub chart_type: ControlChartType,
+    pub observations: usize,
+    pub charts: Vec<ControlChartSeries>,
+    pub warnings: Vec<String>,
+}

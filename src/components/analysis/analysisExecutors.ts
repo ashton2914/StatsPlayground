@@ -21,6 +21,7 @@ import type { FitYByXRequest, FitYByXResponse } from "@/types/fitYByX";
 import type { FitModelRequest, FitModelResult } from "@/types/fitModel";
 import type { HypothesisTestRequest, HypothesisTestResponse } from "@/types/hypothesisTest";
 import type { MsaRequest, MsaResponse } from "@/types/msa";
+import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import { cloneValue } from "@/utils/cloneValue";
 
 function normalizeDistributionAnalysisForFrontend(
@@ -50,9 +51,11 @@ export interface AnalysisExecutionDependencies {
   runFitModel?: (request: FitModelRequest) => Promise<FitModelResult>;
   runHypothesisTest?: (request: HypothesisTestRequest) => Promise<HypothesisTestResponse>;
   runMsa?: (request: MsaRequest) => Promise<MsaResponse>;
+  runControlChart?: (request: ControlChartRequest) => Promise<ControlChartResponse>;
 }
 
 export type AnalysisExecutionRequestByKind = {
+  controlChart: ControlChartRequest;
   msa: MsaRequest;
   distribution: DistributionRequest;
   fitYByX: FitYByXRequest;
@@ -61,6 +64,7 @@ export type AnalysisExecutionRequestByKind = {
 };
 
 export type AnalysisExecutionResponseByKind = {
+  controlChart: ControlChartResponse;
   msa: MsaResponse;
   distribution: DistributionReportResponse;
   fitYByX: FitYByXResponse;
@@ -325,6 +329,39 @@ const hypothesisTestExecutor = {
 } satisfies AnalysisExecutor<"hypothesisTest">;
 
 export const analysisExecutors = {
+  controlChart: {
+    createRequest: (document, generation) => ({
+      analysisKind: "controlChart", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runControlChart) return overrides as AnalysisExecutionDependencies;
+      const [{ dataService }, { controlChartService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/controlChartService"),
+      ]);
+      return { getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runControlChart: overrides?.runControlChart ?? controlChartService.run };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runControlChart) throw new Error("Control-chart compute dependency is unavailable.");
+      return dependencies.runControlChart(request);
+    },
+    responseMatches: (response, request) => response.analysisKind === request.analysisKind
+      && response.analysisId === request.analysisId && response.datasetId === request.datasetId
+      && response.generation === request.generation && response.configRevision === request.configRevision
+      && response.requestFingerprint === request.requestFingerprint && response.chartType === request.definition.chartType,
+    responseIdentityError: "Control-chart response identity did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   msa: {
     createRequest: (document, generation) => ({
       analysisKind: "msa", analysisId: document.id, datasetId: document.source.datasetId,
@@ -402,6 +439,10 @@ export function hypothesisTestAnalysisDefinitionFingerprint(
 }
 
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["controlChart"],
+  generation: number,
+): AnalysisExecutionRequestByKind["controlChart"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["msa"],
   generation: number,
 ): AnalysisExecutionRequestByKind["msa"];
@@ -429,6 +470,7 @@ export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind[AnalysisKind],
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
+  if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.createRequest(document, generation);
   if (document.analysisKind === "msa") return analysisExecutors.msa.createRequest(document, generation);
   if (document.analysisKind === "distribution") {
     return analysisExecutors.distribution.createRequest(document, generation);

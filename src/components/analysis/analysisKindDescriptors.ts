@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  controlChart: {
+    identity: { analysisKind: "controlChart", definitionKind: "controlChart" },
+    schema: { document: 1, presentation: 1, layout: "control-chart-v1" },
+    locale: { title: "controlChart.title" },
+    capabilities: { graphEditing: false, reportEmbedding: false },
+  },
   msa: {
     identity: { analysisKind: "msa", definitionKind: "msa" },
     schema: { document: 1, presentation: 1, layout: "msa-v1" },

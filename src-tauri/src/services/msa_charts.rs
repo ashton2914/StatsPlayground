@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use statrs::function::gamma::ln_gamma;
+use crate::services::control_chart_service::{range_factors, sd_factors};
 
 use crate::error::AppError;
 use crate::models::msa::*;
@@ -139,24 +139,8 @@ pub(super) fn gauge(d: &MsaDefinition, rows: &[MsaRow]) -> Result<MsaGaugeCharts
             return Ok(out);
         }
         let (a, low, high) = match d.settings.chart_dispersion_type {
-            MsaChartDispersionType::Range => {
-                // NIST/SEMATECH X-bar/R constants, n = 2..10.
-                const A2: [f64; 9] = [
-                    1.880, 1.023, 0.729, 0.577, 0.483, 0.419, 0.373, 0.337, 0.308,
-                ];
-                const D3: [f64; 9] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.076, 0.136, 0.184, 0.223];
-                const D4: [f64; 9] = [
-                    3.267, 2.575, 2.282, 2.115, 2.004, 1.924, 1.864, 1.816, 1.777,
-                ];
-                (A2[n - 2], D3[n - 2], D4[n - 2])
-            }
-            MsaChartDispersionType::StandardDeviation => {
-                let nf = n as f64;
-                let c4 = (2.0 / (nf - 1.0)).sqrt()
-                    * (ln_gamma(nf / 2.0) - ln_gamma((nf - 1.0) / 2.0)).exp();
-                let delta = 3.0 * (1.0 - c4 * c4).max(0.0).sqrt() / c4;
-                (3.0 / (c4 * nf.sqrt()), (1.0 - delta).max(0.0), 1.0 + delta)
-            }
+            MsaChartDispersionType::Range => range_factors(n)?,
+            MsaChartDispersionType::StandardDeviation => sd_factors(n),
         };
         let grand_mean = mean(&out.subgroups.iter().map(|g| g.mean).collect::<Vec<_>>());
         out.mean_limits = Some(MsaChartLimits {

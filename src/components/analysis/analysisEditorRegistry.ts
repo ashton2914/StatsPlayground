@@ -22,10 +22,12 @@ import type { AnalysisDocumentByKind, AnalysisDocumentPatch, AnalysisKind } from
 import type { DatasetMeta } from "@/types/data";
 import type { DistributionItem } from "@/types/distribution";
 import { toMsaEditor, patchMsaDocument, type MsaEditorItem } from "./adapters/msaAnalysisAdapter";
+import { toControlChartEditor, patchControlChartDocument, type ControlChartEditorItem } from "./adapters/controlChartAnalysisAdapter";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 export type AnalysisEditorItemByKind = {
+  controlChart: ControlChartEditorItem;
   msa: MsaEditorItem;
   distribution: DistributionItem;
   fitYByX: FitYByXAnalysisEditorItem;
@@ -48,6 +50,14 @@ interface AnalysisEditorPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisEditorRegistry = {
+  controlChart: {
+    describe: (document, _dataset, t) => [
+      { key: "chartType", label: t("controlChart.chartType"), value: t(`controlChart.types.${document.definition.chartType}`) },
+      { key: "response", label: t("controlChart.response"), value: document.definition.response.name },
+    ],
+    toEditor: toControlChartEditor,
+    createPatch: patchControlChartDocument,
+  },
   msa: {
     describe: (document, _dataset, t) => [
       { key: "study", label: t(document.definition.settings.method ? "msa.methodLabel" : "msa.studyLabel"),
@@ -80,6 +90,9 @@ export const analysisEditorRegistry = {
 } satisfies { [Kind in AnalysisKind]: AnalysisEditorPolicy<Kind> | null };
 
 export function describeAnalysisDocument(
+  document: AnalysisDocumentByKind["controlChart"], dataset: DatasetMeta | null, translate: Translate,
+): AnalysisSummaryEntry[];
+export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["msa"], dataset: DatasetMeta | null, translate: Translate,
 ): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
@@ -107,6 +120,7 @@ export function describeAnalysisDocument(
   dataset: DatasetMeta | null,
   translate: Translate,
 ): AnalysisSummaryEntry[] {
+  if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.describe(document, dataset, translate);
   if (document.analysisKind === "msa") return analysisEditorRegistry.msa.describe(document, dataset, translate);
   if (document.analysisKind === "distribution") {
     return analysisEditorRegistry.distribution.describe(document, dataset, translate);
@@ -120,6 +134,7 @@ export function describeAnalysisDocument(
   return analysisEditorRegistry.hypothesisTest.describe(document, dataset, translate);
 }
 
+export function toAnalysisEditorItem(document: AnalysisDocumentByKind["controlChart"]): ControlChartEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["msa"]): MsaEditorItem;
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind["hypothesisTest"],
@@ -136,6 +151,7 @@ export function toAnalysisEditorItem(
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind[AnalysisKind],
 ): AnalysisEditorItemByKind[AnalysisKind] {
+  if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.toEditor(document);
   if (document.analysisKind === "msa") return analysisEditorRegistry.msa.toEditor(document);
   if (document.analysisKind === "distribution") {
     return analysisEditorRegistry.distribution.toEditor(document);
@@ -149,6 +165,7 @@ export function toAnalysisEditorItem(
   return analysisEditorRegistry.hypothesisTest.toEditor(document);
 }
 
+export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["controlChart"], submitted: ControlChartEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["msa"], submitted: MsaEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(
   document: AnalysisDocumentByKind["hypothesisTest"],
@@ -175,6 +192,7 @@ export function createAnalysisEditorPatch(
   submitted: AnalysisEditorItemByKind[AnalysisKind],
   updatedAt: string,
 ): AnalysisDocumentPatch {
+  if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.createPatch(document, submitted as ControlChartEditorItem, updatedAt);
   if (document.analysisKind === "msa") return analysisEditorRegistry.msa.createPatch(document, submitted as MsaEditorItem, updatedAt);
   if (document.analysisKind === "distribution") {
     return analysisEditorRegistry.distribution.createPatch(document, submitted as DistributionItem, updatedAt);

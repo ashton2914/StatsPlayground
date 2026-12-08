@@ -53,6 +53,7 @@ import { GraphBuilderNewView } from "./graphBuilderNew/GraphBuilderNewView";
 import { FitYByXRoleDialog } from "./fitYByX";
 import { HypothesisTestDialog } from "./hypothesisTest";
 import { MsaDialog } from "./msa/MsaDialog";
+import { ControlChartDialog } from "./controlChart/ControlChartDialog";
 import {
   FitModelRoleDialog,
   type FitModelCreateDefinition,
@@ -500,6 +501,7 @@ export function Workspace() {
   const [showFitModelDialog, setShowFitModelDialog] = useState(false);
   const [showHypothesisTestDialog, setShowHypothesisTestDialog] = useState(false);
   const [showMsaDialog, setShowMsaDialog] = useState<"msa" | "variabilityGauge" | null>(null);
+  const [showControlChartDialog, setShowControlChartDialog] = useState(false);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
   const [distributionColumns, setDistributionColumns] = useState<DistributionFieldInfo[]>([]);
@@ -1225,7 +1227,7 @@ export function Workspace() {
     const requestedDatasetId = dataset.id;
     const requestEpoch = distributionEditRequestEpochRef.current + 1;
     distributionEditRequestEpochRef.current = requestEpoch;
-    if (analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa") {
+    if (analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
       setEditingAnalysisId(id);
       return;
     }
@@ -2982,6 +2984,8 @@ export function Workspace() {
               <details className="msa-menu-group">
                 <summary className="menu-item" onClick={(event)=>event.stopPropagation()}>{t("msa.qualityAndProcess")}</summary>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
+                  onClick={() => setShowControlChartDialog(true)}>{t("controlChart.title")}</button>
+                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={()=>setShowMsaDialog("variabilityGauge")}>{t("msa.variabilityGaugeTitle")}</button>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={()=>setShowMsaDialog("msa")}>{t("msa.title")}</button>
@@ -3618,6 +3622,15 @@ export function Workspace() {
         />
       )}
 
+      {showControlChartDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <ControlChartDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("controlChart.title")} ${analysisItems.filter((a) => a.analysisKind === "controlChart").length + 1}`}
+          onCancel={() => setShowControlChartDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "controlChart",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowControlChartDialog(false);
+          }} />
+      )}
       {showMsaDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
         <MsaDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
           launcher={showMsaDialog}
@@ -3679,6 +3692,16 @@ export function Workspace() {
               onCreateDefinition={(submitted) => handleUpdateFitModelAnalysisInputs(editingAnalysis, submitted)}
             />
           );
+        }
+        if (editingAnalysis.analysisKind === "controlChart") {
+          return <ControlChartDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "controlChart", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
         }
         if (editingAnalysis.analysisKind === "msa") {
           return <MsaDialog dataset={dataset} defaultName={editingAnalysis.name}

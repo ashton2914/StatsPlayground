@@ -243,6 +243,7 @@ export interface HypothesisTestAnalysisCreateDraft {
 }
 
 export type AnalysisCreateInputByKind = {
+  controlChart: { analysisKind: "controlChart"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/controlChart").ControlChartDefinition; presentation?: import("@/types/controlChart").ControlChartPresentation } };
   msa: { analysisKind: "msa"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/msa").MsaDefinition; presentation?: import("@/types/msa").MsaPresentation } };
   distribution: {
     analysisKind: "distribution";
@@ -294,6 +295,7 @@ export interface HypothesisTestAnalysisUpdateDraft {
 }
 
 export type AnalysisUpdateInputByKind = {
+  controlChart: { analysisId: string; analysisKind: "controlChart"; expectedConfigRevision: number; draft: { definition: import("@/types/controlChart").ControlChartDefinition; presentation?: import("@/types/controlChart").ControlChartPresentation } };
   msa: { analysisId: string; analysisKind: "msa"; expectedConfigRevision: number; draft: { definition: import("@/types/msa").MsaDefinition; presentation?: import("@/types/msa").MsaPresentation } };
   distribution: {
     analysisId: string;

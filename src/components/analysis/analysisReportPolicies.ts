@@ -24,6 +24,7 @@ export function isHypothesisTestAnalysisDocument(
 }
 
 export const analysisReportPolicies = {
+  controlChart: null,
   msa: {
     dependencyKind: "msa",
     accepts: (document: AnalysisDocument): document is AnalysisDocumentByKind["msa"] => document.analysisKind === "msa",

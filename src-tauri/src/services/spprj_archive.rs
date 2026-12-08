@@ -5698,6 +5698,15 @@ pub(crate) fn is_supported_analysis_kind(kind: &str) -> bool {
 
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
     AnalysisValidatorContract {
+        analysis_kind: "controlChart",
+        document_schema_version: 1,
+        definition_kind: "controlChart",
+        presentation_schema_version: 1,
+        presentation_layout: "control-chart-v1",
+        validate_definition: validate_control_chart_definition,
+        validate_presentation: validate_control_chart_presentation,
+    },
+    AnalysisValidatorContract {
         analysis_kind: "msa",
         document_schema_version: 1,
         definition_kind: "msa",
@@ -6024,6 +6033,20 @@ fn validate_fit_model_analysis_definition(
         return Err(AppError::FileIO(format!(
             "{context} analysis definition.terms is missing a main effect"
         )));
+    }
+    Ok(())
+}
+
+fn validate_control_chart_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value::<crate::models::control_chart::ControlChartDefinition>(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid control-chart definition: {e}")))?;
+    crate::services::control_chart_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid control-chart definition: {e}")))
+}
+
+fn validate_control_chart_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|k| !matches!(k.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported control-chart presentation field")));
     }
     Ok(())
 }
@@ -10587,6 +10610,47 @@ mod tests {
             );
         }
 
+    }
+
+    #[test]
+    fn control_chart_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"controlChart","id":"spc-1","name":"SPC",
+            "configRevision":1,"source":{"datasetId":"fixture"},
+            "definition":{"kind":"controlChart","chartType":"imr","response":{"name":"Measurement","type":"continuous"},
+                "subgroup":null,"order":null,"sampleSizeColumn":null,"sampleSize":10},
+            "presentation":{"schemaVersion":1,"layout":"control-chart-v1"},
+            "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
+        });
+        validate_analysis_value(&analysis,"control-chart fixture").unwrap();
+        for chart in ["imr","xbarR","xbarS","run","p","np","c","u"] {
+            let mut item=analysis.clone();
+            item["definition"]["chartType"]=json!(chart);
+            if matches!(chart,"xbarR"|"xbarS") {
+                item["definition"]["subgroup"]=json!({"name":"Group","type":"nominal"});
+            }
+            validate_analysis_value(&item,"control-chart type").unwrap();
+        }
+        for (key,value) in [("chartType",json!("invalid")),("sampleSize",json!(0)),("result",json!({})),("subgroup",json!({"name":"Group","type":"nominal"}))] {
+            let mut bad=analysis.clone();
+            bad["definition"][key]=value;
+            assert!(validate_analysis_value(&bad,"invalid control chart").is_err(),"{key}");
+        }
+        let mut bad=analysis.clone();
+        bad["presentation"]["result"]=json!({});
+        assert!(validate_analysis_value(&bad,"persisted control-chart output").is_err());
+        let bundle=super::build_bundle_with_workflows(
+            "SPC".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),
+            Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone()],
+            Vec::new(),Vec::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+            &HashMap::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+            Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new()
+        ).unwrap();
+        let path=std::env::temp_dir().join(format!("control-chart-{}.spprj",uuid::Uuid::new_v4()));
+        write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
+        let reopened=read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses,vec![analysis]);
     }
 
     #[test]

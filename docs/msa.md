@@ -16,7 +16,7 @@ then Nested (3 Factors Only), Nested then Crossed (3 Factors Only)).
 New launches default to EMP / Range / Crossed. Type 1 uses its own reference
 value and repeated-measurement inputs, not grouping models.
 
-Under **Analyze → Quality and Process**, **Variability / Attribute Gauge
+Under **Analyze → Quality Engineering**, **Variability / Attribute Gauge
 Study** is a sibling of **Measurement System Analysis (MSA)**, not nested
 inside it. Its Study selector offers Variability Gauge Study and Attribute
 R&R only; variable studies reuse the GR&R dispersion/model/estimator controls.

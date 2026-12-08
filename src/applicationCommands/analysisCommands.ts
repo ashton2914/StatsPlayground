@@ -1,6 +1,8 @@
 import {projectDocumentNames} from "@/stores/documentStore";
 import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAdapter";
 import { createMsaDefinition, MSA_STUDIES, MSA_MODELS } from "@/types/msa";
+import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
+import { createControlChartDefinition, CONTROL_CHART_TYPES } from "@/types/controlChart";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
 import type {
   AnalysisCommandResult,
@@ -166,6 +168,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "controlChart") return `${i18n.t("controlChart.title")} ${items.filter((i) => i.analysisKind === "controlChart").length + 1}`;
   if (kind === "msa") return `MSA ${items.filter((i) => i.analysisKind === "msa").length + 1}`;
   if (kind === "distribution") return nextDistributionAnalysisName(items);
   if (kind === "fitYByX") return nextFitYByXAnalysisName(items);
@@ -207,6 +210,7 @@ function clone<T>(value: T): T {
 }
 
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.fingerprint(document);
   if (document.analysisKind === "msa") return analysisExecutors.msa.fingerprint(document);
   if (document.analysisKind === "distribution") return analysisExecutors.distribution.fingerprint(document);
   if (document.analysisKind === "fitYByX") return analysisExecutors.fitYByX.fingerprint(document);
@@ -582,6 +586,12 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  controlChart: {
+    async create(input, context) {
+      return createControlChartDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   msa: {
     async create(input, context) {
       const document = createMsaDocument(context.analysisId,context.name,{sourceDatasetId:input.sourceDatasetId,definition:input.draft.definition},context.createdAt);
@@ -673,6 +683,13 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  controlChart: {
+    buildNext(current, input, updatedAt) {
+      const next = { ...current, definition: clone(input.draft.definition),
+        presentation: clone(input.draft.presentation ?? current.presentation), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
   msa: {
     buildNext(current,input,updatedAt) {
       const next = { ...current,definition:clone(input.draft.definition),
@@ -759,6 +776,15 @@ export const analysisUpdateValidators = {
 
 export const analysisCommandSchemas = (() => {
   const msaField = objectSchema({ required:["name","type"],properties:{ columnId:stringSchema(),name:stringSchema(),type:enumSchema(["continuous","nominal","ordinal"]) },additionalProperties:false });
+  const controlDefinition = objectSchema({
+    required: ["kind", "chartType", "response", "subgroup", "order", "sampleSizeColumn", "sampleSize"],
+    properties: { kind: { type: "string", const: "controlChart" }, chartType: enumSchema(CONTROL_CHART_TYPES),
+      response: msaField, subgroup: nullableSchema(msaField), order: nullableSchema(msaField),
+      sampleSizeColumn: nullableSchema(msaField), sampleSize: numberSchema() }, additionalProperties: false,
+  });
+  const controlPresentation = objectSchema({ required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "control-chart-v1" } },
+    additionalProperties: false });
   const msaRoles = objectSchema({ required:["response","part","operator","third","reference","order"],properties:{
     response:msaField,part:nullableSchema(msaField),operator:nullableSchema(msaField),third:nullableSchema(msaField),reference:nullableSchema(msaField),order:nullableSchema(msaField),
   },additionalProperties:false });
@@ -1047,6 +1073,18 @@ export const analysisCommandSchemas = (() => {
     additionalProperties: false,
   });
   return {
+    controlChart: {
+      analysisKind: "controlChart", supportsGraphPresentation: false, supportsReportEmbedding: false,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "controlChart" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: controlDefinition, presentation: controlPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "controlChart" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: controlDefinition, presentation: controlPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
     msa: {
       analysisKind:"msa",supportsGraphPresentation:false,supportsReportEmbedding:true,
       create:objectSchema({required:["analysisKind","sourceDatasetId","draft"],properties:{
@@ -1201,6 +1239,13 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  controlChart: {
+    analysisKind: "controlChart",
+    create: { analysisKind: "controlChart", sourceDatasetId: "dataset-1", draft: { definition: createControlChartDefinition({ name: "DIM1", type: "continuous" }) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "controlChart",
+      draft: { definition: { ...createControlChartDefinition({ name: "DIM1", type: "continuous" }), chartType: "run" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
   msa: {
     analysisKind:"msa",
     create:{analysisKind:"msa",sourceDatasetId:"dataset-1",draft:{definition:{

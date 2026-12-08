@@ -7,6 +7,7 @@ interface AnalysisViewContract<Kind extends AnalysisKind> {
 
 export const analysisViewContracts = {
   msa: { presentationSchemaVersion: 1, presentationLayout: "msa-v1" },
+  controlChart: { presentationSchemaVersion: 1, presentationLayout: "control-chart-v1" },
   distribution: {
     presentationSchemaVersion: 1,
     presentationLayout: "distribution-v1",

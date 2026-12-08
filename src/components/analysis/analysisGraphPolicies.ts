@@ -16,6 +16,7 @@ export function createMsaChartPresentationPatch(
 }
 
 export type AnalysisGraphRoleByKind = {
+  controlChart: never;
   msa: never;
   distribution: "overview";
   fitYByX: "main";
@@ -38,6 +39,7 @@ interface AnalysisGraphPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisGraphPolicies = {
+  controlChart: null,
   msa: null,
   distribution: {
     createPersistencePatch: (document, role, graph, updatedAt) => ({

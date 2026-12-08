@@ -191,7 +191,7 @@ function objectProperty(schema: AnalysisCommandJsonSchema, path: string[]): Exec
 }
 
 assert.equal(manifest.schemaVersion, 1);
-assert.deepEqual(manifestKinds, ["distribution", "fitModel", "fitYByX", "hypothesisTest", "msa"]);
+assert.deepEqual(manifestKinds, ["controlChart", "distribution", "fitModel", "fitYByX", "hypothesisTest", "msa"]);
 
 for (const [layer, registry] of Object.entries(registries)) {
   assert.deepEqual(Object.keys(registry).sort(), manifestKinds, `${layer} registry must match the manifest`);
