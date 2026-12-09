@@ -1,4 +1,4 @@
-import type { PostgresQueryDefinition, PostgresSelection, TlsMode } from "@/types/dataLink";
+import type { AuthenticationType, ConnectorKind, OdbcDsnRef, PostgresQueryDefinition, PostgresSelection, TlsMode } from "@/types/dataLink";
 import { createServerConnectionDefinition } from "./serverConnectionDefaults";
 
 export const DATA_LINK_DRAFTS_SETTING = "dataLinkDrafts";
@@ -12,6 +12,10 @@ export interface DataLinkObjectDraft {
 
 export interface DataLinkDraft {
   id: string;
+  connector?: ConnectorKind;
+  authenticationType?: AuthenticationType;
+  odbcDsn?: OdbcDsnRef;
+  connectionProfileId?: string;
   host: string;
   port: string;
   database: string;

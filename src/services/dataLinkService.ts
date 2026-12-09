@@ -3,6 +3,9 @@ import type {DatasetMeta} from "@/types/data";
 import { invoke } from "@tauri-apps/api/core";
 
 import type {
+  ConnectionProfile,
+  ProfileWrite,
+  OdbcDataSource,
   ConnectionCredentials,
   DataLinkRefresh,
   ConnectionDefinition,
@@ -17,6 +20,16 @@ import type {
 } from "@/types/dataLink";
 
 export const dataLinkService = {
+  listConnectionProfiles: () => invoke<ConnectionProfile[]>("list_connection_profiles"),
+  saveConnectionProfile: (profile: ProfileWrite) => invoke<ConnectionProfile>("save_connection_profile", { profile }),
+  deleteConnectionProfile: (profileId: string, expectedRevision: number) =>
+    invoke<void>("delete_connection_profile", { profileId, expectedRevision }),
+  saveConnectionProfilePassword: (profileId: string, expectedRevision: number, password: string) =>
+    invoke<void>("save_connection_profile_password", { profileId, expectedRevision, password }),
+  removeConnectionProfilePassword: (profileId: string, expectedRevision: number) =>
+    invoke<void>("remove_connection_profile_password", { profileId, expectedRevision }),
+  connectionStorageCapabilities: () => invoke<boolean>("connection_storage_capabilities"),
+  listOdbcDataSources: () => invoke<OdbcDataSource[]>("list_odbc_data_sources"),
   validatePostgresQuery: (query: PostgresQueryDefinition) =>
     invoke<PostgresQueryDefinition>("validate_postgres_query", { query }),
 

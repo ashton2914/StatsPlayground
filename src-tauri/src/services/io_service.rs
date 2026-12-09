@@ -752,12 +752,10 @@ mod tests {
             authentication_type: AuthenticationType::UsernamePassword,
             tls_mode: TlsMode::Disabled,
             tls_root_certificate_pem: None,
-            connect_timeout_seconds: 5,
-        };
+            connect_timeout_seconds: 5, odbc_dsn: None };
         let credentials = ConnectionCredentials {
             username: "stats_reader".to_string(),
-            password,
-        };
+            password, ..Default::default() };
         let object = SourceObjectRef {
             selection: None,
             catalog: Some("statsplayground_test".to_string()),
@@ -803,12 +801,10 @@ mod tests {
             authentication_type: AuthenticationType::UsernamePassword,
             tls_mode: TlsMode::Disabled,
             connect_timeout_seconds: 10,
-            tls_root_certificate_pem: None,
-        };
+            tls_root_certificate_pem: None, odbc_dsn: None };
         let credentials = ConnectionCredentials {
             username: "stats_reader".into(),
-            password: std::env::var("STATSPG_TEST_MYSQL_PASSWORD").expect("fixture password"),
-        };
+            password: std::env::var("STATSPG_TEST_MYSQL_PASSWORD").expect("fixture password"), ..Default::default() };
         let state = AppState::new().expect("app state");
         let service = IoService::new(&state);
         let object = |name: &str| SourceObjectRef {
@@ -884,12 +880,10 @@ mod tests {
             authentication_type: AuthenticationType::UsernamePassword,
             tls_mode: TlsMode::Disabled,
             tls_root_certificate_pem: None,
-            connect_timeout_seconds: 5,
-        };
+            connect_timeout_seconds: 5, odbc_dsn: None };
         let credentials = ConnectionCredentials {
             username: "stats_reader".to_string(),
-            password,
-        };
+            password, ..Default::default() };
         let object = SourceObjectRef {
             selection: None,
             catalog: Some("statsplayground_test".to_string()),

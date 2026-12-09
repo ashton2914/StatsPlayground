@@ -1,4 +1,17 @@
 {
+  "connectionProfiles": {
+    "importOdbc": "导入 ODBC 快照：{{name}}",
+    "title": "本地保存的连接", "saved": "已保存连接", "embedded": "项目内嵌设置 / 重新输入密码",
+    "name": "连接名称", "save": "保存连接", "delete": "删除本地连接",
+    "missing": "找不到本地连接", "relink": "项目保留内嵌设置。请选择匹配的本地连接重新关联，或重新输入密码。",
+    "remember": "在此 Windows 设备上记住密码", "useStored": "使用 Windows 保存的密码",
+    "removePassword": "移除保存的密码", "passwordRequired": "已保存连接信息。请输入需要保存的密码。",
+    "localNote": "仅在本地保存非敏感连接信息。项目保留可迁移设置，不含密码。凭据保存为可选功能且仅限本机。",
+    "connector": "连接器", "dsn": "Windows ODBC DSN", "selectDsn": "选择现有 DSN", "refreshDsns": "刷新 DSN",
+    "authentication": "身份验证", "passwordAuth": "用户名和密码", "integratedAuth": "Windows 集成验证",
+    "odbcNote": "DSN 决定服务器和数据库。首期支持 Microsoft ODBC Driver 17/18 for SQL Server，仅导入表或视图快照。只读模式是建议属性，请使用最小权限账户。完整验证使用 Windows 信任库。",
+    "dsnShadowed": "被 USER DSN 覆盖", "driverMissing": "当前架构缺少驱动", "unsupportedDriver": "不支持此驱动"
+  },
   "postgresSql": {
     "title": "PostgreSQL 查询",
     "showGenerated": "显示生成的 SQL",

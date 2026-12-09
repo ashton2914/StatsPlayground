@@ -1,4 +1,17 @@
 {
+  "connectionProfiles": {
+    "importOdbc": "Import ODBC snapshot: {{name}}",
+    "title": "Local saved connections", "saved": "Saved connection", "embedded": "Embedded settings / password reentry",
+    "name": "Connection name", "save": "Save connection", "delete": "Delete local connection",
+    "missing": "Local connection not found", "relink": "This project keeps its embedded settings. Select a matching local connection to relink, or reenter the password.",
+    "remember": "Remember password on this Windows device", "useStored": "Use Windows stored password",
+    "removePassword": "Remove stored password", "passwordRequired": "Connection metadata was saved. Enter a password to store it.",
+    "localNote": "Only nonsecret metadata is saved locally. Projects retain portable settings, never passwords. Stored passwords are optional and device-local.",
+    "connector": "Connector", "dsn": "Windows ODBC DSN", "selectDsn": "Select an existing DSN", "refreshDsns": "Refresh DSNs",
+    "authentication": "Authentication", "passwordAuth": "Username and password", "integratedAuth": "Windows integrated",
+    "odbcNote": "The DSN controls the server and database. Initial support: Microsoft ODBC Driver 17/18 for SQL Server; table/view snapshots only. Read-only mode is advisory: use a least-privilege account. Verify full uses the Windows trust store.",
+    "dsnShadowed": "Shadowed by USER DSN", "driverMissing": "Driver missing for this architecture", "unsupportedDriver": "Unsupported driver"
+  },
   "postgresSql": {
     "title": "PostgreSQL query",
     "showGenerated": "Show generated SQL",

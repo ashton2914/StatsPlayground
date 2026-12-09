@@ -2087,7 +2087,7 @@ pub fn tool_catalog() -> Vec<McpToolCatalogEntry> {
         entry::<DataLinkGetToolInput, ToolCommandResult<DataLinkResultData>>(
             "statsplayground_data_link_get",
             "dataLink.get",
-            "Read a persisted PostgreSQL DataLink definition without executing it",
+            "Read a persisted PostgreSQL or supported Windows ODBC DataLink definition without executing it",
             true,
         ),
         data_link_update_entry(),
@@ -2236,7 +2236,7 @@ fn data_link_update_entry() -> McpToolCatalogEntry {
     let mut entry = entry::<DataLinkUpdateToolInput, ToolCommandResult<DataLinkResultData>>(
         "statsplayground_data_link_update",
         "dataLink.update",
-        "Update a saved PostgreSQL DataLink definition without executing or refreshing it; requires expected link and project revisions",
+        "Update a saved PostgreSQL or supported Windows ODBC DataLink definition without executing or refreshing it; requires expected link and project revisions",
         false,
     );
     entry.input_schema["properties"]["control"] = schema_value::<DataLinkMutationControl>();

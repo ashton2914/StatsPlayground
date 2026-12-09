@@ -1,4 +1,17 @@
 {
+  "connectionProfiles": {
+    "importOdbc": "匯入 ODBC 快照：{{name}}",
+    "title": "本機儲存的連線", "saved": "已儲存連線", "embedded": "專案內嵌設定 / 重新輸入密碼",
+    "name": "連線名稱", "save": "儲存連線", "delete": "刪除本機連線",
+    "missing": "找不到本機連線", "relink": "專案保留內嵌設定。請選擇相符的本機連線重新連結，或重新輸入密碼。",
+    "remember": "在此 Windows 裝置上記住密碼", "useStored": "使用 Windows 儲存的密碼",
+    "removePassword": "移除儲存的密碼", "passwordRequired": "已儲存連線資訊。請輸入要儲存的密碼。",
+    "localNote": "僅在本機儲存非敏感連線資訊。專案保留可攜設定，不含密碼。憑證儲存為選用功能且僅限本機。",
+    "connector": "連接器", "dsn": "Windows ODBC DSN", "selectDsn": "選擇現有 DSN", "refreshDsns": "重新整理 DSN",
+    "authentication": "驗證方式", "passwordAuth": "使用者名稱和密碼", "integratedAuth": "Windows 整合驗證",
+    "odbcNote": "DSN 決定伺服器和資料庫。首期支援 Microsoft ODBC Driver 17/18 for SQL Server，僅匯入資料表或檢視快照。唯讀模式是建議屬性，請使用最小權限帳戶。完整驗證使用 Windows 信任庫。",
+    "dsnShadowed": "被 USER DSN 覆蓋", "driverMissing": "目前架構缺少驅動程式", "unsupportedDriver": "不支援此驅動程式"
+  },
   "postgresSql": {
     "title": "PostgreSQL 查詢",
     "showGenerated": "顯示產生的 SQL",

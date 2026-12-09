@@ -6382,6 +6382,8 @@ impl DuckDbEngine {
             .map(|column| {
                 if connector.source_type() == "mysql" {
                     Self::map_mysql_type(&column.source_type)
+                } else if connector.source_type() == "odbc" {
+                    crate::services::odbc_service::odbc_target_type(&column.source_type)
                 } else {
                     Self::map_postgres_type(&column.source_type)
                 }

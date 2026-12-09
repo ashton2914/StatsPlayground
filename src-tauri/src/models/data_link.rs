@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -31,7 +31,7 @@ pub enum TlsMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ConnectionDefinition {
     pub connector: ConnectorKind,
     pub host: String,
@@ -42,6 +42,33 @@ pub struct ConnectionDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tls_root_certificate_pem: Option<String>,
     pub connect_timeout_seconds: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub odbc_dsn: Option<OdbcDsnRef>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OdbcDsnRef {
+    pub name: String,
+    pub scope: OdbcDsnScope,
+    pub driver: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum OdbcDsnScope {
+    User,
+    System,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OdbcDataSource {
+    #[serde(flatten)]
+    pub dsn: OdbcDsnRef,
+    pub supported: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unavailable_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -53,6 +80,8 @@ pub struct SavedDataLink {
     pub username: String,
     pub object: SourceObjectRef,
     pub imported_generation: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_profile_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,11 +93,15 @@ pub struct DataLinkRefresh {
     pub replace_modified: bool,
 }
 
-#[derive(Clone, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ConnectionCredentials {
     pub username: String,
     pub password: String,
+    #[serde(default)]
+    pub profile_id: Option<String>,
+    #[serde(default)]
+    pub use_stored_password: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
@@ -219,12 +252,23 @@ pub enum DataLinkErrorCategory {
 pub struct DataLinkError {
     pub category: DataLinkErrorCategory,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
 }
 
 impl DataLinkError {
     pub fn new(category: DataLinkErrorCategory, message: impl Into<String>) -> Self {
         Self {
             category,
+            message: message.into(),
+            code: None,
+        }
+    }
+
+    pub fn coded(category: DataLinkErrorCategory, code: &str, message: &str) -> Self {
+        Self {
+            category,
+            code: Some(code.into()),
             message: message.into(),
         }
     }
@@ -291,6 +335,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn portable_link_keeps_optional_local_profile_and_rejects_secret_fields() {
+        let legacy = serde_json::json!({
+            "version": 1, "name": "Portable",
+            "definition": {"connector":"postgresql","host":"fixture","port":5432,
+                "database":"fixture","authenticationType":"usernamePassword",
+                "tlsMode":"disabled","connectTimeoutSeconds":10},
+            "username":"reader",
+            "object":{"catalog":null,"schema":"public","name":"measurements","objectType":"table"},
+            "importedGeneration":1
+        });
+        let old: SavedDataLink = serde_json::from_value(legacy.clone()).expect("legacy link");
+        assert!(serde_json::to_value(old)
+            .unwrap()
+            .get("connectionProfileId")
+            .is_none());
+        let mut linked = legacy;
+        linked["connectionProfileId"] = serde_json::json!("e71b8517-a012-45c5-87fa-ecbb20304182");
+        let restored: SavedDataLink = serde_json::from_value(linked).expect("profile reference");
+        assert_eq!(
+            serde_json::to_value(restored).unwrap()["connectionProfileId"],
+            "e71b8517-a012-45c5-87fa-ecbb20304182"
+        );
+        let mut definition = serde_json::json!({"connector":"postgresql","host":"fixture","port":5432,
+            "database":"fixture","authenticationType":"usernamePassword",
+            "tlsMode":"disabled","connectTimeoutSeconds":10});
+        definition["password"] = serde_json::json!("never-persist");
+        assert!(serde_json::from_value::<ConnectionDefinition>(definition).is_err());
+    }
+
+    #[test]
     fn joined_source_restores_legacy_filters_and_serializes_empty_arrays() {
         let join: PostgresJoin = serde_json::from_value(serde_json::json!({
             "source": {
@@ -300,7 +374,8 @@ mod tests {
             "kind": "left",
             "keys": [{"base": "customer_id", "joined": "id"}],
             "columns": [{"column": "id", "output": "customer_id"}]
-        })).expect("restore old JOIN without filters");
+        }))
+        .expect("restore old JOIN without filters");
         assert!(join.filters.is_empty());
         let saved = serde_json::to_value(join).expect("serialize JOIN");
         assert_eq!(saved.get("filters"), Some(&serde_json::json!([])));
@@ -315,7 +390,8 @@ mod tests {
         selection.custom_query = Some(serde_json::from_value(serde_json::json!({
             "version":1,"sql":"SELECT $1::bigint AS id","parameters":[{"type":"int8","value":null}]
         })).unwrap());
-        let restored: PostgresSelection = serde_json::from_value(serde_json::to_value(&selection).unwrap()).unwrap();
+        let restored: PostgresSelection =
+            serde_json::from_value(serde_json::to_value(&selection).unwrap()).unwrap();
         assert_eq!(restored, selection);
         assert_eq!(restored.columns, vec!["id"]);
         assert_eq!(restored.custom_query.unwrap().parameters[0].value, None);
@@ -332,6 +408,7 @@ mod tests {
             tls_mode: TlsMode::Disabled,
             tls_root_certificate_pem: None,
             connect_timeout_seconds: 10,
+            odbc_dsn: None,
         };
 
         let value = serde_json::to_value(definition).expect("serialize connection definition");

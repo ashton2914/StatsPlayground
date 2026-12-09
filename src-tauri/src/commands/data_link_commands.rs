@@ -16,6 +16,65 @@ use crate::models::project_persistence::ProjectMutationResult;
 use crate::services::data_link_service::DataLinkService;
 use crate::services::io_service::IoService;
 use crate::state::AppState;
+use crate::services::{
+    connection_profile_service::{ConnectionProfile, ConnectionProfileService, ProfileWrite},
+    connection_credential_service::{credential_target, CredentialVault, WindowsCredentialVault},
+};
+
+#[tauri::command(async)]
+pub async fn list_connection_profiles() -> Result<Vec<ConnectionProfile>, DataLinkError> {
+    tokio::task::spawn_blocking(|| ConnectionProfileService::for_current_user()?.list())
+        .await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn save_connection_profile(profile: ProfileWrite) -> Result<ConnectionProfile, DataLinkError> {
+    tokio::task::spawn_blocking(move || {
+        let service = ConnectionProfileService::for_current_user()?;
+        service.save_with(profile, |old, new| {
+            if let Some(old) = old {
+                if cfg!(windows) && (old.definition != new.definition || old.username != new.username) {
+                    WindowsCredentialVault.delete(&credential_target(old)?)?;
+                }
+            }
+            Ok(())
+        })
+    }).await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn delete_connection_profile(profile_id: String, expected_revision: u64) -> Result<(), DataLinkError> {
+    tokio::task::spawn_blocking(move || {
+        let service = ConnectionProfileService::for_current_user()?;
+        service.delete_with(&profile_id, expected_revision, |profile| {
+            if cfg!(windows) { WindowsCredentialVault.delete(&credential_target(profile)?)?; }
+            Ok(())
+        })
+    }).await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn save_connection_profile_password(profile_id: String, expected_revision: u64, password: String) -> Result<(), DataLinkError> {
+    tokio::task::spawn_blocking(move || crate::services::connection_credential_service::save_password(
+        &ConnectionProfileService::for_current_user()?, &WindowsCredentialVault, &profile_id, expected_revision, &password))
+        .await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn remove_connection_profile_password(profile_id: String, expected_revision: u64) -> Result<(), DataLinkError> {
+    tokio::task::spawn_blocking(move || crate::services::connection_credential_service::remove_password(
+        &ConnectionProfileService::for_current_user()?, &WindowsCredentialVault, &profile_id, expected_revision))
+        .await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command]
+pub fn connection_storage_capabilities() -> bool { cfg!(windows) }
+
+#[tauri::command(async)]
+pub async fn list_odbc_data_sources() -> Result<Vec<crate::models::data_link::OdbcDataSource>, DataLinkError> {
+    tokio::task::spawn_blocking(crate::services::odbc_service::list_data_sources)
+        .await.map_err(|_| server_worker_error())?
+}
 
 fn connector_name(connector: &ConnectorKind) -> &'static str {
     match connector {

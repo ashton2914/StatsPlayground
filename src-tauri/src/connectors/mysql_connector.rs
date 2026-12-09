@@ -19,6 +19,7 @@ impl MySqlConnector {
         definition: ConnectionDefinition,
         credentials: ConnectionCredentials,
     ) -> Result<Self, DataLinkError> {
+        let credentials = crate::services::connection_credential_service::resolve_credentials(&definition, credentials)?;
         if definition.connector != ConnectorKind::MySql
             || definition.authentication_type != AuthenticationType::UsernamePassword
         {
@@ -441,15 +442,13 @@ mod tests {
             authentication_type: AuthenticationType::UsernamePassword,
             tls_mode: TlsMode::Disabled,
             tls_root_certificate_pem: None,
-            connect_timeout_seconds: 10,
-        }
+            connect_timeout_seconds: 10, odbc_dsn: None }
     }
 
     fn credentials() -> ConnectionCredentials {
         ConnectionCredentials {
             username: "reader".into(),
-            password: "test-only".into(),
-        }
+            password: "test-only".into(), ..Default::default() }
     }
 
     #[test]
@@ -457,8 +456,7 @@ mod tests {
     fn mysql_fixture_discovery_preview_batches_and_permissions() {
         let credentials = ConnectionCredentials {
             username: "stats_reader".into(),
-            password: std::env::var("STATSPG_TEST_MYSQL_PASSWORD").expect("fixture password"),
-        };
+            password: std::env::var("STATSPG_TEST_MYSQL_PASSWORD").expect("fixture password"), ..Default::default() };
         let connector = MySqlConnector::new(definition(), credentials.clone()).expect("connector");
         connector.test_connection().expect("connect over TCP");
         let objects = connector.list_objects().expect("discover objects");
@@ -596,8 +594,7 @@ mod tests {
     fn tls_fixture_credentials() -> ConnectionCredentials {
         ConnectionCredentials {
             username: "stats_reader".into(),
-            password: "stats_reader_local_only".into(),
-        }
+            password: "stats_reader_local_only".into(), ..Default::default() }
     }
 
     #[test]

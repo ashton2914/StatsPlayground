@@ -1,4 +1,17 @@
 {
+  "connectionProfiles": {
+    "importOdbc": "Nhập bản chụp ODBC: {{name}}",
+    "title": "Kết nối lưu trên máy", "saved": "Kết nối đã lưu", "embedded": "Cài đặt trong dự án / nhập lại mật khẩu",
+    "name": "Tên kết nối", "save": "Lưu kết nối", "delete": "Xóa kết nối cục bộ",
+    "missing": "Không tìm thấy kết nối cục bộ", "relink": "Dự án giữ nguyên cài đặt nhúng. Chọn kết nối cục bộ phù hợp để liên kết lại hoặc nhập lại mật khẩu.",
+    "remember": "Ghi nhớ mật khẩu trên thiết bị Windows này", "useStored": "Dùng mật khẩu lưu trong Windows",
+    "removePassword": "Xóa mật khẩu đã lưu", "passwordRequired": "Đã lưu thông tin kết nối. Nhập mật khẩu để lưu vào Windows.",
+    "localNote": "Chỉ lưu thông tin không bí mật trên máy. Dự án giữ cài đặt di chuyển được, không chứa mật khẩu. Lưu mật khẩu là tùy chọn và chỉ có trên thiết bị này.",
+    "connector": "Bộ kết nối", "dsn": "Windows ODBC DSN", "selectDsn": "Chọn DSN hiện có", "refreshDsns": "Làm mới DSN",
+    "authentication": "Xác thực", "passwordAuth": "Tên người dùng và mật khẩu", "integratedAuth": "Tích hợp Windows",
+    "odbcNote": "DSN xác định máy chủ và cơ sở dữ liệu. Ban đầu hỗ trợ Microsoft ODBC Driver 17/18 for SQL Server, chỉ nhập bản chụp bảng/view. Chế độ chỉ đọc chỉ là gợi ý; hãy dùng tài khoản có quyền tối thiểu. Xác minh đầy đủ dùng kho tin cậy Windows.",
+    "dsnShadowed": "Bị USER DSN che khuất", "driverMissing": "Thiếu trình điều khiển cho kiến trúc này", "unsupportedDriver": "Trình điều khiển không được hỗ trợ"
+  },
   "postgresSql": {
     "title": "Truy vấn PostgreSQL",
     "showGenerated": "Hiển thị SQL đã tạo",
