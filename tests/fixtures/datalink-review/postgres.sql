@@ -278,3 +278,40 @@ CREATE TABLE cell_metadata (
 );
 INSERT INTO cell_metadata VALUES (1, 'Channel 1', 'A'), (2, 'Channel 2', 'B');
 GRANT SELECT ON cell_metadata TO stats_reader;
+
+-- Small, synthetic join cases with known unmatched rows and compound keys.
+CREATE TABLE cells (cell_id BIGINT PRIMARY KEY, serial TEXT NOT NULL);
+CREATE TABLE cells_meta (cell_id BIGINT PRIMARY KEY REFERENCES cells, batch TEXT NOT NULL);
+INSERT INTO cells VALUES (1, 'CELL-001'), (2, 'CELL-002'), (3, 'CELL-003');
+INSERT INTO cells_meta VALUES (1, 'A'), (2, 'B');
+
+CREATE TABLE cycler_test_data (
+    cell_id BIGINT NOT NULL REFERENCES cells,
+    cycle_no INTEGER NOT NULL,
+    sample_no INTEGER NOT NULL,
+    voltage NUMERIC NOT NULL,
+    PRIMARY KEY (cell_id, cycle_no, sample_no)
+);
+CREATE TABLE cycler_test_data_cycle_stats (
+    cell_id BIGINT NOT NULL REFERENCES cells,
+    cycle_no INTEGER NOT NULL,
+    capacity NUMERIC NOT NULL,
+    PRIMARY KEY (cell_id, cycle_no)
+);
+INSERT INTO cycler_test_data VALUES
+    (1, 1, 1, 3.7), (1, 1, 2, 3.8), (1, 2, 1, 3.9), (2, 1, 1, 3.6);
+INSERT INTO cycler_test_data_cycle_stats VALUES (1, 1, 98), (1, 2, 96), (2, 2, 90);
+GRANT SELECT ON cells, cells_meta, cycler_test_data, cycler_test_data_cycle_stats TO stats_reader;
+
+DO $$
+BEGIN
+    IF (SELECT count(*) FROM cells INNER JOIN cells_meta USING (cell_id)) <> 2
+       OR (SELECT count(*) FROM cells LEFT JOIN cells_meta USING (cell_id)) <> 3
+       OR (SELECT count(*) FROM cycler_test_data INNER JOIN cycler_test_data_cycle_stats USING (cell_id, cycle_no)) <> 3
+       OR (SELECT count(*) FROM cycler_test_data LEFT JOIN cycler_test_data_cycle_stats USING (cell_id, cycle_no)) <> 4
+       OR (SELECT count(*) FROM cycler_test_data INNER JOIN cycler_test_data_cycle_stats USING (cell_id, cycle_no) WHERE capacity >= 97) <> 2
+    THEN
+        RAISE EXCEPTION 'DataLink synthetic join fixture cardinalities changed';
+    END IF;
+END;
+$$;

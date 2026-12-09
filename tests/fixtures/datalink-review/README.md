@@ -53,3 +53,31 @@ STATSPG_REVIEW_PASSWORD=statspg-fixture-reader \
 ```
 
 Pass the same `STATSPG_REVIEW_PORT` to the test if you changed the fixture port.
+
+## Query builder acceptance cases
+
+The fixture also contains two small synthetic table groups for query builder
+acceptance. Its initialization asserts the following reference SQL row counts;
+compare both the DataLink preview and imported table against them:
+
+| Base and joined source | Keys | INNER rows | LEFT rows |
+| --- | --- | --- | --- |
+| `public.cells` and `public.cells_meta` | `cell_id` | 2 | 3 |
+| `public.cycler_test_data` and `public.cycler_test_data_cycle_stats` | `cell_id`, `cycle_no` | 3 | 4 |
+
+Project `serial` and an aliased joined `batch` in the first case. LEFT keeps
+`CELL-003` with NULL batch. In the second case, project `cell_id`, `cycle_no`,
+`sample_no` and joined `capacity`; add both join keys. The unmatched reading
+is cell 2, cycle 1. An INNER join with joined `capacity >= 97` returns two
+rows. A LEFT join with the same post-join filter also returns two rows,
+because the filter removes NULL/unmatched joined values.
+
+After each preview, import, save and reopen the project and confirm that the
+join type, keys, output aliases and typed filters are retained. Switching away
+from an unsaved DataLink workspace and reconnecting must retain its definition
+but require a new preview before importing.
+
+Native application and live PostgreSQL acceptance for the December 9 conflict
+reconciliation are intentionally deferred to another device; the original
+10,000-row fixture, manufacturing data and integration-test commands above
+remain available.
