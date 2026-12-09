@@ -275,6 +275,10 @@ impl<'a> ProjectCatalog<'a> {
                     || link.definition.connector != crate::models::data_link::ConnectorKind::PostgreSql {
                     return Err(invalid("project_datalink_invalid"));
                 }
+                if let Some(query) = link.object.selection.as_ref().and_then(|selection| selection.custom_query.as_ref()) {
+                    crate::connectors::postgres_query::validate_query(query)
+                        .map_err(|error| invalid(&error.message))?;
+                }
                 self.engine.get_dataset_meta(id)?;
                 encode(&link)?
             } else if write.key == "dataLinkDrafts" {
@@ -595,6 +599,37 @@ mod tests {
     }
 
     #[test]
+    fn project_catalog_custom_query_saves_without_connecting_and_rejects_stale_or_mutating_edits() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("query.spprj");
+        let db = ProjectDatabase::create(&path, false).unwrap();
+        db.with_engine(|engine| {
+            engine.conn().execute_batch("INSERT INTO _meta_datasets(id,name,source_type,row_count,col_count) VALUES ('table','Table','manual',0,1)")?;
+            Ok(())
+        }).unwrap();
+        let link = json!({
+            "version":1,"name":"Saved SQL","username":"reader","importedGeneration":0,
+            "definition":{"connector":"postgresql","host":"unreachable.invalid","port":1,"database":"data","authenticationType":"usernamePassword","tlsMode":"disabled","connectTimeoutSeconds":1},
+            "object":{"catalog":"data","schema":"public","name":"original","objectType":"table",
+                "selection":{"columns":["id"],"filters":[],"customQuery":{"version":1,"sql":"SELECT $1::bigint AS id","parameters":[{"type":"int8","value":"9007199254740993"}]}}}
+        });
+        let patch = |expected_revision, value| ProjectRecordPatch {
+            settings: vec![ProjectSettingWrite { key:"datalink:table".into(), expected_revision, value }],
+            ..Default::default()
+        };
+        commit(&db, "save-query", &patch(None, link.clone())).unwrap();
+        assert!(commit(&db, "stale-query", &patch(None, link.clone())).is_err());
+        let mut invalid = link.clone();
+        invalid["object"]["selection"]["customQuery"]["sql"] = json!("DELETE FROM private RETURNING *");
+        assert!(matches!(commit(&db, "invalid-query", &patch(Some(1), invalid)), Err(AppError::InvalidParam(_))));
+        assert_eq!(db.committed_revision().unwrap(), 1);
+        db.shutdown().unwrap();
+        let reopened = ProjectDatabase::open(&path, true).unwrap();
+        let stored = reopened.with_reader(reopened.epoch(), |engine| ProjectCatalog::new(engine).get_setting("datalink:table")).unwrap();
+        assert_eq!(stored, Some((1, link)));
+    }
+
+    #[test]
     fn project_catalog_data_link_drafts_round_trip_incomplete_input() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("datalink.spprj");
@@ -758,6 +793,8 @@ struct DataLinkDraft {
 #[derive(serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DataLinkObjectDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    custom_query_draft: Option<crate::models::data_link::PostgresQueryDefinition>,
     #[serde(skip_serializing_if = "Option::is_none")]
     selected: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -1,6 +1,7 @@
 mod connector;
 mod mysql_connector;
 mod postgres_connector;
+pub mod postgres_query;
 mod server_connector;
 mod sqlite_connector;
 

@@ -2,6 +2,129 @@ import { expect, test } from "@playwright/experimental-ct-react";
 
 import { DataLinkHarness } from "./DataLinkHarness";
 
+test("SQL edits preserve the builder and require an explicit preview", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness />);
+  await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
+  await component.getByRole("button", { name: "Connect", exact: true }).click();
+  await component.getByRole("checkbox", { name: "Select orders", exact: true }).check();
+  await component.getByRole("button", { name: "Add filter", exact: true }).click();
+  await component.getByLabel("Filter value", { exact: true }).fill("40");
+  await component.getByRole("button", { name: "Show generated SQL", exact: true }).click();
+  await expect(component.getByLabel("Generated PostgreSQL SQL", { exact: true })).toContainText('SELECT "order_id"');
+  await expect(component.getByText("Preview-only wrapper", { exact: true })).toBeVisible();
+  await component.getByLabel("Use custom SQL", { exact: true }).check();
+  await component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true }).fill("SELECT $1::bigint AS order_id");
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+  await component.getByRole("button", { name: "Add parameter", exact: true }).click();
+  await component.getByLabel("Parameter 1 type").selectOption("int8");
+  await component.getByLabel("Parameter 1 value").fill("9007199254740993");
+  await component.getByRole("button", { name: "Validate SQL", exact: true }).click();
+  await expect(component.getByText("SQL is valid. No query was executed.", { exact: true })).toBeVisible();
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+  const importButton = component.getByRole("button", { name: "Import selected (1)", exact: true });
+  await expect(importButton).toBeDisabled();
+  await component.getByRole("button", { name: "Preview selected data", exact: true }).click();
+  await expect(importButton).toBeEnabled();
+  await expect(component.getByLabel("Preview selection")).toContainText('"parameters":[{"type":"int8","value":"9007199254740993"}]');
+  await component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true }).fill("SELECT 2 AS order_id");
+  await expect(importButton).toBeDisabled();
+  await component.getByLabel("Use custom SQL", { exact: true }).uncheck();
+  await expect(component.getByLabel("Filter value", { exact: true })).toHaveValue("40");
+});
+
+test("invalid saved SQL keeps the edit and reports failure without saving", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness saved={{ ...saved, refresh: false }} />);
+  await component.getByLabel("Use custom SQL", { exact: true }).check();
+  const editor = component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true });
+  await editor.fill("DELETE FROM private");
+  await component.getByRole("button", { name: "Save DataLink", exact: true }).click();
+  await expect(component.getByRole("alert")).toContainText("Invalid PostgreSQL query syntax");
+  await expect(editor).toHaveValue("DELETE FROM private");
+  await expect(component.getByLabel("Saved link")).toBeEmpty();
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+});
+
+test("workspace restores custom SQL and its inactive draft across view switches", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness workspace />);
+  const connect = async () => {
+    await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
+    await component.getByRole("button", { name: "Connect", exact: true }).click();
+  };
+  await connect();
+  await component.getByLabel("Use custom SQL", { exact: true }).check();
+  await component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true }).fill("SELECT 17 AS id");
+  await component.getByLabel("Use custom SQL", { exact: true }).uncheck();
+  const switchView = component.getByRole("button", { name: "Switch workspace view" });
+  await switchView.click();
+  await switchView.click();
+  await connect();
+  await expect(component.getByLabel("Use custom SQL", { exact: true })).not.toBeChecked();
+  await component.getByLabel("Use custom SQL", { exact: true }).check();
+  await expect(component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true })).toHaveValue("SELECT 17 AS id");
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+});
+
+test("saved custom SQL can be validated and saved without connecting or executing", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness saved={{ ...saved, refresh: false }} />);
+  await component.getByLabel("Use custom SQL", { exact: true }).check();
+  await component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true }).fill("SELECT 7 AS order_id");
+  await component.getByRole("button", { name: "Save DataLink", exact: true }).click();
+  await expect(component.getByLabel("Saved link")).toContainText('"customQuery":{"version":1,"sql":"SELECT 7 AS order_id","parameters":[]}');
+  await expect(component.getByLabel("Connection calls")).toHaveText("0");
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+});
+
+test("toggling custom SQL preserves a disconnected legacy all-column link", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness saved={{ ...saved, refresh: false }} />);
+  await component.getByLabel("Use custom SQL", { exact: true }).check();
+  await component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true }).fill("SELECT 7 AS order_id");
+  await component.getByLabel("Use custom SQL", { exact: true }).uncheck();
+  await component.getByRole("button", { name: "Save DataLink", exact: true }).click();
+  await expect(component.getByLabel("Saved link")).not.toBeEmpty();
+  await expect(component.getByLabel("Saved link")).not.toContainText('"selection"');
+  await expect(component.getByLabel("Connection calls")).toHaveText("0");
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+});
+
+test("disabling saved custom SQL persists the retained builder without executing", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness saved={{
+    ...saved, refresh: false, link: {
+      ...saved.link, object: {
+        ...saved.link.object, selection: {
+          columns: ["order_id"], filters: [{ column: "order_id", operator: "atLeast", value: "40" }],
+          customQuery: { version: 1, sql: "SELECT 7 AS order_id", parameters: [] },
+        },
+      },
+    },
+  }} />);
+  await component.getByLabel("Use custom SQL", { exact: true }).uncheck();
+  await component.getByRole("button", { name: "Save DataLink", exact: true }).click();
+  await expect(component.getByLabel("Saved link")).toContainText('"filters":[{"column":"order_id","operator":"atLeast","value":"40"}]');
+  await expect(component.getByLabel("Saved link")).not.toContainText('"customQuery"');
+  await expect(component.getByLabel("Connection calls")).toHaveText("0");
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+});
+
+for (const language of ["en", "zh-CN"]) {
+  test(`custom SQL remains usable in a constrained ${language} view`, async ({ mount, page }, testInfo) => {
+    await page.setViewportSize({ width: 560, height: 600 });
+    const component = await mount(<DataLinkHarness language={language} saved={{ ...saved, refresh: false }} />);
+    if (language === "en") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await component.getByLabel(language === "en" ? "Use custom SQL" : "使用自定义 SQL", { exact: true }).check();
+    const sql = component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true });
+    await sql.fill("SELECT 'A long but readable result value' AS measurement_name");
+    await sql.scrollIntoViewIfNeeded();
+    await expect(sql).toBeInViewport();
+    const bounds = await sql.boundingBox();
+    expect(bounds!.width).toBeGreaterThan(150);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(560);
+    const inputBackground = await component.locator(".postgres-connection-grid select").first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    await expect(sql).toHaveCSS("background-color", inputBackground);
+    await page.screenshot({ path: testInfo.outputPath(`sql-${language}.png`) });
+  });
+}
+
 test("previews and imports the same PostgreSQL selection", async ({ mount }) => {
   const component = await mount(<DataLinkHarness />);
   await expect(component.getByText("PostgreSQL", { exact: true })).toBeVisible();

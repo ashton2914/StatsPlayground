@@ -8,6 +8,8 @@ import type {
   ConnectionDefinition,
   ImportSummary,
   PreviewResult,
+  PostgresQueryDefinition,
+  PostgresQueryDescription,
   SourceColumn,
   SourceObject,
   SourceObjectRef,
@@ -15,6 +17,12 @@ import type {
 } from "@/types/dataLink";
 
 export const dataLinkService = {
+  validatePostgresQuery: (query: PostgresQueryDefinition) =>
+    invoke<PostgresQueryDefinition>("validate_postgres_query", { query }),
+
+  describePostgresQuery: (definition: ConnectionDefinition, credentials: ConnectionCredentials, object: SourceObjectRef, limit = 100) =>
+    invoke<PostgresQueryDescription>("describe_postgres_query", { definition, credentials, object, limit }),
+
   testServerConnection: (definition: ConnectionDefinition, credentials: ConnectionCredentials) =>
     invoke<void>("test_server_connection", { definition, credentials }),
 

@@ -1,4 +1,22 @@
 {
+  "postgresSql": {
+    "title": "PostgreSQL 查詢",
+    "showGenerated": "顯示產生的 SQL",
+    "generated": "產生的 PostgreSQL SQL",
+    "parameters": "綁定參數（依佔位符順序）",
+    "previewWrapper": "僅用於預覽的包裝查詢",
+    "previewLimit": "預覽最多傳回 {{limit}} 列。${{parameter}} 是綁定的 int8 擷取上限 {{fetch}}（多取一列判斷是否截斷），不會儲存至來源查詢。",
+    "useCustom": "使用自訂 SQL",
+    "sql": "PostgreSQL SQL",
+    "editNote": "僅允許一個唯讀查詢。使用 $1、$2 等佔位符與下方的型別參數。編輯、驗證和儲存不會執行查詢。原建構器選擇會保留。",
+    "parameterType": "參數 {{index}} 型別",
+    "parameterValue": "參數 {{index}} 值",
+    "removeParameter": "移除參數 {{index}}",
+    "addParameter": "新增參數",
+    "validate": "驗證 SQL",
+    "valid": "SQL 有效。未執行查詢。",
+    "validationFailed": "SQL 驗證失敗。"
+  },
   "postgresJoins": {
     "title": "資料表聯結",
     "add": "新增聯結",

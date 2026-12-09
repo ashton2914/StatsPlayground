@@ -37,6 +37,11 @@ const requiredLocaleKeys = [
   "menu.dataLink",
   "dataLink.connector",
   ...[
+    "title", "showGenerated", "generated", "parameters", "previewWrapper", "previewLimit",
+    "useCustom", "sql", "editNote", "parameterType", "parameterValue", "removeParameter",
+    "addParameter", "validate", "valid", "validationFailed",
+  ].map((key) => `postgresSql.${key}`),
+  ...[
     "selectAll", "selectObject", "queue", "targetFor", "nameConflict", "pending",
     "importing", "completed", "failed", "progress", "selected", "stopping", "stop",
     "close", "importSelected",
@@ -69,6 +74,6 @@ const selectionPanel = dialogSource.slice(
   dialogSource.indexOf("const targetNameField ="),
 );
 assert.match(selectionPanel, /<PostgresJoinEditor/, "workspace and dialog must share the JOIN editor in the selection panel");
-assert.match(selectionPanel, /disabled=\{!hasProjectedColumns \|\| hasIncompleteJoin\}/, "both layouts must guard incomplete joins and support joined-only output");
+assert.match(selectionPanel, /!selection\.customQuery && \(!hasProjectedColumns \|\| hasIncompleteJoin\)/, "both layouts must guard builder joins and allow independent custom SQL");
 
 console.log("workspace DataLink contract passed");

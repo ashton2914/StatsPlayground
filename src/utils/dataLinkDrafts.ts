@@ -1,4 +1,4 @@
-import type { PostgresSelection, TlsMode } from "@/types/dataLink";
+import type { PostgresQueryDefinition, PostgresSelection, TlsMode } from "@/types/dataLink";
 import { createServerConnectionDefinition } from "./serverConnectionDefaults";
 
 export const DATA_LINK_DRAFTS_SETTING = "dataLinkDrafts";
@@ -7,6 +7,7 @@ export interface DataLinkObjectDraft {
   selected?: boolean;
   targetName?: string;
   selection?: PostgresSelection;
+  customQueryDraft?: PostgresQueryDefinition;
 }
 
 export interface DataLinkDraft {

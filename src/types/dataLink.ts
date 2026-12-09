@@ -32,9 +32,29 @@ export interface ConnectionCredentials {
 export type SourceObjectType = "table" | "view";
 
 export interface PostgresSelection {
+  customQuery?: PostgresQueryDefinition;
   columns: string[];
   filters: PostgresFilter[];
   joinPlan?: { version: 1; joins: PostgresJoin[] };
+}
+
+export interface PostgresQueryParameter {
+  type: "text" | "int8" | "float8" | "bool";
+  value: string | null;
+}
+
+export interface PostgresQueryDefinition {
+  version: 1;
+  sql: string;
+  parameters: PostgresQueryParameter[];
+}
+
+export interface PostgresQueryDescription {
+  sql: string;
+  parameters: PostgresQueryParameter[];
+  previewSql: string;
+  previewLimit: number;
+  previewFetchLimit: number;
 }
 
 export interface PostgresFilter {

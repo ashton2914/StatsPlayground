@@ -1,4 +1,5 @@
 import {registerTableGroupCommands} from "./tableGroupCommands";
+import { createDataLinkCommandHandlers, type DataLinkCommandDependencies } from "./dataLinkCommands";
 import {prepareNativeDocumentAccess} from "@/projectPersistence/catalogAccess";
 import {extractReportDependencies} from "@/utils/reportParser";
 import {
@@ -36,6 +37,7 @@ import type {
 } from "@/applicationCommands/types";
 
 export interface ApplicationRuntimeDependencies {
+  dataLink?: Partial<DataLinkCommandDependencies>;
   initialRevision?: number;
   policy?: CommandPolicy;
   revision?: {
@@ -110,6 +112,18 @@ export function createApplicationRuntime(
   });
 
   registerTableGroupCommands(runtime);
+  const dataLinkHandlers = createDataLinkCommandHandlers({
+    getProjectRevision: dependencies.revision?.get ?? (() => useProjectStore.getState().projectRevision),
+    ...dependencies.dataLink,
+  });
+  runtime.register("dataLink.get", async (input, context) => ({
+    changed: false,
+    data: await dataLinkHandlers.get(input, context),
+  }), { mode: "read", risk: "low" });
+  runtime.register("dataLink.update", async (input, context) => ({
+    changed: true,
+    data: await dataLinkHandlers.update(input, context),
+  }), { mode: "mutation", risk: "low" });
   const projectHandlers = createProjectCommandHandlers({
     flushPendingHistory: drainPendingEffects,
     ...dependencies.project,

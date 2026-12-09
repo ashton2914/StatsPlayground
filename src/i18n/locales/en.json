@@ -1,4 +1,22 @@
 {
+  "postgresSql": {
+    "title": "PostgreSQL query",
+    "showGenerated": "Show generated SQL",
+    "generated": "Generated PostgreSQL SQL",
+    "parameters": "Bound parameters (in placeholder order)",
+    "previewWrapper": "Preview-only wrapper",
+    "previewLimit": "Preview returns at most {{limit}} rows. ${{parameter}} is a bound int8 fetch limit of {{fetch}} (one extra row detects truncation); it is not saved in the source query.",
+    "useCustom": "Use custom SQL",
+    "sql": "PostgreSQL SQL",
+    "editNote": "One read-only query. Use $1, $2, … with typed parameters below. Editing, validating and saving do not execute the query. The original builder selection is retained.",
+    "parameterType": "Parameter {{index}} type",
+    "parameterValue": "Parameter {{index}} value",
+    "removeParameter": "Remove parameter {{index}}",
+    "addParameter": "Add parameter",
+    "validate": "Validate SQL",
+    "valid": "SQL is valid. No query was executed.",
+    "validationFailed": "SQL validation failed."
+  },
   "postgresJoins": {
     "title": "Table joins",
     "add": "Add join",

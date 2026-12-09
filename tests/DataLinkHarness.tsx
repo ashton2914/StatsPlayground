@@ -12,6 +12,9 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
   const [request, setRequest] = useState("");
   const [closed, setClosed] = useState(false);
   const [connectionCalls, setConnectionCalls] = useState(0);
+  const [previewCalls, setPreviewCalls] = useState(0);
+  const [previewSelection, setPreviewSelection] = useState("");
+  const [savedLink, setSavedLink] = useState("");
 
   useEffect(() => {
     const previousLanguage = i18n.resolvedLanguage ?? i18n.language;
@@ -19,6 +22,8 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     const previousGetSchema = dataLinkService.getServerSchema;
     const previousPreviewObject = dataLinkService.previewServerObject;
     const previousImport = dataLinkService.importServerSnapshot;
+    const previousValidate = dataLinkService.validatePostgresQuery;
+    const previousDescribe = dataLinkService.describePostgresQuery;
     let active = true;
 
     dataLinkService.importServerSnapshot = async (_, __, object, target, options) => {
@@ -43,12 +48,24 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       scale: null,
     }));
     dataLinkService.getServerSchema = async () => columns;
-    dataLinkService.previewServerObject = async () => ({
+    dataLinkService.validatePostgresQuery = async (query) => {
+      if (!query.sql.trim().startsWith("SELECT")) throw "Invalid PostgreSQL query syntax";
+      return query;
+    };
+    dataLinkService.describePostgresQuery = async (_, __, object) => ({
+      sql: `SELECT "order_id" FROM "public"."${object.name}"`,
+      parameters: [], previewSql: "SELECT ... LIMIT $1", previewLimit: 100, previewFetchLimit: 101,
+    });
+    dataLinkService.previewServerObject = async (_, __, object) => {
+      setPreviewCalls((count) => count + 1);
+      setPreviewSelection(JSON.stringify(object.selection));
+      return ({
       objectName: "orders",
       columns,
       rows: Array.from({ length: wide ? 100 : 1 }, () => columns.map(() => 42)),
       truncated: false,
-    });
+      });
+    };
 
     void i18n.changeLanguage(language).then(() => {
       if (active) setReady(true);
@@ -60,6 +77,8 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       dataLinkService.getServerSchema = previousGetSchema;
       dataLinkService.previewServerObject = previousPreviewObject;
       dataLinkService.importServerSnapshot = previousImport;
+      dataLinkService.validatePostgresQuery = previousValidate;
+      dataLinkService.describePostgresQuery = previousDescribe;
       void i18n.changeLanguage(previousLanguage);
     };
   }, [language, wide]);
@@ -70,6 +89,9 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     <>
     <output aria-label="Imported selection">{importedSelection}</output>
     <output aria-label="Connection calls">{connectionCalls}</output>
+    <output aria-label="Preview calls">{previewCalls}</output>
+    <output aria-label="Preview selection">{previewSelection}</output>
+    <output aria-label="Saved link">{savedLink}</output>
     <output aria-label="Import request">{request}</output>
     {workspace && <button onClick={() => setClosed(!closed)}>Switch workspace view</button>}
     {!closed && <PostgresDataLinkDialog
@@ -77,6 +99,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       draftName={workspace ? "DataLink 1" : undefined}
       onDraftChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       saved={saved}
+      onSaveLink={async (link) => { setSavedLink(JSON.stringify(link)); }}
       existingDatasetNames={saved ? [saved.tableName] : []}
       onClose={() => setClosed(true)}
       onImported={async () => {}}

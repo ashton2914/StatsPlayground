@@ -1,4 +1,22 @@
 {
+  "postgresSql": {
+    "title": "PostgreSQL 查询",
+    "showGenerated": "显示生成的 SQL",
+    "generated": "生成的 PostgreSQL SQL",
+    "parameters": "绑定参数（按占位符顺序）",
+    "previewWrapper": "仅用于预览的包装查询",
+    "previewLimit": "预览最多返回 {{limit}} 行。${{parameter}} 是绑定的 int8 获取上限 {{fetch}}（多取一行判断是否截断），不会保存到源查询。",
+    "useCustom": "使用自定义 SQL",
+    "sql": "PostgreSQL SQL",
+    "editNote": "仅允许一条只读查询。使用 $1、$2 等占位符和下方的类型化参数。编辑、验证和保存不会执行查询。原构建器选择会保留。",
+    "parameterType": "参数 {{index}} 类型",
+    "parameterValue": "参数 {{index}} 值",
+    "removeParameter": "移除参数 {{index}}",
+    "addParameter": "添加参数",
+    "validate": "验证 SQL",
+    "valid": "SQL 有效。未执行查询。",
+    "validationFailed": "SQL 验证失败。"
+  },
   "postgresJoins": {
     "title": "表连接",
     "add": "添加连接",

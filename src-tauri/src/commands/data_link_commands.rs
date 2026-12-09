@@ -350,6 +350,31 @@ fn server_worker_error() -> DataLinkError {
     )
 }
 
+#[tauri::command]
+pub fn validate_postgres_query(
+    query: crate::models::data_link::PostgresQueryDefinition,
+) -> Result<crate::models::data_link::PostgresQueryDefinition, DataLinkError> {
+    let log = OperationLog::start("datalink", "validate_query", "postgresql");
+    let result = DataLinkService::validate_postgres_query(query);
+    log.finish(result.as_ref().err().map(data_link_error_category));
+    result
+}
+
+#[tauri::command(async)]
+pub async fn describe_postgres_query(
+    definition: ConnectionDefinition,
+    credentials: ConnectionCredentials,
+    object: SourceObjectRef,
+    limit: usize,
+) -> Result<crate::models::data_link::PostgresQueryDescription, DataLinkError> {
+    let log = OperationLog::start("datalink", "describe_query", "postgresql");
+    let result = tokio::task::spawn_blocking(move || {
+        DataLinkService::describe_postgres_query(definition, credentials, object, limit)
+    }).await.unwrap_or_else(|_| Err(server_worker_error()));
+    log.finish(result.as_ref().err().map(data_link_error_category));
+    result
+}
+
 #[tauri::command(async)]
 pub async fn test_postgres_connection(
     definition: ConnectionDefinition,
