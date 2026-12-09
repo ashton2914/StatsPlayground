@@ -509,6 +509,16 @@ export function Workspace() {
     }
   };
 
+  const deleteDataLinkDraft = (id: string) => {
+    if (readOnly || catalogEpoch === null || !dataLinkDrafts.some((draft) => draft.id === id)) return;
+    try {
+      changeDataLinkDrafts(catalogEpoch, (items) => items.filter((draft) => draft.id !== id));
+      setActiveDataLinkId((activeId) => activeId === id ? null : activeId);
+    } catch (error) {
+      alert(String(error));
+    }
+  };
+
   const [savedDataLink, setSavedDataLink] = useState<(OpenSavedDataLink & { epoch: number }) | null>(null);
   const openSavedDataLink = async (tableId: string, refresh: boolean) => {
     const owner = useProjectStore.getState().persistence;
@@ -596,6 +606,7 @@ export function Workspace() {
    *  whitespace below the tree (which lets the user create a root folder). */
   type CtxMenu =
     | { kind: "table"; id: string; x: number; y: number }
+    | { kind: "dataLinkDraft"; id: string; x: number; y: number }
     | { kind: "tableTransform"; id: string; x: number; y: number }
     | { kind: "graph"; id: string; x: number; y: number }
     | { kind: "graphNew"; id: string; x: number; y: number }
@@ -3208,6 +3219,11 @@ export function Workspace() {
                     key={id}
                     type="button"
                     className={`dataset-item datalink-directory-item${activeDataLinkId === id ? " active" : ""}`}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setCtxMenu({ kind: "dataLinkDraft", id, x: event.clientX, y: event.clientY });
+                    }}
                     aria-pressed={activeDataLinkId === id}
                     onClick={() => void selectDataLinkDraft(id).catch((error) => alert(String(error)))}
                   >
@@ -3834,6 +3850,17 @@ export function Workspace() {
           style={{ left: ctxMenu.x, top: ctxMenu.y }}
           onMouseDown={(e) => e.stopPropagation()}
         >
+          {ctxMenu.kind === "dataLinkDraft" && (
+            <div
+              className={`sp-ctx-item sp-ctx-danger${readOnly ? " sp-ctx-item-disabled" : ""}`}
+              onClick={readOnly ? undefined : () => {
+                setCtxMenu(null);
+                deleteDataLinkDraft(ctxMenu.id);
+              }}
+            >
+              {t("common.delete")}
+            </div>
+          )}
           {ctxMenu.kind === "table" && (() => {
             const id = ctxMenu.id;
             const ds = datasets.find((d) => d.id === id)??tableTopology?.tables.find(t=>t.id===id);
