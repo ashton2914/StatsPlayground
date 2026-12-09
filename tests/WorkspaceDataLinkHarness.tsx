@@ -7,6 +7,7 @@ import { createProjectPersistenceCoordinator } from "../src/projectPersistence/c
 import { installProjectRecordMutationSink } from "../src/projectPersistence/recordMutations";
 import { useProjectCatalogStore } from "../src/stores/useProjectCatalogStore";
 import { useProjectStore } from "../src/stores/useProjectStore";
+import { useWorkspaceSelectionStore } from "../src/stores/useWorkspaceSelectionStore";
 import { createDataLinkDraft, DATA_LINK_DRAFTS_SETTING } from "../src/utils/dataLinkDrafts";
 
 export function WorkspaceDataLinkHarness({ readOnly = false }: { readOnly?: boolean }) {
@@ -15,6 +16,7 @@ export function WorkspaceDataLinkHarness({ readOnly = false }: { readOnly?: bool
   useEffect(() => {
     const project = useProjectStore.getState();
     const catalog = useProjectCatalogStore.getState();
+    const selection = useWorkspaceSelectionStore.getState().selection;
     const epoch = 1;
     const key = DATA_LINK_DRAFTS_SETTING;
     const drafts = JSON.parse(sessionStorage.getItem(key) ?? "null") ?? (readOnly ? [createDataLinkDraft("first"), createDataLinkDraft("second")] : []);
@@ -52,9 +54,15 @@ export function WorkspaceDataLinkHarness({ readOnly = false }: { readOnly?: bool
       project.installPersistence(null);
       useProjectStore.setState(project, true);
       useProjectCatalogStore.setState(catalog, true);
+      useWorkspaceSelectionStore.getState().load(selection);
       clearMocks();
     };
   }, [readOnly]);
 
-  return ready ? <Workspace /> : null;
+  return ready ? <>
+    <button type="button" onClick={() => useWorkspaceSelectionStore.getState().activate("tabulate", "fixture-tabulate")}>
+      Activate downstream document
+    </button>
+    <Workspace />
+  </> : null;
 }

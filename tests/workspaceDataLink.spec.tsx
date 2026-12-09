@@ -37,3 +37,16 @@ test("a read-only project disables deletion in the DataLink draft menu", async (
   await action.dispatchEvent("click");
   await expect(workspace.getByRole("button", { name: /^DataLink \d+$/ })).toHaveCount(2);
 });
+
+test("opening a downstream document clears the active DataLink", async ({ mount, page }) => {
+  await page.evaluate(() => sessionStorage.clear());
+  const workspace = await mount(<WorkspaceDataLinkHarness />);
+  await workspace.getByRole("button", { name: "File", exact: true }).click();
+  await workspace.getByText("DataLink...", { exact: true }).click();
+  const dataLink = workspace.getByRole("button", { name: "DataLink 1", exact: true });
+  await expect(dataLink).toHaveAttribute("aria-pressed", "true");
+  await expect(workspace.getByRole("heading", { name: "DataLink 1", exact: true })).toBeVisible();
+  await workspace.getByRole("button", { name: "Activate downstream document" }).click();
+  await expect(dataLink).toHaveAttribute("aria-pressed", "false");
+  await expect(workspace.getByRole("heading", { name: "DataLink 1", exact: true })).toHaveCount(0);
+});

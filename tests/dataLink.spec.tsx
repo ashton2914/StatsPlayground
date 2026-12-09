@@ -105,9 +105,10 @@ test("modified DataLink requires a deliberate choice and cancel leaves the table
 });
 
 test("reimport to a new table preserves the modified table", async ({ mount }) => {
-  const component = await mount(<DataLinkHarness saved={saved} />);
+  const component = await mount(<DataLinkHarness saved={saved} downstreamProblems={[]} />);
   await component.getByLabel("Password").fill("temporary-secret");
   await component.getByRole("button", { name: "Import into a new table" }).click();
+  await expect(component.getByLabel("Downstream table")).toBeEmpty();
   await expect(component.getByLabel("Import request")).toHaveText('{"target":"Local data_2","options":{"linkName":"Local data_2"}}');
 });
 
@@ -118,6 +119,17 @@ test("confirmed reimport carries the observed table and DataLink revisions", asy
   await expect(component.getByLabel("Import request")).toHaveText(
     '{"target":"Local data","options":{"linkName":"Source A","refresh":{"tableId":"table-a","expectedRevision":2,"expectedGeneration":4,"replaceModified":true}}}',
   );
+});
+
+test("refresh reports downstream problems after replacing the source without offering a second replacement", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness saved={saved} downstreamProblems={["Stack: output was edited"]} />);
+  await component.getByLabel("Password").fill("temporary-secret");
+  await component.getByRole("button", { name: "Replace current table" }).click();
+  await expect(component.getByLabel("Downstream table")).toHaveText("table-a");
+  await expect(component.getByText("Stack: output was edited")).toBeVisible();
+  await expect(component.getByText("The table was updated. Some downstream work did not complete.")).toBeVisible();
+  await expect(component.getByRole("button", { name: "Replace current table" })).toHaveCount(0);
+  await expect(component.getByRole("button", { name: "Close" })).toBeEnabled();
 });
 
 for (const viewport of [{ width: 1100, height: 700 }, { width: 820, height: 540 }, { width: 560, height: 600 }]) {

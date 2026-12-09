@@ -253,6 +253,9 @@
     }
   },
   "postgresDataLink": {
+    "refreshDownstreamNote": "Cập nhật bảng hiện có sẽ chạy các phép biến đổi phụ thuộc. Các chế độ xem trực tiếp đọc bảng đã cập nhật.",
+    "refreshPartial": "Đã cập nhật bảng. Một số bước phía sau chưa hoàn tất.",
+    "refreshingDownstream": "Đang cập nhật các bước phía sau…",
     "draftTitle": "DataLink {{number}}",
     "draftCredentialsNote": "Mật khẩu chỉ được giữ khi DataLink này đang mở.",
     "title": "Liên kết dữ liệu PostgreSQL",
@@ -419,6 +422,16 @@
     "noLineage": "Chưa có dòng dữ liệu quy trình."
   },
   "workspace": {
+    "contentOutputEdited": "Đầu ra đã thay đổi kể từ lần chạy trước. Các chỉnh sửa được giữ lại.",
+    "contentRefreshSaveBlocked": "Hãy xử lý lỗi lưu dự án trước khi chạy tiếp.",
+    "contentRefreshBranch": "Làm mới bảng và các bước phía sau",
+    "contentSource": "Nguồn: {{name}}",
+    "contentOtherInputs": "Cũng dùng",
+    "contentRefreshChanged": "Dự án hoặc quan hệ phụ thuộc đã thay đổi. Mở lại bảng rồi thử lại.",
+    "contentRefreshInvalid": "Quan hệ phụ thuộc phía sau không hợp lệ.",
+    "contentRefreshFailed": "Phép biến đổi chưa hoàn tất.",
+    "contentRefreshComplete": "Đã cập nhật {{count}} phép biến đổi phía sau.",
+    "contentRefreshSkipped": "Đã bỏ qua {{name}} vì một đầu vào cập nhật thất bại.",
     "destinationPublished": "Bản sao đã được ghi vào vị trí đích.",
     "content": "Nội dung",
     "datasourceLabel": "Nguồn: {{name}}",

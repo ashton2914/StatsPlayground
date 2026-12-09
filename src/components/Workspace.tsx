@@ -1,6 +1,7 @@
 import { emitProjectRecordMutation } from "@/projectPersistence/recordMutations";
 import { createDataLinkDraft, DATA_LINK_DRAFTS_SETTING, type DataLinkDraft } from "@/utils/dataLinkDrafts";
 import {TableDirectory} from "./directory/TableDirectory";
+import {planContentRefresh, runContentRefresh} from "./directory/contentRefresh";
 import {buildTableDirectory,groupDragPayload} from "./directory/tableDirectoryModel";
 import {readProjectTopology,moveTableGroup,copyTableGroup,exportTableGroup,importTableGroup,previewTableAction} from "@/projectPersistence/tableGroups";
 import {mutateGroupFolder} from "@/projectPersistence/groupFolders";
@@ -471,10 +472,15 @@ export function Workspace() {
   const dataLinkDrafts = localDataLinkDrafts?.epoch === catalogEpoch
     ? localDataLinkDrafts.items
     : (draftSetting?.record?.value as DataLinkDraft[] | undefined) ?? [];
-  const dataLinkSources = dataLinkDrafts.map(({ id }, index) => ({
+  const dataLinkSources = useMemo(() => dataLinkDrafts.map(({ id }, index) => ({
     id, name: t("postgresDataLink.draftTitle", { number: index + 1 }),
-  }));
-  const activeDataLinkDraft = dataLinkDrafts.find(({ id }) => id === activeDataLinkId);
+  })), [dataLinkDrafts, t]);
+  const [contentCollapseVersion, setContentCollapseVersion] = useState(0);
+  const hasActiveDocument = Boolean(activeGraphBuilderNewId || Object.values(workspaceSelection).some(Boolean));
+  const activeDataLinkDraft = hasActiveDocument ? undefined : dataLinkDrafts.find(({ id }) => id === activeDataLinkId);
+  useEffect(() => {
+    if (hasActiveDocument) setActiveDataLinkId(null);
+  }, [hasActiveDocument]);
 
   useEffect(() => {
     if (!persistence || catalogEpoch !== persistence.snapshot().epoch) return;
@@ -2561,13 +2567,13 @@ export function Workspace() {
     <button
       key={id}
       type="button"
-      className={`dataset-item datalink-directory-item${activeDataLinkId === id ? " active" : ""}`}
+      className={`dataset-item datalink-directory-item${activeDataLinkDraft?.id === id ? " active" : ""}`}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
         setCtxMenu({ kind: "dataLinkDraft", id, x: event.clientX, y: event.clientY });
       }}
-      aria-pressed={activeDataLinkId === id}
+      aria-pressed={activeDataLinkDraft?.id === id}
       onClick={() => void selectDataLinkDraft(id).catch((error) => alert(String(error)))}
     >
       <i className="ds-icon fa-solid fa-database" aria-hidden="true" />
@@ -2656,7 +2662,9 @@ export function Workspace() {
       onContextMenu={(kind,id,event)=>{event.preventDefault();event.stopPropagation();void readNativeProjectDirectory().catch(error=>alert(String(error)));setCtxMenu({kind:kind==='transform'?'tableTransform':kind as 'table',id,x:event.clientX,y:event.clientY});}}
       onOpenDataLink={(id,refresh)=>void openSavedDataLink(id,refresh)}
       dataLinkSources={dataLinkSources} renderDataLinkSource={renderDataLinkSource}
-      dataLinkLabels={{import:t('postgresDataLink.reimport',{defaultValue:'Reimport DataLink'}),open:t('postgresDataLink.openLink',{defaultValue:'Open DataLink'})}}
+      collapseVersion={contentCollapseVersion}
+      onActivateDataLink={(id)=>void selectDataLinkDraft(id).catch((error)=>alert(String(error)))}
+      dataLinkLabels={{import:t('workspace.contentRefreshBranch')}}
       onRename={async(id,name)=>{const error=validateNativeGraphBasename(name);if(error)throw new Error(invalidProjectNameMessage(error));await readNativeProjectDirectory();await renameProjectDirectoryDocument(id,name,tableDirectory.epoch);}}
       renameRequest={renamingId?{id:renamingId,name:renameValue}:null} onRenameEnd={()=>setRenamingId(null)}
       onDragStart={handleDragStart}/>);
@@ -2979,6 +2987,54 @@ export function Workspace() {
     return out;
   };
 
+  const refreshContentDownstream = async (tableId: string) => {
+    const owner = useProjectStore.getState().persistence;
+    const isCurrent = () => Boolean(owner && useProjectStore.getState().persistence === owner
+      && !useProjectStore.getState().readOnly);
+    if (!owner || !isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
+    const topology = await readProjectTopology();
+    if (!isCurrent() || topology.epoch !== owner.snapshot().epoch || !topology.tables.some(({ id }) => id === tableId)) {
+      throw new Error(t("workspace.contentRefreshChanged"));
+    }
+    const plan = planContentRefresh(topology, tableId);
+    if (!plan.isValid) throw new Error(t("workspace.contentRefreshInvalid"));
+    const result = await runContentRefresh(plan, async (step) => {
+      if (owner.snapshot().status === "error") throw new Error(t("workspace.contentRefreshSaveBlocked"));
+      const catalog = useProjectCatalogStore.getState();
+      await Promise.all([
+        prepareNativeDocumentAccess({ documentIds: [step.id] }),
+        catalog.ensureSetting(`transformBinding:${step.id}`, true),
+        catalog.ensureSetting("lineage", true),
+      ]);
+      if (!isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
+      const store = useTableTransformStore.getState();
+      const definition = store.definitions.find(({ id }) => id === step.id);
+      const binding = store.bindings.find(({ definitionId }) => definitionId === step.id);
+      if (definition?.output.tableDocumentId !== step.outputTableId
+        || binding?.inputs.length !== step.inputs.length
+        || !step.inputs.every(({ role, tableId: inputId }) => binding.inputs.some((input) =>
+          input.role === role && input.tableDocumentId === inputId))) {
+        throw new Error(t("workspace.contentRefreshChanged"));
+      }
+      const { data } = await applicationRuntime.execute({
+        type: "tableTransform.run", input: { transformId: step.id, preserveOutputEdits: true },
+      }, { kind: "ui" });
+      if (data.execution.status !== "succeeded" || !data.execution.output) {
+        throw new Error(data.execution.error ?? t("workspace.contentRefreshFailed"));
+      }
+    }, isCurrent);
+    if (!isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
+    await refreshDatasets();
+    if (!isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
+    invalidateData();
+    if (result.issues.length === 0 && result.completed > 0) {
+      showToast(t("workspace.contentRefreshComplete", { count: result.completed }), 3600);
+    }
+    return result.issues.map(({ name, error }) => error
+      ? `${name} · ${error instanceof Error ? error.message : String(error)}`
+      : t("workspace.contentRefreshSkipped", { name }));
+  };
+
   const renderPostgresDataLink = (draft?: DataLinkDraft) => (
     <PostgresDataLinkDialog
       key={draft ? draft.id : savedDataLink ? `${savedDataLink.epoch}:${savedDataLink.tableId}:${savedDataLink.refresh}` : "new-datalink"}
@@ -3002,6 +3058,10 @@ export function Workspace() {
         } });
         setTopologyRetry((value) => value + 1);
       }}
+      onRefreshDownstream={persistence ? async (tableId) => {
+        if (useProjectStore.getState().persistence !== persistence) throw new Error(t("workspace.contentRefreshChanged"));
+        return refreshContentDownstream(tableId);
+      } : undefined}
       onImported={async (targetName, connector) => {
         if (draft && useProjectStore.getState().persistence !== persistence) return;
         markDirty();
@@ -3211,7 +3271,10 @@ export function Workspace() {
                   <button
                     className="panel-action-btn"
                     title={t("menu.collapseAll", { defaultValue: "Collapse All" })}
-                    onClick={() => fsCollapseAll()}
+                    onClick={() => {
+                      fsCollapseAll();
+                      setContentCollapseVersion((version) => version + 1);
+                    }}
                   >
                     <i className="fa-solid fa-down-left-and-up-right-to-center" aria-hidden="true" />
                   </button>
