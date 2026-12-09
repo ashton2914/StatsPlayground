@@ -37,6 +37,7 @@ interface TrackedController {
   controller: AbortController;
   cancelled: boolean;
   committing: boolean;
+  cooperativeCancellation: boolean;
 }
 
 export interface ApplicationCommandBridgeHandle {
@@ -83,15 +84,18 @@ export function createApplicationCommandBridge(
 
   const cancelCommand = (payload: ApplicationCommandCancelPayload): void => {
     const tracked = controllers.get(payload.requestId);
-    if (!tracked || tracked.committing) return;
-    tracked.cancelled = true;
+    if (!tracked || (tracked.committing && !tracked.cooperativeCancellation)) return;
+    tracked.cancelled = !tracked.cooperativeCancellation;
     tracked.controller.abort();
   };
 
   const runCommand = (payload: ApplicationCommandRequestPayload): void => {
     if (disposed) return;
     const controller = new AbortController();
-    const trackedController: TrackedController = { controller, cancelled: false, committing: false };
+    const trackedController: TrackedController = {
+      controller, cancelled: false, committing: false,
+      cooperativeCancellation: payload.command.type === "dataLink.refresh" || payload.command.type === "dataLink.refreshAll",
+    };
     controllers.set(payload.requestId, trackedController);
 
     const onProgress = (progress: CommandProgress) => {
@@ -199,11 +203,11 @@ export function createApplicationCommandBridge(
                 disposePromise = (async () => {
                   await dependencies.invoke("unregister_application_command_dispatcher");
                   disposed = true;
-                  for (const tracked of controllers.values()) {
-                    tracked.cancelled = true;
+                  for (const [requestId, tracked] of controllers) {
+                    tracked.cancelled = !tracked.cooperativeCancellation;
                     tracked.controller.abort();
+                    if (!tracked.cooperativeCancellation) controllers.delete(requestId);
                   }
-                  controllers.clear();
                   requestUnlisten?.();
                   cancelUnlisten?.();
                   requestUnlisten = null;

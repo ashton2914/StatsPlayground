@@ -60,6 +60,18 @@ device-local credentials return a structured per-link outcome rather than a
 password prompt. An uncertain native receipt stops the batch until persistence
 recovery establishes the result.
 
+MCP Stop and deadlines still cancel the active source after earlier items commit.
+The response retains those committed outcomes; if completion cannot be confirmed
+within the broker grace period, it reports `outcome_uncertain` rather than implying
+that committed changes were rolled back.
+
+Run `npm run test:datalink-refresh-bridge` for the native broker unit tests and
+cross-language cancellation/deadline regressions through the real application
+runtime, persistence coordinator, bridge and broker. Its isolated Rust fixture
+imports the production broker/models but substitutes the unused Tauri desktop
+adapter and application error wrapper. Sources/persistence transport are seeded
+test doubles; this is not desktop, DuckDB, live-source or OS-vault acceptance.
+
 ## DataLink diagnostics
 
 StatsPlayground writes DataLink diagnostic events to `~/.statsplayground/datalink.log`
