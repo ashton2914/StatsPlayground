@@ -10,7 +10,7 @@ import {useProjectStore} from "../src/stores/useProjectStore";
 import {useUpdatePreferencesStore} from "../src/stores/useUpdatePreferencesStore";
 import {nativeProjectLifecycle} from "../src/projectPersistence/nativeLifecycle";
 import type {ProjectOpenSummary} from "../src/types/projectPersistence";
-export function NativeProjectAppHarness({workflowFixture=false,probeFixture=false,probeFocusDelay=false,probeAdmissionFailure=false,retainedDrafts=false}:{retainedDrafts?:boolean;workflowFixture?:boolean;probeFixture?:boolean;probeFocusDelay?:boolean;probeAdmissionFailure?:boolean}) {
+export function NativeProjectAppHarness({emptyDirectory=false,workflowFixture=false,probeFixture=false,probeFocusDelay=false,probeAdmissionFailure=false,retainedDrafts=false}:{emptyDirectory?:boolean;retainedDrafts?:boolean;workflowFixture?:boolean;probeFixture?:boolean;probeFocusDelay?:boolean;probeAdmissionFailure?:boolean}) {
  const [ready,setReady]=useState(false);
  useEffect(()=>{
   const calls:Array<{command:string;args:any}>=[];
@@ -21,7 +21,7 @@ export function NativeProjectAppHarness({workflowFixture=false,probeFixture=fals
   let holdCommit=false;let finishCommit:(()=>void)|undefined;
   let epoch=0;let current:ProjectOpenSummary;const summaries=new Map<number,ProjectOpenSummary>();
   const open=(name:string,path:string,id=`project-${epoch+1}`):ProjectOpenSummary=>{
-   current={project:{name,filePath:path,createdAt:"today"},header:{projectId:probeFixture?"probe-fixture":id,formatVersion:"5.0.0",minimumReader:1,minimumWriter:1,committedRevision:0,createdAt:"today",engineVersion:"test",storageVersion:"1"},epoch:++epoch,writable:true,directory:{items:[{id:"report",kind:"report",name:`${name} report`,folder:"",revision:1,dependencies:[]}],nextCursor:probeFixture?"later-table-page":null,committedRevision:0},settingsRevision:0,datasets:[]};
+   current={project:{name,filePath:path,createdAt:"today"},header:{projectId:probeFixture?"probe-fixture":id,formatVersion:"5.0.0",minimumReader:1,minimumWriter:1,committedRevision:0,createdAt:"today",engineVersion:"test",storageVersion:"1"},epoch:++epoch,writable:true,directory:{items:emptyDirectory?[]:[{id:"report",kind:"report",name:`${name} report`,folder:"",revision:1,dependencies:[]}],nextCursor:probeFixture?"later-table-page":null,committedRevision:0},settingsRevision:0,datasets:[]};
    summaries.set(epoch,current);return structuredClone(current);
   };
   useProjectStore.setState({project:null,persistence:null,persistenceSnapshot:null,dirty:false,saving:false,readOnly:false});
@@ -42,8 +42,13 @@ export function NativeProjectAppHarness({workflowFixture=false,probeFixture=fals
     if(holdCommit) await new Promise<void>(resolve=>{finishCommit=resolve;});
     if(commitFails){commitFails=false;throw new Error(commitFailureMessage);}
     const documents=(args.patch.documents??[]).map((write:any)=>write.document.summary);
+    const folders = (args.patch.createdFolders ?? []).map((path: string) => {
+      const parts = path.split("/");
+      const name = parts.pop();
+      return { id: `folder:${path}`, kind: "folder", name, folder: parts.join("/"), revision: 1, dependencies: [] };
+    });
     current.header.committedRevision++;
-    return {operationId:args.context.operationId,epoch:args.context.expectedEpoch,committedRevision:current.header.committedRevision,value:null,changedDatasetGenerations:[],changedDocumentRevisions:documents.map((document:any)=>({id:document.id,revision:document.revision})),changedDirectoryEntries:documents};
+    return {operationId:args.context.operationId,epoch:args.context.expectedEpoch,committedRevision:current.header.committedRevision,value:null,changedDatasetGenerations:[],changedDocumentRevisions:documents.map((document:any)=>({id:document.id,revision:document.revision})),changedDirectoryEntries:[...documents,...folders]};
    }
    if(command==="update_cells") throw new Error("invalid mutation");
    if(command==="resolve_project_operation") return {status:"cancelled",operationId:args.context.operationId,epoch:args.context.expectedEpoch,committedRevision:current.header.committedRevision};

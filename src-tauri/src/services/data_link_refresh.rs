@@ -14,7 +14,7 @@ pub(crate) fn success_time(engine: &DuckDbEngine) -> Result<String, AppError> {
         .map_err(|_| AppError::Database("datalink_refresh_clock_invalid".into()))?
         .as_secs_f64();
     Ok(engine.conn().query_row(
-        "SELECT strftime(to_timestamp(?) AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%S.%fZ')",
+        "SELECT replace(CAST(to_timestamp(?) AT TIME ZONE 'UTC' AS VARCHAR), ' ', 'T') || 'Z'",
         [seconds],
         |row| row.get(0),
     )?)

@@ -69,11 +69,14 @@ assert.equal(fileMenu.includes("menu.importSqlite"), false, "SQLite import entry
 assert.match(dialogSource, /postgresql/, "dialog must offer PostgreSQL");
 assert.doesNotMatch(dialogSource, />MySQL</, "dialog must hide MySQL");
 
-const selectionPanel = dialogSource.slice(
-  dialogSource.indexOf("const selectionPanel ="),
+const sharedQueryControls = dialogSource.slice(
+  dialogSource.indexOf("const joinPanel ="),
   dialogSource.indexOf("const targetNameField ="),
 );
-assert.match(selectionPanel, /<PostgresJoinEditor/, "workspace and dialog must share the JOIN editor in the selection panel");
-assert.match(selectionPanel, /!selection\.customQuery && \(!hasProjectedColumns \|\| hasIncompleteJoin\)/, "both layouts must guard builder joins and allow independent custom SQL");
+assert.match(sharedQueryControls, /<PostgresJoinEditor/, "both DataLink layouts must share the JOIN editor");
+assert.match(sharedQueryControls, /<PostgresSqlEditor/, "both DataLink layouts must share the SQL editor");
+assert.match(sharedQueryControls, /hasOutputs\(selection\)/, "preview must require query output");
+assert.match(sharedQueryControls, /selection\.customQuery \? !selection\.customQuery\.sql\.trim\(\) : incompleteJoin\(selection\)/,
+  "preview must validate custom SQL input and builder joins independently");
 
 console.log("workspace DataLink contract passed");

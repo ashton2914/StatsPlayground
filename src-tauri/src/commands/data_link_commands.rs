@@ -336,6 +336,7 @@ pub async fn import_server_snapshot(
     object: SourceObjectRef,
     target_name: String,
     link_name: Option<String>,
+    source_draft_id: Option<String>,
     refresh: Option<crate::models::data_link::DataLinkRefresh>,
     context: Option<crate::models::project_persistence::ProjectWriteContext>,
 ) -> Result<crate::models::project_persistence::ProjectMutationResult<ImportSummary>, AppError> {
@@ -346,7 +347,7 @@ pub async fn import_server_snapshot(
     };
     let log = OperationLog::start("datalink", operation, connector_name(&definition.connector));
     let result = async {
-        if context.is_none() && (link_name.is_some() || refresh.is_some()) {
+        if context.is_none() && (link_name.is_some() || source_draft_id.is_some() || refresh.is_some()) {
             return Err(AppError::InvalidParam(
                 "Saved DataLinks require a native project".into(),
             ));
@@ -369,6 +370,7 @@ pub async fn import_server_snapshot(
                     object,
                     &target_name,
                     link_name,
+                    source_draft_id,
                     refresh,
                     |_, _| {},
                     || false,

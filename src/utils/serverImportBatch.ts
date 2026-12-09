@@ -7,7 +7,6 @@ export interface ServerImportItem {
   selected: boolean;
   selection?: PostgresSelection;
   customQueryDraft?: PostgresQueryDefinition;
-  previewed?: boolean;
   status: "pending" | "importing" | "completed" | "failed";
   rows?: number;
   message?: string;

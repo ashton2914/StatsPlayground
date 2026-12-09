@@ -296,3 +296,47 @@ for(const [id,name] of [['table','Measurements'],['graph','Overview'],['analysis
  const input=row.locator('.ds-rename-input');await expect(input).toBeVisible();await input.fill(`${name}.literal`);await input.press('Enter');await expect(row.locator('.ds-name')).toHaveText(`${name}.literal`);
  expect((await page.evaluate(()=>(window as any).__projectLazy.snapshot())).reads).toBe(0);
 });
+
+for (const finish of ["Enter", "blur"] as const) {
+  test(`creating a folder keeps its default name when finished with ${finish}`, async ({ mount, page }) => {
+    const dialogs: string[] = [];
+    page.on("dialog", async (dialog) => {
+      dialogs.push(dialog.message());
+      await dialog.dismiss();
+    });
+    const component = await mount(<ProjectLazyHydrationHarness/>);
+    const create = component.getByTitle("New Folder", { exact: true });
+    await create.click();
+
+    const input = component.locator(".ds-rename-input");
+    await expect(input).toHaveValue("New Folder");
+    if (finish === "Enter") await input.press("Enter");
+    else await input.blur();
+
+    await expect.poll(async () => dialogs.length > 0 || await input.count() === 0).toBe(true);
+    expect(dialogs).toEqual([]);
+    await expect(component.getByText("New Folder", { exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as any).__projectLazy.mutations()
+      .map((patch: { createdFolders?: string[] }) => patch.createdFolders))).toEqual([["New Folder"]]);
+  });
+}
+
+test("creating a folder still accepts a different name", async ({ mount, page }) => {
+  const component = await mount(<ProjectLazyHydrationHarness/>);
+  await component.getByTitle("New Folder", { exact: true }).click();
+  const input = component.locator(".ds-rename-input");
+  await expect(input).toHaveValue("New Folder");
+  await input.fill("Experiment");
+  await input.press("Enter");
+
+  await expect(component.getByText("Experiment", { exact: true })).toBeVisible();
+  await expect(component.getByText("New Folder", { exact: true })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__projectLazy.mutations()
+    .map((patch: { createdFolders?: string[]; deletedFolders?: string[] }) => ({
+      created: patch.createdFolders,
+      deleted: patch.deletedFolders,
+    })))).toEqual([
+    { created: ["New Folder"], deleted: [] },
+    { created: ["Experiment"], deleted: ["New Folder"] },
+  ]);
+});

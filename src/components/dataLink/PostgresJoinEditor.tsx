@@ -13,6 +13,7 @@ interface JoinEditorProps {
   joins: PostgresJoin[];
   definition: ConnectionDefinition;
   credentials: ConnectionCredentials;
+  disabled?: boolean;
   onChange: (joins: PostgresJoin[]) => void;
 }
 
@@ -22,11 +23,11 @@ function newJoin(source: SourceObjectRef): PostgresJoin {
   return { source, kind: "inner", keys: [{ base: "", joined: "" }], columns: [], filters: [] };
 }
 
-export function PostgresJoinEditor({ baseColumns, objects, joins, definition, credentials, onChange }: JoinEditorProps) {
+export function PostgresJoinEditor({ baseColumns, objects, joins, definition, credentials, disabled, onChange }: JoinEditorProps) {
   const { t } = useTranslation();
   if (objects.length === 0) return null;
   return (
-    <fieldset className="postgres-selection">
+    <fieldset className="postgres-join-editor" disabled={disabled}>
       <legend>{t("postgresJoins.title")}</legend>
       {joins.map((join, index) => (
         <JoinRow key={index} join={join} baseColumns={baseColumns} objects={objects}
@@ -41,7 +42,7 @@ export function PostgresJoinEditor({ baseColumns, objects, joins, definition, cr
   );
 }
 
-interface JoinRowProps extends Omit<JoinEditorProps, "joins" | "onChange"> {
+interface JoinRowProps extends Omit<JoinEditorProps, "joins" | "disabled" | "onChange"> {
   join: PostgresJoin;
   onChange: (join: PostgresJoin) => void;
   onRemove: () => void;

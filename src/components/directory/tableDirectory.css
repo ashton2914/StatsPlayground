@@ -1,61 +1,52 @@
-.sp-table-directory { min-width:0; }
-.sp-table-group { display:flex; position:relative; margin:5px 2px; min-width:0; }
-.sp-table-group-tables { min-width:0; flex:1; }
-.sp-table-group-linked>.sp-table-group-tables { border-left:2px solid var(--accent, #367b91); border-radius:8px; margin-left:4px; padding:3px 0 3px 6px; }
-.sp-table-group-controls { width:23px; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
-.sp-table-group-controls button,.sp-table-group-controls summary,.sp-directory-toggle { border:0; background:transparent; color:inherit; cursor:pointer; padding:3px; }
-.sp-directory-toggle { width:16px; flex-shrink:0; }
-.sp-directory-toggle:disabled { cursor:default; }
-.sp-table-directory-row { min-height:29px; padding:4px 6px; }
-.sp-table-owned { padding-inline-start:38px; }
-.sp-table-owned .dataset-item { padding-left:4px; }
-.sp-table-transform-list { position:absolute; z-index:10; background:var(--bg-secondary,#eee); box-shadow:0 2px 8px #0003; display:grid; min-width:130px; }
-.sp-table-transform-list button { text-align:left; padding:8px; }
-.sp-directory-warning { display:block; font-size:11px; padding:4px; color:var(--fg-secondary,#777); }
+.sp-table-directory { min-width: 0; }
+.sp-table-directory-row { min-height: 29px; padding: 4px 6px; }
+.sp-content-source-row { display: flex; align-items: center; padding-inline-start: 6px; }
+.sp-content-source-row .datalink-directory-item { min-width: 0; padding-inline-start: 4px; }
+.sp-content-source-row .datalink-directory-item > span { overflow: hidden; text-overflow: ellipsis; }
 
-.sp-datalink-group {
-  display: flex;
-  margin: 3px 0;
-}
-
-.sp-datalink-group > .sp-table-group-controls {
-  flex-direction: column;
-  gap: 3px;
-}
-
-.sp-datalink-group > .sp-table-group-controls button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.sp-datalink-rows > .ds-info {
-  display: block;
-  margin: 0 6px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.sp-datalink-rows {
-  min-width: 0;
-  flex: 1;
-  border-inline-start: 2px solid var(--accent, #367b91);
-  border-radius: 8px;
-  padding-inline-start: 6px;
-}
-
-.sp-datalink-source {
-  width: 100%;
-  appearance: none;
+.sp-directory-toggle, .sp-content-action {
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
-  font-family: inherit;
-  text-align: start;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.sp-directory-toggle { width: 16px; padding: 3px 0; font-size: 9px; }
+.sp-content-action { padding: 4px; }
+.sp-content-kind { flex: 0 0 auto; color: var(--fg-muted); font-size: 11px; }
+.sp-content-action:disabled { opacity: .5; cursor: default; }
+.sp-table-directory-row:focus-visible,
+.sp-content-source-row button:focus-visible {
+  outline: 2px solid var(--border-input-focus);
+  outline-offset: -2px;
 }
 
-.sp-datalink-source:hover {
-  background: var(--bg-cell-hover);
+.sp-content-children {
+  --content-branch-inset: 17px;
+  padding-inline-start: var(--content-branch-inset);
 }
+.sp-content-children-compact { --content-branch-inset: 10px; }
+.sp-content-children > .sp-content-node { position: relative; }
+.sp-content-children > .sp-content-node::before,
+.sp-content-children > .sp-content-node::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -9px;
+  border-color: var(--border-main);
+  border-style: solid;
+  border-width: 0;
+  pointer-events: none;
+}
+.sp-content-children > .sp-content-node::before { inset-block: 0; border-inline-start-width: 1px; }
+.sp-content-children > .sp-content-node::after { inset-block-start: 14px; width: 9px; border-block-start-width: 1px; }
+.sp-content-children > .sp-content-node:last-of-type::before { inset-block-end: auto; height: 15px; }
 
-.sp-datalink-group + .sp-table-owned {
-  margin-inline-start: 31px;
+.sp-content-references, .sp-content-warning, .sp-content-refresh-time {
+  padding-inline-start: 30px;
+  font-size: 11px;
+  color: var(--fg-muted);
 }
+.sp-content-references { display: flex; flex-wrap: wrap; align-items: baseline; }
+.sp-content-references .btn-text { padding: 2px 5px; font-size: inherit; }
+.sp-content-warning, .sp-content-refresh-time { display: block; }
+.sp-content-refresh-time { overflow-wrap: anywhere; }

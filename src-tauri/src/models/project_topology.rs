@@ -7,7 +7,10 @@ pub struct ProjectTableNode { pub id:String, pub name:String, pub folder:String,
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectDataLinkNode {
-    pub table_id: String, pub name: String,
+    pub table_id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_draft_id: Option<String>,
     #[serde(default)]
     pub last_successful_refresh_at: Option<String>,
 }

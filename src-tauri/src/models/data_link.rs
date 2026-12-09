@@ -81,6 +81,8 @@ pub struct SavedDataLink {
     pub object: SourceObjectRef,
     pub imported_generation: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_draft_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_successful_refresh_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connection_profile_id: Option<String>,

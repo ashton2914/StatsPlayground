@@ -283,3 +283,23 @@ function fixture(overrides: Partial<PersistenceDependencies> = {}) {
   f.emit(external);f.emit({...external,operationId:"external-11",committedRevision:11});assert.deepEqual(projected,[12,11],"duplicate revisions must not project again");await f.queue.close();
 }
 console.log("project persistence coordinator: coalescing, barriers, retries, epochs and acknowledgements passed");
+
+{
+  const f = fixture();
+  const previousEdit = f.queue.submit({ command: "update_cells", payload: {} });
+  f.sent[0].reply.resolve({
+    ...f.acknowledgement(0),
+    changedDatasetGenerations: [{ id: "input", generation: 5 }, { id: "output", generation: 8 }],
+  });
+  await previousEdit;
+  const guardedRun = f.queue.submit({
+    command: "run_table_transform", payload: {},
+    datasetGenerations: [{ id: "input", generation: 4 }, { id: "output", generation: 7 }],
+    exactDatasetGenerationIds: ["output"],
+  });
+  assert.deepEqual(f.sent[1].context.datasetGenerations, [
+    { id: "input", generation: 5 }, { id: "output", generation: 7 },
+  ], "the output generation guard must survive the queue rebasing other inputs");
+  await f.ack(1);
+  await guardedRun;
+}

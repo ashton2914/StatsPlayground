@@ -500,7 +500,7 @@ impl<'a> NativeProjectService<'a> {
         cancelled: C,
     ) -> Result<ProjectCommit<crate::models::data_link::ImportSummary>, AppError>
     where F: Fn(usize,usize), C: Fn()->bool {
-        self.import_server_with_link(context, definition, credentials, object, target_name, None, None, on_progress, cancelled)
+        self.import_server_with_link(context, definition, credentials, object, target_name, None, None, None, on_progress, cancelled)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -512,6 +512,7 @@ impl<'a> NativeProjectService<'a> {
         object: crate::models::data_link::SourceObjectRef,
         target_name: &str,
         link_name: Option<String>,
+        source_draft_id: Option<String>,
         refresh: Option<crate::models::data_link::DataLinkRefresh>,
         on_progress: F,
         cancelled: C,
@@ -524,9 +525,13 @@ impl<'a> NativeProjectService<'a> {
         if refresh.is_some() && link_name.is_none() {
             return Err(AppError::InvalidParam("A saved DataLink name is required".into()));
         }
+        if source_draft_id.is_some() && link_name.is_none() {
+            return Err(AppError::InvalidParam("A saved DataLink name is required".into()));
+        }
         let link = link_name.map(|name| SavedDataLink {
             version: 1, name: name.trim().into(), definition: definition.clone(),
             username: credentials.username.clone(), object: object.clone(), imported_generation: 0,
+            source_draft_id,
             connection_profile_id: credentials.profile_id.clone(),
             last_successful_refresh_at: None,
         });
@@ -3262,7 +3267,7 @@ mod live_server_fixture_tests {
         };
         let result = native.import_server_with_link(
             &context, definition, credentials, object.clone(), "Joined cells",
-            Some("Joined DataLink".into()), None, |_, _| {}, || false,
+            Some("Joined DataLink".into()), None, None, |_, _| {}, || false,
         ).expect("import joined result");
         assert_eq!(result.value.total_rows_written, preview.rows.len());
         let key = format!("datalink:{}", result.changed_dataset_generations[0].id);
@@ -3331,7 +3336,7 @@ mod live_server_fixture_tests {
         };
         let import = |context: &ProjectWriteContext, name: &str, link: &str, refresh| {
             native.import_server_with_link(context, definition.clone(), credentials.clone(), object.clone(),
-                name, Some(link.into()), refresh, |_, _| {}, || false)
+                name, Some(link.into()), Some("review-source".into()), refresh, |_, _| {}, || false)
         };
         let result = import(&context, "Filtered data", "Cell A DataLink", None).unwrap();
         assert_eq!(result.value.total_rows_written, 4000);
@@ -3344,7 +3349,9 @@ mod live_server_fixture_tests {
         assert!(!saved.value.to_string().contains(&credentials.password));
         let mut link: SavedDataLink = serde_json::from_value(saved.value).unwrap();
         assert_eq!(link.object, object);
-        assert_eq!(native.topology(reopened.epoch).unwrap().data_links[0].name, "Cell A DataLink");
+        let topology = native.topology(reopened.epoch).unwrap();
+        assert_eq!(topology.data_links[0].name, "Cell A DataLink");
+        assert_eq!(topology.data_links[0].source_draft_id.as_deref(), Some("review-source"));
         let context = |operation_id: &str| ProjectWriteContext {
             operation_id: operation_id.into(),
             expected_epoch: reopened.epoch,

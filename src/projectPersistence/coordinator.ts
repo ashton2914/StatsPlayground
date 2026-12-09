@@ -22,6 +22,8 @@ export interface ProjectOperation<T = unknown> {
   command: ProjectMutationCommand;
   payload: unknown;
   datasetGenerations?: DatasetGeneration[];
+  /** Generation preconditions for these tables must match exactly. */
+  exactDatasetGenerationIds?: string[];
   documentRevisions?: DocumentRevision[];
   requestDigest?: string;
   /** Compile-time result association; never serialized. */
@@ -273,8 +275,11 @@ export function createProjectPersistenceCoordinator(deps: PersistenceDependencie
         requestDigest: entry.operation.requestDigest ?? "",
         documentRevisions: entry.operation.documentRevisions?.map((document) => ({ ...document,
           revision: Math.max(document.revision, ownDocuments.get(document.id) ?? document.revision) })),
-        datasetGenerations: entry.operation.datasetGenerations?.map((dataset) => ({ ...dataset,
-          generation: Math.max(dataset.generation, ownDatasets.get(dataset.id) ?? dataset.generation) })),
+        datasetGenerations: entry.operation.datasetGenerations?.map((dataset) => ({
+          ...dataset,
+          generation: entry.operation.exactDatasetGenerationIds?.includes(dataset.id) ? dataset.generation
+            : Math.max(dataset.generation, ownDatasets.get(dataset.id) ?? dataset.generation),
+        })),
       };
     }
     active = entry;

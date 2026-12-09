@@ -1,52 +1,85 @@
 import {test,expect} from '@playwright/experimental-ct-react';
 import {TableDirectoryHarness} from './TableDirectoryHarness';
-test('DataLink refresh is separate from edit/reimport and respects readonly',async({mount})=>{
- const c=await mount(<TableDirectoryHarness/>);
- await c.getByLabel('Refresh: Cell A source').click();
- await expect(c.getByTestId('selected')).toHaveText('X,refresh');
- await c.update(<TableDirectoryHarness readOnly/>);
- await expect(c.getByLabel('Refresh: Cell A source')).toBeDisabled();
- await c.getByRole('button',{name:'Cell A source',exact:true}).click();
- await expect(c.getByTestId('selected')).toHaveText('X,open');
+test("content places outputs and views under their actual inputs", async ({ mount }) => {
+  const c = await mount(<TableDirectoryHarness />);
+  const source = c.getByTestId("directory-document-A");
+  await expect(source).toBeVisible();
+  for (const id of ["g", "gn", "dist", "fit", "model", "hyp"]) {
+    await c.getByTestId(`directory-document-${id}`).click();
+    await expect(c.getByTestId("selected")).toHaveText(id);
+  }
+  await c.getByTestId("directory-document-ab").press("Enter");
+  await expect(c.getByTestId("selected")).toHaveText("ab");
+  await expect(c.getByTestId("directory-document-B")).toHaveAttribute("aria-expanded", "true");
+  await c.getByTestId("directory-document-tab").click();
+  await expect(c.getByTestId("selected")).toHaveText("tab");
+  await source.dblclick();
+  const input = source.locator("input");
+  await input.fill("Renamed.spgh");
+  await input.press("Enter");
+  await expect(c.getByText("Renamed.spgh", { exact: true })).toBeVisible();
 });
-test('DataLink displays persisted success time and disables competing imports during refresh',async({mount,page})=>{
- const c=await mount(<TableDirectoryHarness/>);
- await expect(c.getByTitle('Last successful refresh')).toHaveText('Last successful refresh: Not refreshed yet');
- await c.update(<TableDirectoryHarness refreshed busy/>);
- const time=await page.evaluate(()=>new Date('2026-12-09T05:00:00Z').toLocaleString());
- await expect(c.getByTitle('Last successful refresh')).toHaveText(`Last successful refresh: ${time}`);
- await expect(c.getByLabel('Refresh: Cell A source')).toBeDisabled();
- await expect(c.getByLabel('Reimport: Cell A source')).toBeDisabled();
-});
-test('table owns both graphs, all analyses and tabulate; transform and literal rename remain accessible',async({mount})=>{
- const c=await mount(<TableDirectoryHarness/>);await expect(c.getByText('Experiment.sptb',{exact:true})).toBeVisible();await expect(c.getByTestId('directory-document-g')).toHaveCount(0);await c.getByLabel('Expand table').first().click();
- for(const id of ['g','gn','dist','fit','model','hyp','tab']){await c.getByTestId(`directory-document-${id}`).click();await expect(c.getByTestId('selected')).toHaveText(id);}
- await c.getByLabel('Transform: Subset').click();await expect(c.getByTestId('selected')).toHaveText('ab');
- await c.getByTestId('directory-document-A').dblclick();const input=c.getByTestId('directory-document-A').locator('input');await input.fill('Renamed.spgh');await input.press('Enter');await expect(c.getByText('Renamed.spgh',{exact:true})).toBeVisible();await expect(c.getByTestId('directory-document-g')).toBeVisible();
-});
-for(const id of ['A','B','g'])test(`drag ${id} moves the complete group into a renamed folder and back`,async({mount})=>{const c=await mount(<TableDirectoryHarness/>);await c.getByLabel('Folder name').fill('New/Nested');if(id==='g')await c.getByLabel('Expand table').first().click();await c.getByTestId(`directory-document-${id}`).dragTo(c.getByTestId('folder'));await expect(c.getByTestId('folder').getByTestId('directory-document-A')).toBeVisible();await expect(c.getByTestId('folder').getByTestId('directory-document-B')).toBeVisible();await expect(c.getByTestId('root').getByTestId('directory-document-X')).toBeVisible();await c.getByTestId('directory-document-B').dragTo(c.getByTestId('root-drop-zone'));await expect(c.getByTestId('root').getByTestId('directory-document-A')).toBeVisible();});
+for(const id of ['A','B','g'])test(`drag ${id} moves the complete group into a renamed folder and back`,async({mount})=>{const c=await mount(<TableDirectoryHarness/>);await c.getByLabel('Folder name').fill('New/Nested');await c.getByTestId(`directory-document-${id}`).dragTo(c.getByTestId('folder'));await expect(c.getByTestId('folder').getByTestId('directory-document-A')).toBeVisible();await expect(c.getByTestId('folder').getByTestId('directory-document-B')).toBeVisible();await expect(c.getByTestId('root').getByTestId('directory-document-X')).toBeVisible();await c.getByTestId('directory-document-B').dragTo(c.getByTestId('root-drop-zone'));await expect(c.getByTestId('root').getByTestId('directory-document-A')).toBeVisible();});
 test('failed move preserves visible location, document row cannot receive a group, readonly blocks drag',async({mount})=>{const c=await mount(<TableDirectoryHarness fail/>);await c.getByTestId('directory-document-A').dragTo(c.getByTestId('directory-document-X'));await expect(c.getByTestId('calls')).toHaveText('0');await c.getByTestId('directory-document-B').dragTo(c.getByTestId('folder'));await expect(c.getByRole('alert')).toHaveText('move failed');await expect(c.getByTestId('root').getByTestId('directory-document-B')).toBeVisible();await c.update(<TableDirectoryHarness readOnly/>);await expect(c.getByTestId('directory-document-A')).toHaveAttribute('draggable','false');});
 
-test('DataLink opens from its own row and reimports from the linked table group',async({mount})=>{
- const c=await mount(<TableDirectoryHarness/>);
- const group=c.getByTestId('directory-group-X');
- const table=group.getByTestId('directory-document-X');
- const source=group.getByRole('button',{name:'Cell A source',exact:true});
- await expect(table).toBeVisible();
- await expect(source).toHaveCSS('border-top-width','0px');
- await expect(source).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
- await group.getByLabel('Expand table').click();
- const graph=group.getByTestId('directory-document-linked-graph');
- await expect(graph).toBeVisible();
- const sourceBox=await source.locator('.ds-icon').boundingBox();
- const tableBox=await table.locator('.ds-icon').boundingBox();
- const graphBox=await graph.locator('.ds-icon').boundingBox();
- expect(sourceBox!.x).toBeCloseTo(tableBox!.x);
- expect(graphBox!.x).toBeGreaterThan(tableBox!.x+10);
- await group.getByRole('button',{name:'Cell A source',exact:true}).click();
- await expect(c.getByTestId('selected')).toHaveText('X,open');
- await group.getByLabel('Reimport: Cell A source').click();
- await expect(c.getByTestId('selected')).toHaveText('X,reimport');
- await c.update(<TableDirectoryHarness readOnly/>);
- await expect(group.getByLabel('Reimport: Cell A source')).toBeDisabled();
+test("a legacy DataLink remains accessible from its table", async ({ mount }) => {
+  const c = await mount(<TableDirectoryHarness />);
+  const table = c.getByTestId("directory-document-X");
+  await expect(table).toBeVisible();
+  await c.getByRole("button", { name: "Source: Cell A source", exact: true }).click();
+  await expect(c.getByTestId("selected")).toHaveText("X,open");
+  await table.getByLabel("Reimport: X").click();
+  await expect(c.getByTestId("selected")).toHaveText("X,reimport");
+  await c.update(<TableDirectoryHarness readOnly />);
+  await expect(table.getByLabel("Reimport: X")).toBeDisabled();
+  await expect(table.getByLabel("Refresh: X")).toBeDisabled();
+  await expect(c.getByRole("button", { name: "Source: Cell A source", exact: true })).toBeEnabled();
+});
+
+test("DataLink shows the persisted refresh time and disables competing actions", async ({ mount, page }) => {
+  const content = await mount(<TableDirectoryHarness />);
+  const timestamp = content.getByTitle("Last successful refresh");
+  await expect(timestamp).toHaveText("Last successful refresh: Not refreshed yet");
+  await content.update(<TableDirectoryHarness refreshed busy />);
+  const time = await page.evaluate(() => new Date("2026-12-09T05:00:00Z").toLocaleString());
+  await expect(timestamp).toHaveText(`Last successful refresh: ${time}`);
+  await expect(content.getByLabel("Refresh: X")).toBeDisabled();
+  await expect(content.getByLabel("Reimport: X")).toBeDisabled();
+  await expect(content.getByLabel("Run Transform: Subset")).toBeDisabled();
+});
+
+test("sources, Transform outputs, and Join inputs are visible without duplicating table rows", async ({ mount }) => {
+  const c = await mount(<TableDirectoryHarness withDataLinkSources />);
+  const first = c.getByTestId("directory-datalink-source-a");
+  const second = c.getByTestId("directory-datalink-source-b");
+  await first.getByRole("button", { name: "DataLink 1" }).click();
+  await expect(c.getByTestId("selected")).toHaveText("source-a");
+  await first.getByTestId("directory-document-X").press("Enter");
+  await expect(c.getByTestId("selected")).toHaveText("X");
+  await expect(c.getByTestId("directory-document-Y")).toHaveCount(1);
+  await expect(c.getByTestId("folder").getByTestId("directory-document-Y")).toBeVisible();
+  await expect(first.getByTestId("directory-document-Z")).toHaveCount(0);
+  await expect(second.getByTestId("directory-document-Z")).toBeVisible();
+  await expect(second.getByTestId("directory-document-ab")).toBeVisible();
+  await expect(second.getByTestId("directory-document-B")).toBeVisible();
+  await expect(first.getByTestId("directory-document-xb")).toBeVisible();
+  await expect(first.getByTestId("directory-document-J")).toBeVisible();
+  await expect(c.getByTestId("directory-document-B")).toHaveCount(1);
+  await first.getByRole("button", { name: "B", exact: true }).click();
+  await expect(c.getByTestId("selected")).toHaveText("B");
+  await first.getByLabel("Reimport: X").click();
+  await expect(c.getByTestId("selected")).toHaveText("X,reimport");
+});
+
+test("refreshing a source, a Transform, and an output addresses one node at a time", async ({ mount }) => {
+  const content = await mount(<TableDirectoryHarness withDataLinkSources />);
+  const refreshes = content.getByTestId("refreshes");
+  await content.getByTestId("directory-document-X").getByRole("button", { name: "Refresh: X" }).click();
+  await expect(refreshes).toHaveText("source:X");
+  await content.getByTestId("directory-document-ab").getByRole("button", { name: "Run Transform: Subset" }).click();
+  await expect(refreshes).toHaveText("source:X,ab:B");
+  await content.getByTestId("directory-document-B").getByRole("button", { name: "Refresh table: B" }).click();
+  await expect(refreshes).toHaveText("source:X,ab:B,ab:B");
+  await content.getByTestId("directory-document-J").getByRole("button", { name: "Refresh table: J" }).click();
+  await expect(refreshes).toHaveText("source:X,ab:B,ab:B,xb:J");
 });

@@ -52,8 +52,13 @@ test("ODBC uses DSN fields and never offers PostgreSQL SQL tools", async ({ moun
   await expect(component.getByRole("button", { name: "Add join", exact: true })).toHaveCount(0);
   await expect(component.getByLabel("Host", { exact: true })).toHaveCount(0);
   await expect(component.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await component.getByRole("checkbox", { name: "Select orders", exact: true }).check();
   await component.getByRole("button", { name: "Preview selected data", exact: true }).click();
+  await expect(component.getByRole("columnheader", { name: "order_id", exact: true })).toBeVisible();
   await expect(component.getByLabel("Preview selection")).toBeEmpty();
+  await component.getByRole("button", { name: "Import selected (1)", exact: true }).click();
+  await expect(component.getByLabel("Import request")).toContainText('"sourceDraftId":"test-draft"');
+  await expect(component.getByLabel("Imported selection")).toBeEmpty();
 });
 
 const portable: OpenSavedDataLink = {

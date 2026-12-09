@@ -2,19 +2,37 @@ import { useEffect, useState } from "react";
 
 import i18n from "../src/i18n";
 import { PostgresDataLinkDialog, type OpenSavedDataLink } from "../src/components/dataLink/PostgresDataLinkDialog";
-import { createDataLinkDraft, type DataLinkDraft } from "../src/utils/dataLinkDrafts";
+import { createDataLinkDraft, type DataLinkDraft, type DataLinkObjectDraft } from "../src/utils/dataLinkDrafts";
 import { dataLinkService } from "../src/services/dataLinkService";
 import type { ConnectionProfile } from "../src/types/dataLink";
 import { useConnectionProfileStore } from "../src/stores/useConnectionProfileStore";
 import { useProjectStore } from "../src/stores/useProjectStore";
 import { createProjectPersistenceCoordinator } from "../src/projectPersistence/coordinator";
 
-export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, localProfiles = [], initialDraft }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean; localProfiles?: ConnectionProfile[]; initialDraft?: DataLinkDraft }) {
-  const [draft, setDraft] = useState(() => initialDraft ?? createDataLinkDraft("test-draft"));
+interface DataLinkHarnessProps {
+  language?: string;
+  saved?: OpenSavedDataLink;
+  wide?: boolean;
+  workspace?: boolean;
+  localProfiles?: ConnectionProfile[];
+  initialDraft?: DataLinkDraft;
+  previewRace?: boolean;
+  initialObjects?: Record<string, DataLinkObjectDraft>;
+}
+
+export function DataLinkHarness({
+  language = "en", saved, wide = false, workspace = false, localProfiles = [], initialDraft, previewRace = false, initialObjects,
+}: DataLinkHarnessProps) {
+  const [draft, setDraft] = useState(() => initialDraft ?? {
+    ...createDataLinkDraft("test-draft"),
+    objects: initialObjects ?? {},
+  });
   const [ready, setReady] = useState(false);
   const [importedSelection, setImportedSelection] = useState("");
   const [request, setRequest] = useState("");
   const [closed, setClosed] = useState(false);
+  const [previewRequests, setPreviewRequests] = useState(0);
+  const [finishedPreviews, setFinishedPreviews] = useState(0);
   const [connectionCalls, setConnectionCalls] = useState(0);
   const [previewCalls, setPreviewCalls] = useState(0);
   const [previewSelection, setPreviewSelection] = useState("");
@@ -23,6 +41,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
 
   useEffect(() => {
     const previousLanguage = i18n.resolvedLanguage ?? i18n.language;
+    const previousTestConnection = dataLinkService.testServerConnection;
     const previousListObjects = dataLinkService.listServerObjects;
     const previousGetSchema = dataLinkService.getServerSchema;
     const previousPreviewObject = dataLinkService.previewServerObject;
@@ -71,6 +90,11 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       return {tableId:request.tableId,status:"refreshed",rowsWritten:1,lastSuccessfulRefreshAt:"2026-12-09T05:00:00Z"};
     };
 
+    dataLinkService.testServerConnection = async (_, credentials) => {
+      if (credentials.password === "wrong-fixture-password") {
+        throw { category: "authentication", message: "PostgreSQL authentication failed" };
+      }
+    };
     dataLinkService.listServerObjects = async () => {
       setConnectionCalls((count) => count + 1);
       return [
@@ -97,13 +121,27 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     });
     dataLinkService.previewServerObject = async (_, __, object) => {
       setPreviewCalls((count) => count + 1);
-      setPreviewSelection(JSON.stringify(object.selection));
-      return ({
-      objectName: "orders",
-      columns,
-      rows: Array.from({ length: wide ? 100 : 1 }, () => columns.map(() => 42)),
-      truncated: false,
-      });
+      setPreviewSelection(JSON.stringify(object.selection) ?? "");
+      const { selection } = object;
+      const joinedColumns = selection?.joinPlan?.joins.flatMap((join) => join.columns.map(({ column, output }) => ({
+        ...columns.find(({ name }) => name === column)!,
+        name: output,
+      }))) ?? [];
+      const projected = !selection || selection.customQuery ? columns : [
+        ...columns.filter(({ name }) => selection.columns.includes(name)),
+        ...joinedColumns,
+      ];
+      if (previewRace) {
+        setPreviewRequests((count) => count + 1);
+        if (projected.length === 1) await new Promise((resolve) => window.setTimeout(resolve, 800));
+        setFinishedPreviews((count) => count + 1);
+      }
+      return {
+        objectName: object.name,
+        columns: projected,
+        rows: Array.from({ length: wide ? 100 : 1 }, () => projected.map(() => 42)),
+        truncated: false,
+      };
     };
 
     void i18n.changeLanguage(language).then(() => {
@@ -112,6 +150,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
 
     return () => {
       active = false;
+      dataLinkService.testServerConnection = previousTestConnection;
       dataLinkService.listServerObjects = previousListObjects;
       dataLinkService.getServerSchema = previousGetSchema;
       dataLinkService.previewServerObject = previousPreviewObject;
@@ -130,7 +169,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       dataLinkService.connectionStorageCapabilities = previousCapabilities;
       void i18n.changeLanguage(previousLanguage);
     };
-  }, [language, wide]);
+  }, [language, wide, previewRace]);
 
   if (!ready) return null;
 
@@ -141,6 +180,8 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     <output aria-label="Preview calls">{previewCalls}</output>
     <output aria-label="Preview selection">{previewSelection}</output>
     <output aria-label="Saved link">{savedLink}</output>
+    {previewRace && <output aria-label="Preview requests">{previewRequests}</output>}
+    {previewRace && <output aria-label="Finished previews">{finishedPreviews}</output>}
     <output aria-label="Import request">{request}</output>
     <output aria-label="Credential flags">{credentialFlags}</output>
     <output aria-label="Object drafts">{JSON.stringify(draft.objects)}</output>
@@ -148,6 +189,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     {!closed && <PostgresDataLinkDialog
       draft={workspace ? draft : undefined}
       draftName={workspace ? "DataLink 1" : undefined}
+      persistLinks={workspace}
       onDraftChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       saved={saved}
       onSaveLink={async (link) => { setSavedLink(JSON.stringify(link)); }}

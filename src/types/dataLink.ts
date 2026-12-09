@@ -183,6 +183,7 @@ export interface SavedDataLink {
   username: string;
   object: SourceObjectRef;
   importedGeneration: number;
+  sourceDraftId?: string;
   lastSuccessfulRefreshAt?: string | null;
   connectionProfileId?: string;
 }
