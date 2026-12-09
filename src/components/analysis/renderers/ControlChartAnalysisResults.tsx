@@ -28,7 +28,7 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
           const title = t(`controlChart.series.${chart.code}`);
           return <AnalysisGraph key={chart.code} title={title} graphRole={chart.code} strategy={{ mode: "custom", render: () => <MsaChart
             title={title} option={controlChartOption(chart, { value: title, center: t(state.result.chartType === "run" ? "controlChart.median" : "controlChart.center"),
-              lower: t("controlChart.lower"), upper: t("controlChart.upper"), signal: t("controlChart.signal") })} /> }} />;
+              lower: t("controlChart.lower"), upper: t(state.result.chartType === "cusum" ? "controlChart.decisionInterval" : "controlChart.upper"), signal: t("controlChart.signal") })} /> }} />;
         })}
         <AnalysisFrame title={t("controlChart.signals")}>
           <AnalysisTable title={t("controlChart.summary")} columns={[

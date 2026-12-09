@@ -66,6 +66,15 @@
     "showData": "Show / hide chart data",
     "data": "Chart data",
     "label": "Observation / subgroup",
+    "historicalBaseline": "Fixed historical baseline",
+    "targetMean": "Historical target mean",
+    "historicalSigma": "Historical process sigma",
+    "settings": "Monitoring settings",
+    "lambda": "EWMA weight (lambda)",
+    "limitMultiplier": "EWMA limit multiplier (L)",
+    "referenceValue": "CUSUM reference value (k, sigma units)",
+    "decisionInterval": "CUSUM decision interval (h, sigma units)",
+    "invalidMemory": "Enter a finite historical target mean, positive sigma and positive method settings. EWMA lambda must be at most 1; settings must match the selected chart.",
     "types": {
       "imr": "Individuals – Moving Range (I–MR)",
       "xbarR": "X-bar – Range",
@@ -74,7 +83,9 @@
       "p": "P – Fraction Nonconforming",
       "np": "NP – Number Nonconforming",
       "c": "C – Defect Count",
-      "u": "U – Defects per Opportunity"
+      "u": "U – Defects per Opportunity",
+      "ewma": "EWMA – Exponentially Weighted Moving Average",
+      "cusum": "CUSUM – Two-sided Cumulative Sum"
     },
     "series": {
       "individuals": "Individuals",
@@ -86,10 +97,15 @@
       "p": "Fraction Nonconforming",
       "np": "Number Nonconforming",
       "c": "Defect Count",
-      "u": "Defects per Opportunity"
+      "u": "Defects per Opportunity",
+      "ewma": "EWMA",
+      "cusumUpper": "Upward CUSUM (sigma units)",
+      "cusumLower": "Downward CUSUM (sigma units)"
     },
     "missingPolicy": "Missing or non-finite role values must be resolved before calculating. No rows are silently excluded. Maximum: 100,000 observations.",
     "hints": {
+      "ewma": "Enter a known historical target and process sigma, not specification limits. Starts at the target with time-varying startup limits. Lambda 0.2 and L=3 are starting values, not universal acceptance thresholds.",
+      "cusum": "Enter a known historical target and process sigma. Both accumulators start at zero, in sigma units. k=0.5 and h=5 are starting values, not universal acceptance thresholds. No head start or automatic reset after a signal.",
       "ordered": "Uses consecutive observations in table row order, or the selected numeric order column. Ties use stable row order.",
       "subgroups": "Use contiguous, equal-sized subgroups with at least two observations each and at least two subgroups. X-bar R supports sizes 2–10; use X-bar S for larger subgroups.",
       "p": "Use counts of nonconforming units, not percentages. Sample sizes must be positive integers; variable sample sizes are supported.",
@@ -98,6 +114,9 @@
       "u": "Use nonnegative integer defect counts and positive inspected opportunity (units, area or time). Varying opportunity is supported."
     },
     "warnings": {
+      "historicalBaseline": "Uses the supplied fixed historical target and process sigma, never estimates them from these observations. Verify that the historical baseline represents an in-control process. Control limits are not specification limits.",
+      "memoryAssumptions": "Assumes independent, normally distributed individual measurements with stable sigma. Replays the entire ordered series from initialization whenever inputs change; only points strictly beyond limits are flagged. Flagged-point counts are not independent signal episodes. No supplementary rules or automatic reset.",
+      "ewmaStartup": "EWMA starts at the historical target. Limits widen with observation number toward the steady-state limits; they are not fixed three-sigma limits on the raw measurements.",
       "measurementAssumptions": "Assumes independent measurements and rational subgroups where applicable. Normal-distribution assumptions support three-sigma limits; investigate skew, autocorrelation and changes in sampling.",
       "phaseI": "Phase I estimates use the current data. Where control limits are shown, only points strictly beyond three-sigma limits are flagged. Supplementary run rules are not implemented. Control limits are not specification limits.",
       "runMedianOnly": "The Run Chart shows a median centerline without control limits, run tests or three-sigma signals.",

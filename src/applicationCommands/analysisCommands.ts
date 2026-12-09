@@ -2,7 +2,7 @@ import {projectDocumentNames} from "@/stores/documentStore";
 import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAdapter";
 import { createMsaDefinition, MSA_STUDIES, MSA_MODELS } from "@/types/msa";
 import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
-import { createControlChartDefinition, CONTROL_CHART_TYPES } from "@/types/controlChart";
+import { createControlChartDefinition, CONTROL_CHART_TYPES, isValidControlChartMemory } from "@/types/controlChart";
 import { createParetoDocument } from "@/components/analysis/adapters/paretoAnalysisAdapter";
 import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation } from "@/types/pareto";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
@@ -629,6 +629,8 @@ export const analysisCreateAdapters = {
   },
   controlChart: {
     async create(input, context) {
+      if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
       return createControlChartDocument(context.analysisId, context.name,
         { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
     },
@@ -735,6 +737,8 @@ export const analysisUpdateValidators = {
   },
   controlChart: {
     buildNext(current, input, updatedAt) {
+      if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
       const next = { ...current, definition: clone(input.draft.definition),
         presentation: clone(input.draft.presentation ?? current.presentation), updatedAt };
       return { ...next, configRevision: createNextConfigRevision(current, next) };
@@ -842,7 +846,17 @@ export const analysisCommandSchemas = (() => {
     required: ["kind", "chartType", "response", "subgroup", "order", "sampleSizeColumn", "sampleSize"],
     properties: { kind: { type: "string", const: "controlChart" }, chartType: enumSchema(CONTROL_CHART_TYPES),
       response: msaField, subgroup: nullableSchema(msaField), order: nullableSchema(msaField),
-      sampleSizeColumn: nullableSchema(msaField), sampleSize: numberSchema() }, additionalProperties: false,
+      sampleSizeColumn: nullableSchema(msaField), sampleSize: numberSchema(),
+      memory: nullableSchema({ type: "object", oneOf: [
+        objectSchema({ required: ["method", "targetMean", "sigma", "lambda", "limitMultiplier"],
+          properties: { method: { type: "string", const: "ewma" }, targetMean: numberSchema(),
+            sigma: numberSchema({ minimum: Number.MIN_VALUE }), lambda: numberSchema({ minimum: Number.MIN_VALUE, maximum: 1 }),
+            limitMultiplier: numberSchema({ minimum: Number.MIN_VALUE }) }, additionalProperties: false }),
+        objectSchema({ required: ["method", "targetMean", "sigma", "referenceValue", "decisionInterval"],
+          properties: { method: { type: "string", const: "cusum" }, targetMean: numberSchema(),
+            sigma: numberSchema({ minimum: Number.MIN_VALUE }), referenceValue: numberSchema({ minimum: Number.MIN_VALUE }),
+            decisionInterval: numberSchema({ minimum: Number.MIN_VALUE }) }, additionalProperties: false }),
+      ] }) }, additionalProperties: false,
   });
   const controlPresentation = objectSchema({ required: ["schemaVersion", "layout"],
     properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "control-chart-v1" } },

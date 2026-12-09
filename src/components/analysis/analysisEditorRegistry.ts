@@ -64,6 +64,13 @@ export const analysisEditorRegistry = {
     describe: (document, _dataset, t) => [
       { key: "chartType", label: t("controlChart.chartType"), value: t(`controlChart.types.${document.definition.chartType}`) },
       { key: "response", label: t("controlChart.response"), value: document.definition.response.name },
+      ...(document.definition.memory ? [
+        { key: "historicalBaseline", label: t("controlChart.historicalBaseline"),
+          value: `${t("controlChart.targetMean")}: ${document.definition.memory.targetMean}; ${t("controlChart.historicalSigma")}: ${document.definition.memory.sigma}` },
+        { key: "memorySettings", label: t("controlChart.settings"), value: document.definition.memory.method === "ewma"
+          ? `${t("controlChart.lambda")}: ${document.definition.memory.lambda}; ${t("controlChart.limitMultiplier")}: ${document.definition.memory.limitMultiplier}`
+          : `${t("controlChart.referenceValue")}: ${document.definition.memory.referenceValue}; ${t("controlChart.decisionInterval")}: ${document.definition.memory.decisionInterval}` },
+      ] : []),
     ],
     toEditor: toControlChartEditor,
     createPatch: patchControlChartDocument,

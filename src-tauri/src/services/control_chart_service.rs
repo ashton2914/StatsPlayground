@@ -13,6 +13,44 @@ fn invalid(message: impl Into<String>) -> AppError {
 
 pub(crate) fn validate_definition(d: &ControlChartDefinition) -> Result<(), AppError> {
     use ControlChartType::*;
+    let positive = |v: f64| v.is_finite() && v > 0.0;
+    let valid_memory = match (&d.chart_type, &d.memory) {
+        (
+            Ewma,
+            Some(MemoryChartSettings::Ewma {
+                target_mean,
+                sigma,
+                lambda,
+                limit_multiplier,
+            }),
+        ) => {
+            target_mean.is_finite()
+                && positive(*sigma)
+                && positive(*lambda)
+                && *lambda <= 1.0
+                && positive(*limit_multiplier)
+        }
+        (
+            Cusum,
+            Some(MemoryChartSettings::Cusum {
+                target_mean,
+                sigma,
+                reference_value,
+                decision_interval,
+            }),
+        ) => {
+            target_mean.is_finite()
+                && positive(*sigma)
+                && positive(*reference_value)
+                && positive(*decision_interval)
+        }
+        (Ewma | Cusum, _) => false,
+        (_, None) => true,
+        _ => false,
+    };
+    if !valid_memory {
+        return Err(invalid("EWMA/CUSUM require matching historical settings: finite target mean, positive sigma and method parameters; EWMA lambda must be at most 1"));
+    }
     if d.kind != "controlChart" || !d.sample_size.is_finite() || d.sample_size <= 0.0 {
         return Err(invalid("Invalid control-chart identity or sample size"));
     }
@@ -228,8 +266,11 @@ fn compute(
 ) -> Result<ControlChartResponse, AppError> {
     use ControlChartType::*;
     let d = &request.definition;
-    if rows.len() < 2 {
-        return Err(invalid("At least two observations are required"));
+    let memory_chart = matches!(d.chart_type, Ewma | Cusum);
+    if rows.is_empty() || (!memory_chart && rows.len() < 2) {
+        return Err(invalid(
+            "At least two observations are required, or one for historical EWMA/CUSUM",
+        ));
     }
     if rows
         .iter()
@@ -239,12 +280,23 @@ fn compute(
             "Measurements and sample sizes must be finite; sample sizes must be positive",
         ));
     }
-    let mut warnings = vec!["phaseI".into()];
+    let mut warnings = vec![if memory_chart {
+        "historicalBaseline".into()
+    } else {
+        "phaseI".into()
+    }];
     if matches!(d.chart_type, Imr | XbarR | XbarS) {
         warnings.push("measurementAssumptions".into());
     }
     let values = rows.iter().map(|r| r.value).collect::<Vec<_>>();
     let charts = match d.chart_type {
+        Ewma | Cusum => {
+            warnings.push("memoryAssumptions".into());
+            if matches!(d.chart_type, Ewma) {
+                warnings.push("ewmaStartup".into());
+            }
+            memory_charts(d, rows)?
+        }
         Run => {
             let mut sorted = values.clone();
             sorted.sort_by(f64::total_cmp);
@@ -482,7 +534,7 @@ fn compute(
     }) {
         return Err(AppError::Stats("Control-chart numerical overflow".into()));
     }
-    if charts[0].points.len() < 20 {
+    if !memory_chart && charts[0].points.len() < 20 {
         warnings.push("shortBaseline".into());
     }
     if charts.iter().any(|c| {
@@ -504,6 +556,88 @@ fn compute(
         charts,
         warnings,
     })
+}
+
+fn memory_charts(
+    definition: &ControlChartDefinition,
+    rows: &[Observation],
+) -> Result<Vec<ControlChartSeries>, AppError> {
+    match definition
+        .memory
+        .as_ref()
+        .ok_or_else(|| invalid("Historical settings are required"))?
+    {
+        MemoryChartSettings::Ewma {
+            target_mean,
+            sigma,
+            lambda,
+            limit_multiplier,
+        } => {
+            let mut statistic = *target_mean;
+            let mut spread = 0.0_f64;
+            let mut points = Vec::with_capacity(rows.len());
+            for row in rows {
+                statistic = lambda * row.value + (1.0 - lambda) * statistic;
+                // Equivalent finite-time SD recurrence, without cancellation or squared underflow.
+                spread = ((1.0 - lambda) * spread).hypot(*lambda);
+                let mut factors = [*limit_multiplier, *sigma, spread];
+                factors.sort_by(f64::total_cmp);
+                // Pair extremes first so an intermediate product cannot overflow a finite width.
+                let width = (factors[0] * factors[2]) * factors[1];
+                if width == 0.0 || target_mean - width == target_mean + width {
+                    return Err(AppError::Stats(
+                        "EWMA settings exceed numerical precision; startup limits would collapse"
+                            .into(),
+                    ));
+                }
+                points.push(point(
+                    row.id.clone(),
+                    &[row],
+                    statistic,
+                    *target_mean,
+                    Some((target_mean - width, target_mean + width)),
+                ));
+            }
+            Ok(vec![series("ewma", points)])
+        }
+        MemoryChartSettings::Cusum {
+            target_mean,
+            sigma,
+            reference_value,
+            decision_interval,
+        } => {
+            let mut upward = 0.0_f64;
+            let mut downward = 0.0_f64;
+            let mut upper = Vec::with_capacity(rows.len());
+            let mut lower = Vec::with_capacity(rows.len());
+            for row in rows {
+                let standardized = (row.value - target_mean) / sigma;
+                if !standardized.is_finite() {
+                    return Err(AppError::Stats("CUSUM standardization overflow".into()));
+                }
+                upward = (upward + standardized - reference_value).max(0.0);
+                downward = (downward - standardized - reference_value).max(0.0);
+                upper.push(point(
+                    row.id.clone(),
+                    &[row],
+                    upward,
+                    0.0,
+                    Some((0.0, *decision_interval)),
+                ));
+                lower.push(point(
+                    row.id.clone(),
+                    &[row],
+                    downward,
+                    0.0,
+                    Some((0.0, *decision_interval)),
+                ));
+            }
+            Ok(vec![
+                series("cusumUpper", upper),
+                series("cusumLower", lower),
+            ])
+        }
+    }
 }
 
 // NIST/SEMATECH X-bar/R three-sigma factors for subgroup sizes 2..10.

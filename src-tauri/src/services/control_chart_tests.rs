@@ -23,6 +23,7 @@ fn request(chart_type: ControlChartType) -> ControlChartRequest {
             order: None,
             sample_size_column: None,
             sample_size: 10.0,
+            memory: None,
         },
     }
 }
@@ -47,6 +48,287 @@ fn rows(values: &[f64]) -> Vec<Observation> {
 }
 fn near(actual: f64, expected: f64) {
     assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+}
+
+fn memory_request(
+    chart_type: ControlChartType,
+    target_mean: f64,
+    sigma: f64,
+) -> ControlChartRequest {
+    let mut req = request(chart_type);
+    req.definition.memory = Some(if chart_type == ControlChartType::Ewma {
+        MemoryChartSettings::Ewma {
+            target_mean,
+            sigma,
+            lambda: 0.2,
+            limit_multiplier: 3.0,
+        }
+    } else {
+        MemoryChartSettings::Cusum {
+            target_mean,
+            sigma,
+            reference_value: 0.5,
+            decision_interval: 5.0,
+        }
+    });
+    req
+}
+
+#[test]
+fn control_chart_ewma_exact_startup_limits_and_lambda_one() {
+    let mut req = memory_request(ControlChartType::Ewma, 10.0, 2.0);
+    req.definition.memory = Some(MemoryChartSettings::Ewma {
+        target_mean: 10.0,
+        sigma: 2.0,
+        lambda: 0.5,
+        limit_multiplier: 3.0,
+    });
+    let out = compute(&req, &rows(&[12.0, 8.0, 10.0])).unwrap();
+    for (index, expected) in [11.0, 9.5, 9.75].iter().enumerate() {
+        let p = &out.charts[0].points[index];
+        near(p.value, *expected);
+        near(p.center, 10.0);
+        near(
+            p.upper.unwrap(),
+            10.0 + [3.0_f64, 11.25_f64.sqrt(), 11.8125_f64.sqrt()][index],
+        );
+        near(p.upper.unwrap() - 10.0, 10.0 - p.lower.unwrap());
+        assert_eq!(p.row_ids, [(index + 1).to_string()]);
+    }
+    assert!(out.warnings.contains(&"historicalBaseline".into()));
+    assert!(!out.warnings.contains(&"phaseI".into()));
+    assert!(!out.warnings.contains(&"shortBaseline".into()));
+    req.definition.memory = Some(MemoryChartSettings::Ewma {
+        target_mean: 10.0,
+        sigma: 2.0,
+        lambda: 1.0,
+        limit_multiplier: 3.0,
+    });
+    let out = compute(&req, &rows(&[16.0, 17.0, 3.0])).unwrap();
+    assert_eq!(
+        out.charts[0]
+            .points
+            .iter()
+            .map(|p| p.value)
+            .collect::<Vec<_>>(),
+        [16.0, 17.0, 3.0]
+    );
+    assert_eq!(
+        out.charts[0]
+            .points
+            .iter()
+            .map(|p| p.beyond_limits)
+            .collect::<Vec<_>>(),
+        [false, true, true]
+    );
+    assert!(out.charts[0]
+        .points
+        .iter()
+        .all(|p| p.lower == Some(4.0) && p.upper == Some(16.0)));
+    req.definition.memory = Some(MemoryChartSettings::Ewma {
+        target_mean: 0.0,
+        sigma: 1.0,
+        lambda: 1e-12,
+        limit_multiplier: 3.0,
+    });
+    let out = compute(&req, &rows(&[0.0])).unwrap();
+    assert!((out.charts[0].points[0].upper.unwrap() / 3e-12 - 1.0).abs() < 1e-12);
+    req.definition.memory = Some(MemoryChartSettings::Ewma {
+        target_mean: 0.0,
+        sigma: 1e200,
+        lambda: 1e-200,
+        limit_multiplier: 3.0,
+    });
+    let out = compute(&req, &rows(&[0.0])).unwrap();
+    near(out.charts[0].points[0].upper.unwrap(), 3.0);
+}
+
+#[test]
+fn control_chart_ewma_nist_reference_and_historical_baseline_is_not_refitted() {
+    // NIST/SEMATECH 6.3.2.4: rounded published EWMA statistics, not asymptotic limits.
+    let values = [
+        52.0, 47.0, 53.0, 49.3, 50.1, 47.0, 51.0, 50.1, 51.2, 50.5, 49.6, 47.6, 49.9, 51.3, 47.8,
+        51.2, 52.6, 52.4, 53.6, 52.1,
+    ];
+    let expected = [
+        50.60, 49.52, 50.56, 50.18, 50.16, 49.21, 49.75, 49.85, 50.26, 50.33, 50.11, 49.36, 49.52,
+        50.05, 49.38, 49.92, 50.73, 51.23, 51.94, 51.99,
+    ];
+    let mut req = memory_request(ControlChartType::Ewma, 50.0, 2.0539);
+    req.definition.memory = Some(MemoryChartSettings::Ewma {
+        target_mean: 50.0,
+        sigma: 2.0539,
+        lambda: 0.3,
+        limit_multiplier: 3.0,
+    });
+    let out = compute(&req, &rows(&values)).unwrap();
+    for (p, expected) in out.charts[0].points.iter().zip(expected) {
+        assert!((p.value - expected).abs() < 0.006);
+    }
+    near(
+        out.charts[0].points[0].upper.unwrap(),
+        50.0 + 3.0 * 2.0539 * 0.3,
+    );
+    let stable = compute(&req, &rows(&[50.0; 30])).unwrap();
+    assert!(stable.charts[0]
+        .points
+        .iter()
+        .all(|p| p.value == 50.0 && !p.beyond_limits));
+    let shifted = compute(&req, &rows(&[55.0; 30])).unwrap();
+    assert!(shifted.charts[0].points.iter().all(|p| p.center == 50.0));
+    assert!(!shifted.charts[0].points[0].beyond_limits);
+    assert!(shifted.charts[0].points[1..]
+        .iter()
+        .all(|p| p.beyond_limits));
+}
+
+#[test]
+fn control_chart_cusum_two_sided_strict_boundaries_and_no_reset() {
+    let mut req = memory_request(ControlChartType::Cusum, 0.0, 1.0);
+    req.definition.memory = Some(MemoryChartSettings::Cusum {
+        target_mean: 0.0,
+        sigma: 1.0,
+        reference_value: 0.5,
+        decision_interval: 4.0,
+    });
+    let out = compute(&req, &rows(&[2.5, 2.5, 2.5, 0.0, -8.0])).unwrap();
+    assert_eq!(out.charts[0].code, "cusumUpper");
+    assert_eq!(out.charts[1].code, "cusumLower");
+    assert_eq!(
+        out.charts[0]
+            .points
+            .iter()
+            .map(|p| p.value)
+            .collect::<Vec<_>>(),
+        [2.0, 4.0, 6.0, 5.5, 0.0]
+    );
+    assert_eq!(
+        out.charts[1]
+            .points
+            .iter()
+            .map(|p| p.value)
+            .collect::<Vec<_>>(),
+        [0.0, 0.0, 0.0, 0.0, 7.5]
+    );
+    assert_eq!(
+        out.charts[0]
+            .points
+            .iter()
+            .map(|p| p.beyond_limits)
+            .collect::<Vec<_>>(),
+        [false, false, true, true, false]
+    );
+    assert!(out.charts[1].points[4].beyond_limits);
+    assert!(out
+        .charts
+        .iter()
+        .flat_map(|c| &c.points)
+        .all(|p| p.center == 0.0 && p.lower == Some(0.0) && p.upper == Some(4.0)));
+    let stable = compute(&req, &rows(&[0.0])).unwrap();
+    assert!(stable
+        .charts
+        .iter()
+        .all(|c| c.points[0].value == 0.0 && !c.points[0].beyond_limits));
+}
+
+#[test]
+fn control_chart_cusum_nist_reference_first_signal_fourteen() {
+    // NIST/SEMATECH 6.3.1.3: sigma of the supplied observations is 0.635.
+    let values = [
+        324.925, 324.675, 324.725, 324.350, 325.350, 325.225, 324.125, 324.525, 325.225, 324.600,
+        324.625, 325.150, 328.325, 327.250, 327.825, 328.500, 326.675, 327.775, 326.875, 328.350,
+    ];
+    let mut req = memory_request(ControlChartType::Cusum, 325.0, 0.635);
+    req.definition.memory = Some(MemoryChartSettings::Cusum {
+        target_mean: 325.0,
+        sigma: 0.635,
+        reference_value: 0.5,
+        decision_interval: 6.6077,
+    });
+    let out = compute(&req, &rows(&values)).unwrap();
+    assert_eq!(
+        out.charts[0].points.iter().position(|p| p.beyond_limits),
+        Some(13)
+    );
+    near(out.charts[0].points[12].value, 4.736220472440945);
+    near(out.charts[0].points[13].value, 7.7795275590551185);
+    assert!(out.charts[1].points.iter().all(|p| !p.beyond_limits));
+}
+
+#[test]
+fn control_chart_memory_rejects_missing_mismatched_and_invalid_settings() {
+    for chart in [ControlChartType::Ewma, ControlChartType::Cusum] {
+        assert!(validate_definition(&request(chart).definition).is_err());
+        let req = memory_request(chart, 10.0, 2.0);
+        validate_definition(&req.definition).unwrap();
+        let valid = serde_json::to_value(&req.definition).unwrap();
+        let mut cases = vec![
+            ("sigma", serde_json::json!(0)),
+            ("sigma", serde_json::json!(-1)),
+            ("targetMean", serde_json::json!(null)),
+            ("sigma", serde_json::json!("2")),
+            ("unexpected", serde_json::json!(1)),
+        ];
+        cases.extend(if chart == ControlChartType::Ewma {
+            vec![
+                ("lambda", serde_json::json!(0)),
+                ("lambda", serde_json::json!(1.01)),
+                ("limitMultiplier", serde_json::json!(-1)),
+            ]
+        } else {
+            vec![
+                ("referenceValue", serde_json::json!(0)),
+                ("decisionInterval", serde_json::json!(-1)),
+            ]
+        });
+        for (key, value) in cases {
+            let mut bad = valid.clone();
+            bad["memory"][key] = value;
+            if let Ok(definition) = serde_json::from_value::<ControlChartDefinition>(bad) {
+                assert!(validate_definition(&definition).is_err(), "{chart:?} {key}");
+            }
+        }
+        let mut bad = req.definition.clone();
+        bad.chart_type = if chart == ControlChartType::Ewma {
+            ControlChartType::Cusum
+        } else {
+            ControlChartType::Imr
+        };
+        assert!(validate_definition(&bad).is_err());
+        let mut bad = req.definition.clone();
+        bad.subgroup = Some(field("group"));
+        assert!(validate_definition(&bad).is_err());
+        let mut bad = req.definition.clone();
+        bad.sample_size_column = Some(field("size"));
+        assert!(validate_definition(&bad).is_err());
+        let mut bad = memory_request(chart, f64::INFINITY, 2.0);
+        assert!(validate_definition(&bad.definition).is_err());
+        bad = memory_request(chart, 0.0, f64::NAN);
+        assert!(validate_definition(&bad.definition).is_err());
+    }
+    let mut overflow = memory_request(ControlChartType::Ewma, 0.0, f64::MAX);
+    overflow.definition.memory = Some(MemoryChartSettings::Ewma {
+        target_mean: 0.0,
+        sigma: f64::MAX,
+        lambda: 1.0,
+        limit_multiplier: 3.0,
+    });
+    assert!(compute(&overflow, &rows(&[1.0])).is_err());
+    assert!(compute(
+        &memory_request(ControlChartType::Ewma, 1e100, 1e-100),
+        &rows(&[1e100])
+    )
+    .is_err());
+    assert!(compute(
+        &memory_request(ControlChartType::Cusum, 0.0, f64::MIN_POSITIVE),
+        &rows(&[f64::MAX])
+    )
+    .is_err());
+    assert!(compute(
+        &memory_request(ControlChartType::Cusum, 0.0, 1.0),
+        &rows(&[f64::MAX, f64::MAX])
+    )
+    .is_err());
 }
 
 #[test]
@@ -208,6 +490,30 @@ fn control_chart_database_order_missing_and_stale_identity() {
             .collect::<Vec<_>>(),
         [20., 30., 10.]
     );
+    for (chart, expected) in [
+        (ControlChartType::Ewma, vec![12.0, 15.6, 14.48]),
+        (ControlChartType::Cusum, vec![1.5, 5.0, 4.5]),
+    ] {
+        let mut memory = memory_request(chart, 10.0, 5.0);
+        memory.definition.order = req.definition.order.clone();
+        let out = service.run(memory.clone()).unwrap();
+        for (p, expected) in out.charts[0].points.iter().zip(expected) {
+            near(p.value, expected);
+        }
+        assert_eq!(
+            out.charts[0]
+                .points
+                .iter()
+                .map(|p| p.row_ids[0].clone())
+                .collect::<Vec<_>>(),
+            ["2", "3", "1"]
+        );
+        memory.generation = 999;
+        assert!(service.run(memory.clone()).is_err());
+        memory.generation = 0;
+        memory.definition.response.column_id = Some("wrong".into());
+        assert!(service.run(memory).is_err());
+    }
     req.generation = 999;
     assert!(service.run(req.clone()).is_err());
     req.generation = 0;

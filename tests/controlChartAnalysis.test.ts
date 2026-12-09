@@ -8,12 +8,18 @@ import { analysisExecutors } from "@/components/analysis/analysisExecutors";
 import { createAnalysisExecutionController, executeAnalysisWithFence } from "@/components/analysis/useAnalysisExecution";
 import { controlChartOption } from "@/components/analysis/renderers/controlChartOptions";
 import type { AnalysisDocument } from "@/types/analysis";
-import { CONTROL_CHART_TYPES, createControlChartDefinition, type ControlChartRequest, type ControlChartResponse } from "@/types/controlChart";
+import { CONTROL_CHART_TYPES, createControlChartDefinition, type ControlChartDefinition, type ControlChartRequest, type ControlChartResponse } from "@/types/controlChart";
 import type { DatasetMeta } from "@/types/data";
 
 const dataset: DatasetMeta = { id:"fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:1,
   generation:4,createdAt:"now",updatedAt:"now" };
 const definition=createControlChartDefinition({name:"Measurement",type:"continuous"});
+const ewma = { ...definition, chartType: "ewma", memory: {
+  method: "ewma", targetMean: 50, sigma: 2.0539, lambda: 0.3, limitMultiplier: 3,
+} } satisfies ControlChartDefinition;
+const cusum = { ...definition, chartType: "cusum", memory: {
+  method: "cusum", targetMean: 325, sigma: 0.635, referenceValue: 0.5, decisionInterval: 6.6077,
+} } satisfies ControlChartDefinition;
 const doc=createControlChartDocument("spc-1","Control Chart",{sourceDatasetId:dataset.id,definition},"now");
 function response(request: ControlChartRequest): ControlChartResponse {
   const { definition,...identity }=request;
@@ -40,6 +46,23 @@ current={...doc,configRevision:2,definition:{...definition,chartType:"run"}};
 release(response(req)); await pending;
 assert.equal(controller.getState().status,"idle","input changes must reject an in-flight result");
 controller.dispose();
+for (const definition of [ewma, cusum]) {
+  const document = createControlChartDocument("memory-1", "Historical monitoring", { sourceDatasetId: dataset.id, definition }, "now");
+  let latest = document;
+  let resolve!: (value: ControlChartResponse) => void;
+  const execution = createAnalysisExecutionController({
+    getDatasetGeneration: async () => 4, getCurrentAnalysis: () => latest,
+    runControlChart: async () => new Promise((done) => { resolve = done; }),
+  });
+  const pending = execution.load(document, dataset);
+  await Promise.resolve(); await Promise.resolve();
+  latest = { ...document, definition: { ...definition, memory: { ...definition.memory, sigma: 9 } } };
+  resolve(response(analysisExecutors.controlChart.createRequest(document, 4)));
+  await pending;
+  assert.equal(execution.getState().status, "idle", "historical-parameter edits must fence an in-flight result");
+  execution.dispose();
+  assert.deepEqual(toControlChartEditor(JSON.parse(JSON.stringify(document))).definition, definition);
+}
 assert.deepEqual(toControlChartEditor(JSON.parse(JSON.stringify(doc))),{sourceDatasetId:dataset.id,definition});
 assert.equal(patchControlChartDocument(doc,{sourceDatasetId:dataset.id,definition:{...definition,chartType:"run"}},"later").configRevision,2);
 const source=readFileSync(new URL("../src/components/analysis/renderers/ControlChartAnalysisResults.tsx",import.meta.url),"utf8");
@@ -79,10 +102,32 @@ function scenario() {
   return {runtime,requests,documents:()=>items};
 }
 const ui=scenario(),mcp=scenario();
+for (const definition of [ewma,cusum]) {
+  const direct=scenario(),remote=scenario();
+  for (const command of [
+    {type:"analysis.create",input:{analysisKind:"controlChart",sourceDatasetId:dataset.id,draft:{definition}}},
+    {type:"analysis.run",input:{analysisId:"spc-1"}},
+  ] satisfies ApplicationCommand<ApplicationCommandRegistry>[]) {
+    const local=await direct.runtime.execute(structuredClone(command),{kind:"ui"});
+    const external=await remote.runtime.execute(structuredClone(command),{kind:"mcp",sessionId:"test"});
+    assert.deepEqual(external.data,local.data);
+  }
+  assert.deepEqual(remote.requests,direct.requests);
+  assert.deepEqual(remote.requests[0].definition,definition);
+  assert.deepEqual(JSON.parse(JSON.stringify(remote.documents())),direct.documents());
+  await direct.runtime.shutdown(); await remote.runtime.shutdown();
+}
 const commands: ApplicationCommand<ApplicationCommandRegistry>[]=[
   {type:"analysis.create",input:{analysisKind:"controlChart",sourceDatasetId:dataset.id,draft:{name:"Reference SPC",definition}}},
   {type:"analysis.run",input:{analysisId:"spc-1"}},
   {type:"analysis.update",input:{analysisId:"spc-1",analysisKind:"controlChart",expectedConfigRevision:1,draft:{definition:{...definition,chartType:"run"}}}},
+  {type:"analysis.run",input:{analysisId:"spc-1"}},
+  {type:"analysis.update",input:{analysisId:"spc-1",analysisKind:"controlChart",expectedConfigRevision:2,draft:{definition:ewma}}},
+  {type:"analysis.run",input:{analysisId:"spc-1"}},
+  {type:"analysis.update",input:{analysisId:"spc-1",analysisKind:"controlChart",expectedConfigRevision:3,draft:{
+    definition:{...ewma,memory:{...ewma.memory,sigma:3}}}}},
+  {type:"analysis.run",input:{analysisId:"spc-1"}},
+  {type:"analysis.update",input:{analysisId:"spc-1",analysisKind:"controlChart",expectedConfigRevision:4,draft:{definition:cusum}}},
   {type:"analysis.run",input:{analysisId:"spc-1"}},
 ];
 for(const command of commands) {
@@ -93,7 +138,37 @@ for(const command of commands) {
 }
 assert.deepEqual(mcp.requests,ui.requests);
 assert.equal(mcp.requests[1].configRevision,2);
+assert.deepEqual(mcp.requests[2].definition,ewma);
+assert.equal(mcp.requests[3].configRevision,4);
+assert.notEqual(mcp.requests[2].requestFingerprint,mcp.requests[3].requestFingerprint);
+assert.deepEqual(mcp.requests[4].definition,cusum);
 assert.deepEqual(JSON.parse(JSON.stringify(mcp.documents())),ui.documents());
 assert.equal("result" in mcp.documents()[0],false);
+for (const bad of [
+  {...definition,chartType:"ewma" as const},
+  {...ewma,memory:{...ewma.memory,sigma:0}},
+  {...ewma,memory:{...ewma.memory,lambda:1.01}},
+  {...ewma,memory:{...ewma.memory,targetMean:Infinity}},
+  {...ewma,memory:{...ewma.memory,unexpected:1}},
+  {...cusum,memory:{...cusum.memory,referenceValue:0}},
+  {...cusum,memory:{...cusum.memory,decisionInterval:-1}},
+  {...ewma,chartType:"cusum" as const},
+  {...ewma,chartType:"imr" as const},
+  {...ewma,subgroup:{name:"Group",type:"nominal" as const}},
+  {...cusum,sampleSizeColumn:{name:"Size",type:"continuous" as const}},
+]) {
+  for (const [scenario, origin] of [
+    [ui,{kind:"ui"}], [mcp,{kind:"mcp",sessionId:"test"}],
+  ] as const) {
+    await assert.rejects(scenario.runtime.execute({type:"analysis.create",input:{
+      analysisKind:"controlChart",sourceDatasetId:dataset.id,draft:{definition:bad},
+    }},origin),/historical target mean/i);
+    await assert.rejects(scenario.runtime.execute({type:"analysis.update",input:{
+      analysisKind:"controlChart",analysisId:"spc-1",expectedConfigRevision:5,draft:{definition:bad},
+    }},origin),/historical target mean/i);
+    assert.equal(scenario.documents().length,1,"invalid settings must not create a document");
+    assert.equal(scenario.documents()[0].configRevision,5,"invalid settings must not mutate saved inputs");
+  }
+}
 await ui.runtime.shutdown(); await mcp.runtime.shutdown();
 console.log("Control-chart request fences, persistence, rendering, locales and UI/MCP command parity passed");

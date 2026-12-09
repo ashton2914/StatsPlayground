@@ -6,7 +6,7 @@ import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
-import { CONTROL_CHART_TYPES, createControlChartDefinition, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
+import { CONTROL_CHART_TYPES, createControlChartDefinition, isValidControlChartMemory, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
 import "./controlChart.css";
 
 export function ControlChartDialog({ dataset, defaultName, initialValue, onCancel, onSubmit }: {
@@ -40,11 +40,12 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, onCance
   }, [dataset.id]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("input,select,button")?.focus();
+    ref.current?.querySelector<HTMLElement>("input:not(:disabled),select:not(:disabled),button:not(:disabled)")?.focus();
     return () => previous?.focus();
   }, []);
   const grouped = definition && ["xbarR", "xbarS"].includes(definition.chartType);
   const denominator = definition && ["p", "np", "u"].includes(definition.chartType);
+  const memory = definition?.memory;
   const chooseRole = (key: "response" | "subgroup" | "order" | "sampleSizeColumn", required = false) => (
     <Select key={key} label={t(`controlChart.${key}`)} value={definition?.[key]?.name ?? ""} required={required}
       onChange={(e) => {
@@ -71,6 +72,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, onCance
       }} onSubmit={async (e) => {
         e.preventDefault();
         if (!definition || busy) return;
+        if (!isValidControlChartMemory(definition)) { setError(t("controlChart.invalidMemory")); return; }
         setBusy(true); setError(null);
         try { await onSubmit(name.trim(), { sourceDatasetId: dataset.id, definition }); }
         catch (e) { setError(String(e)); setBusy(false); }
@@ -81,7 +83,10 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, onCance
         {definition && <fieldset disabled={busy} className="sp-control-chart-fields">
           <Select label={t("controlChart.chartType")} value={definition.chartType} onChange={(e) => {
             const chartType = e.target.value as ControlChartType;
+            const baseline = { targetMean: memory?.targetMean ?? NaN, sigma: memory?.sigma ?? NaN };
             setDefinition({ ...definition, chartType,
+              memory: chartType === "ewma" ? { ...baseline, method: "ewma", lambda: 0.2, limitMultiplier: 3 }
+                : chartType === "cusum" ? { ...baseline, method: "cusum", referenceValue: 0.5, decisionInterval: 5 } : undefined,
               subgroup: ["xbarR", "xbarS"].includes(chartType) ? definition.subgroup : null,
               sampleSizeColumn: ["p", "np", "u"].includes(chartType) ? definition.sampleSizeColumn : null });
           }}>{CONTROL_CHART_TYPES.map((type) => <option key={type} value={type}>{t(`controlChart.types.${type}`)}</option>)}</Select>
@@ -92,7 +97,25 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, onCance
             {denominator && chooseRole("sampleSizeColumn")}
             {denominator && !definition.sampleSizeColumn && <NumberField label={t("controlChart.sampleSize")} value={definition.sampleSize} min={Number.MIN_VALUE}
               step={definition.chartType === "u" ? "any" : 1} required onValueChange={(v) => setDefinition({ ...definition, sampleSize: v ?? 0 })} />}
+            {memory && <>
+              <NumberField label={t("controlChart.targetMean")} value={Number.isFinite(memory.targetMean) ? memory.targetMean : ""} step="any" required
+                onValueChange={(v) => setDefinition({ ...definition, memory: { ...memory, targetMean: v ?? NaN } })} />
+              <NumberField label={t("controlChart.historicalSigma")} value={Number.isFinite(memory.sigma) ? memory.sigma : ""} min={Number.MIN_VALUE} step="any" required
+                onValueChange={(v) => setDefinition({ ...definition, memory: { ...memory, sigma: v ?? NaN } })} />
+              {memory.method === "ewma" ? <>
+                <NumberField label={t("controlChart.lambda")} value={Number.isFinite(memory.lambda) ? memory.lambda : ""} min={Number.MIN_VALUE} max={1} step="any" required
+                  onValueChange={(v) => setDefinition({ ...definition, memory: { ...memory, lambda: v ?? NaN } })} />
+                <NumberField label={t("controlChart.limitMultiplier")} value={Number.isFinite(memory.limitMultiplier) ? memory.limitMultiplier : ""} min={Number.MIN_VALUE} step="any" required
+                  onValueChange={(v) => setDefinition({ ...definition, memory: { ...memory, limitMultiplier: v ?? NaN } })} />
+              </> : <>
+                <NumberField label={t("controlChart.referenceValue")} value={Number.isFinite(memory.referenceValue) ? memory.referenceValue : ""} min={Number.MIN_VALUE} step="any" required
+                  onValueChange={(v) => setDefinition({ ...definition, memory: { ...memory, referenceValue: v ?? NaN } })} />
+                <NumberField label={t("controlChart.decisionInterval")} value={Number.isFinite(memory.decisionInterval) ? memory.decisionInterval : ""} min={Number.MIN_VALUE} step="any" required
+                  onValueChange={(v) => setDefinition({ ...definition, memory: { ...memory, decisionInterval: v ?? NaN } })} />
+              </>}
+            </>}
           </div>
+          {memory && <p>{t(`controlChart.hints.${memory.method}`)}</p>}
           <p>{t(`controlChart.hints.${grouped ? "subgroups" : definition.chartType === "np" ? "np" : definition.chartType === "p" ? "p" : definition.chartType === "u" ? "u" : definition.chartType === "c" ? "c" : "ordered"}`)}</p>
         </fieldset>}
         <p>{t("controlChart.missingPolicy")}</p>
@@ -100,7 +123,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, onCance
       </div>
       <div className="sp-dialog-footer">
         <Button type="button" onClick={onCancel} disabled={busy}>{t("common.cancel")}</Button>
-        <Button type="submit" variant="primary" disabled={busy || !definition || !name.trim() || !!grouped && !definition.subgroup
+        <Button type="submit" variant="primary" disabled={busy || !definition || !name.trim() || !!definition && !isValidControlChartMemory(definition) || !!grouped && !definition.subgroup
           || !!denominator && !definition.sampleSizeColumn && definition.sampleSize <= 0}>{t(busy ? "controlChart.running" : "msa.create")}</Button>
       </div>
     </form>

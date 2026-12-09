@@ -1,10 +1,10 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { ControlChartHarness } from "./ControlChartHarness";
 
-test("core chart selector exposes the correct roles and all eight choices",async({mount})=>{
+test("chart selector exposes the correct roles and all ten choices",async({mount})=>{
   const component=await mount(<ControlChartHarness mode="dialog" />);
   const type=component.getByRole("combobox",{name:"Chart type",exact:true});
-  await expect(type.locator("option")).toHaveCount(8);
+  await expect(type.locator("option")).toHaveCount(10);
   await expect(type).toHaveValue("imr");
   await expect(component.getByRole("combobox",{name:"Subgroup ID",exact:true})).toHaveCount(0);
   await type.selectOption("xbarR");
@@ -23,6 +23,91 @@ test("core chart selector exposes the correct roles and all eight choices",async
   expect(submitted.chartType).toBe("c");
   expect(submitted.subgroup).toBeNull();
   expect(submitted.sampleSizeColumn).toBeNull();
+});
+
+test("EWMA requires explicit historical values and validates method parameters",async({mount})=>{
+  const component=await mount(<ControlChartHarness mode="dialog" />);
+  const type=component.getByRole("combobox",{name:"Chart type",exact:true});
+  await type.selectOption("xbarR");
+  await component.getByRole("combobox",{name:"Subgroup ID",exact:true}).selectOption("Group");
+  await component.getByRole("combobox",{name:"Order column (optional)",exact:true}).selectOption("Order");
+  await type.selectOption("ewma");
+  await expect(component.getByRole("combobox",{name:"Subgroup ID",exact:true})).toHaveCount(0);
+  const target=component.getByRole("spinbutton",{name:"Historical target mean",exact:true});
+  const sigma=component.getByRole("spinbutton",{name:"Historical process sigma",exact:true});
+  const lambda=component.getByRole("spinbutton",{name:"EWMA weight (lambda)",exact:true});
+  const apply=component.getByRole("button",{name:"Apply",exact:true});
+  await expect(target).toHaveValue("");
+  await expect(sigma).toHaveValue("");
+  await expect(apply).toBeDisabled();
+  await target.fill("50");
+  await sigma.fill("0");
+  await expect(apply).toBeDisabled();
+  await sigma.fill("2.0539");
+  await lambda.fill("1.01");
+  await expect(apply).toBeDisabled();
+  await lambda.fill("0.3");
+  await component.getByRole("spinbutton",{name:"EWMA limit multiplier (L)",exact:true}).fill("");
+  await expect(apply).toBeDisabled();
+  await component.getByRole("spinbutton",{name:"EWMA limit multiplier (L)",exact:true}).fill("3");
+  await apply.click();
+  const definition=JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(definition.memory).toEqual({method:"ewma",targetMean:50,sigma:2.0539,lambda:0.3,limitMultiplier:3});
+  expect(definition.subgroup).toBeNull();
+  expect(definition.order.name).toBe("Order");
+});
+
+test("switching memory methods retains the baseline but removes irrelevant settings",async({mount})=>{
+  const component=await mount(<ControlChartHarness mode="edit" chartType="ewma" />);
+  const type=component.getByRole("combobox",{name:"Chart type",exact:true});
+  await expect(type).toBeFocused();
+  await type.selectOption("cusum");
+  await expect(component.getByRole("spinbutton",{name:"Historical target mean",exact:true})).toHaveValue("50");
+  await expect(component.getByRole("spinbutton",{name:"Historical process sigma",exact:true})).toHaveValue("2.0539");
+  await expect(component.getByRole("spinbutton",{name:"EWMA weight (lambda)",exact:true})).toHaveCount(0);
+  const reference=component.getByRole("spinbutton",{name:"CUSUM reference value (k, sigma units)",exact:true});
+  await reference.fill("0");
+  await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeDisabled();
+  await reference.fill("0.75");
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  const definition=JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(definition.memory).toEqual({method:"cusum",targetMean:50,sigma:2.0539,referenceValue:0.75,decisionInterval:5});
+});
+
+test("CUSUM Edit Inputs retains settings and switching to a core chart clears them",async({mount})=>{
+  const component=await mount(<ControlChartHarness mode="edit" chartType="cusum" />);
+  await expect(component.getByRole("spinbutton",{name:"Historical target mean",exact:true})).toHaveValue("325");
+  await expect(component.getByRole("spinbutton",{name:"CUSUM decision interval (h, sigma units)",exact:true})).toHaveValue("6.6077");
+  await component.getByRole("combobox",{name:"Chart type",exact:true}).selectOption("imr");
+  await expect(component.getByRole("spinbutton")).toHaveCount(0);
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  expect(JSON.parse(await component.getByLabel("Submitted definition").innerText())).not.toHaveProperty("memory");
+});
+
+for(const chartType of ["ewma","cusum"] as const) test(`${chartType} reports historical parameters and paints contained graphs`,async({mount,page})=>{
+  await page.setViewportSize({width:chartType==="ewma"?1100:460,height:900});
+  const component=await mount(<ControlChartHarness chartType={chartType} dark={chartType==="cusum"} />);
+  await expect(component.getByText("Fixed historical baseline",{exact:true})).toBeVisible();
+  await expect(component.getByText(/never estimates them from these observations/)).toBeVisible();
+  await expect(component.getByText(/Phase I estimates/)).toHaveCount(0);
+  await expect(component.locator("canvas")).toHaveCount(chartType==="ewma"?1:2);
+  for(const canvas of await component.locator("canvas").all()) expect(await canvas.evaluate((node)=>{
+    const element=node as HTMLCanvasElement;
+    return element.getContext("2d")?.getImageData(0,0,element.width,element.height).data.some((n,i)=>i%4===3&&n>0);
+  })).toBe(true);
+  await component.getByRole("button",{name:"Show / hide chart data",exact:true}).click();
+  await expect(component.getByRole("button",{name:"Chart data",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+test("localized memory-chart inputs remain usable in a narrow dark dialog",async({mount,page})=>{
+  await page.setViewportSize({width:460,height:900});
+  const component=await mount(<ControlChartHarness mode="dialog" locale="zh-CN" dark />);
+  await component.getByRole("combobox",{name:"控制图类型",exact:true}).selectOption("cusum");
+  await component.getByRole("spinbutton",{name:"历史目标均值",exact:true}).fill("0");
+  await component.getByRole("spinbutton",{name:"历史过程标准差",exact:true}).fill("1");
+  await expect(component.getByRole("button",{name:"应用",exact:true})).toBeEnabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
 test("X-bar S submits distinct grouping and chronological order",async({mount})=>{

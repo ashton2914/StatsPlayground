@@ -10745,6 +10745,34 @@ mod tests {
             }
             validate_analysis_value(&item,"control-chart type").unwrap();
         }
+        let legacy: crate::models::control_chart::ControlChartDefinition =
+            serde_json::from_value(analysis["definition"].clone()).unwrap();
+        assert!(serde_json::to_value(legacy).unwrap().get("memory").is_none());
+        let mut analyses = vec![analysis.clone()];
+        for (chart, settings) in [
+            ("ewma", json!({"method":"ewma","targetMean":50,"sigma":2.0539,"lambda":0.3,"limitMultiplier":3})),
+            ("cusum", json!({"method":"cusum","targetMean":325,"sigma":0.635,"referenceValue":0.5,"decisionInterval":6.6077})),
+        ] {
+            let mut item = analysis.clone();
+            item["id"] = json!(format!("spc-{chart}"));
+            item["name"] = json!(format!("SPC {chart}"));
+            item["definition"]["chartType"] = json!(chart);
+            item["definition"]["memory"] = settings;
+            validate_analysis_value(&item, "historical memory chart").unwrap();
+            for bad_settings in [json!(null), json!({}), json!({"method":"imr"}),
+                json!({"method":chart,"targetMean":0,"sigma":-1,"lambda":0.2,"limitMultiplier":3})] {
+                let mut bad = item.clone();
+                bad["definition"]["memory"] = bad_settings;
+                assert!(validate_analysis_value(&bad, "invalid memory chart").is_err());
+            }
+            let mut bad = item.clone();
+            bad["definition"]["memory"]["result"] = json!({});
+            assert!(validate_analysis_value(&bad, "unknown memory setting").is_err());
+            let mut bad = item.clone();
+            bad["definition"]["chartType"] = json!("imr");
+            assert!(validate_analysis_value(&bad, "irrelevant memory settings").is_err());
+            analyses.push(item);
+        }
         for (key,value) in [("chartType",json!("invalid")),("sampleSize",json!(0)),("result",json!({})),("subgroup",json!({"name":"Group","type":"nominal"}))] {
             let mut bad=analysis.clone();
             bad["definition"][key]=value;
@@ -10755,7 +10783,7 @@ mod tests {
         assert!(validate_analysis_value(&bad,"persisted control-chart output").is_err());
         let bundle=super::build_bundle_with_workflows(
             "SPC".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),
-            Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone()],
+            Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),analyses.clone(),
             Vec::new(),Vec::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
             &HashMap::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
             Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new()
@@ -10764,7 +10792,7 @@ mod tests {
         write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
         let reopened=read_project_file(path.to_str().unwrap()).unwrap();
         std::fs::remove_file(path).unwrap();
-        assert_eq!(reopened.analyses,vec![analysis]);
+        assert_eq!(reopened.analyses,analyses);
     }
 
     #[test]

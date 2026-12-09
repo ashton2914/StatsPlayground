@@ -11,6 +11,30 @@ pub enum ControlChartType {
     Np,
     C,
     U,
+    Ewma,
+    Cusum,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    tag = "method",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum MemoryChartSettings {
+    Ewma {
+        target_mean: f64,
+        sigma: f64,
+        lambda: f64,
+        limit_multiplier: f64,
+    },
+    Cusum {
+        target_mean: f64,
+        sigma: f64,
+        reference_value: f64,
+        decision_interval: f64,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,6 +56,8 @@ pub struct ControlChartDefinition {
     pub order: Option<ControlChartField>,
     pub sample_size_column: Option<ControlChartField>,
     pub sample_size: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<MemoryChartSettings>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

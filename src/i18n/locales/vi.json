@@ -66,6 +66,15 @@
     "showData": "Hiện / ẩn dữ liệu biểu đồ",
     "data": "Dữ liệu biểu đồ",
     "label": "Quan sát / nhóm con",
+    "historicalBaseline": "Đường cơ sở lịch sử cố định",
+    "targetMean": "Trung bình mục tiêu lịch sử",
+    "historicalSigma": "Sigma quá trình lịch sử",
+    "settings": "Thiết lập giám sát",
+    "lambda": "Trọng số EWMA (lambda)",
+    "limitMultiplier": "Hệ số giới hạn EWMA (L)",
+    "referenceValue": "Giá trị tham chiếu CUSUM (k, đơn vị sigma)",
+    "decisionInterval": "Khoảng quyết định CUSUM (h, đơn vị sigma)",
+    "invalidMemory": "Nhập trung bình mục tiêu lịch sử hữu hạn, sigma và các tham số dương. Lambda EWMA không vượt quá 1; thiết lập phải khớp loại biểu đồ.",
     "types": {
       "imr": "Giá trị đơn – Khoảng trượt (I–MR)",
       "xbarR": "Trung bình – Khoảng biến thiên",
@@ -74,7 +83,9 @@
       "p": "P – Tỷ lệ đơn vị không phù hợp",
       "np": "NP – Số đơn vị không phù hợp",
       "c": "C – Số khuyết tật",
-      "u": "U – Khuyết tật trên cơ hội"
+      "u": "U – Khuyết tật trên cơ hội",
+      "ewma": "EWMA – Trung bình trượt có trọng số hàm mũ",
+      "cusum": "CUSUM – Tổng tích lũy hai phía"
     },
     "series": {
       "individuals": "Giá trị đơn",
@@ -86,10 +97,15 @@
       "p": "Tỷ lệ không phù hợp",
       "np": "Số đơn vị không phù hợp",
       "c": "Số khuyết tật",
-      "u": "Khuyết tật trên cơ hội"
+      "u": "Khuyết tật trên cơ hội",
+      "ewma": "EWMA",
+      "cusumUpper": "CUSUM hướng tăng (đơn vị sigma)",
+      "cusumLower": "CUSUM hướng giảm (đơn vị sigma)"
     },
     "missingPolicy": "Phải xử lý giá trị thiếu hoặc không hữu hạn trong các cột vai trò trước khi tính. Không tự loại dòng. Tối đa 100.000 quan sát.",
     "hints": {
+      "ewma": "Nhập mục tiêu và sigma quá trình lịch sử đã biết, không dùng giới hạn kỹ thuật. Bắt đầu tại mục tiêu với giới hạn khởi động thay đổi theo thời gian. Lambda 0,2 và L=3 là giá trị khởi đầu, không phải ngưỡng chấp nhận chung.",
+      "cusum": "Nhập mục tiêu và sigma quá trình lịch sử đã biết. Hai tổng bắt đầu từ 0, theo đơn vị sigma. k=0,5 và h=5 là giá trị khởi đầu, không phải ngưỡng chấp nhận chung. Không khởi động sớm hoặc tự đặt lại sau tín hiệu.",
       "ordered": "Dùng quan sát liên tiếp theo thứ tự dòng hoặc cột thứ tự dạng số. Giá trị trùng thứ tự dùng thứ tự dòng ổn định.",
       "subgroups": "Nhóm con phải liên tiếp và có cùng cỡ, ít nhất hai quan sát mỗi nhóm và hai nhóm. X-bar R hỗ trợ cỡ 2–10; dùng X-bar S cho nhóm lớn hơn.",
       "p": "Dùng số đơn vị không phù hợp, không phải phần trăm. Cỡ mẫu phải là số nguyên dương; cho phép cỡ mẫu thay đổi.",
@@ -98,6 +114,9 @@
       "u": "Dùng số khuyết tật nguyên không âm và cơ hội kiểm tra dương (đơn vị, diện tích hoặc thời gian). Cho phép cơ hội thay đổi."
     },
     "warnings": {
+      "historicalBaseline": "Dùng mục tiêu và sigma lịch sử cố định đã nhập, không ước lượng từ các quan sát này. Xác nhận đường cơ sở đại diện cho quá trình trong kiểm soát. Giới hạn kiểm soát không phải giới hạn kỹ thuật.",
+      "memoryAssumptions": "Giả định phép đo đơn độc lập, phân phối chuẩn và sigma ổn định. Tính lại toàn bộ chuỗi có thứ tự từ trạng thái ban đầu khi đầu vào thay đổi; chỉ đánh dấu điểm nằm ngoài giới hạn. Số điểm đánh dấu không phải số đợt tín hiệu độc lập. Không có quy tắc bổ sung hoặc tự đặt lại.",
+      "ewmaStartup": "EWMA bắt đầu tại mục tiêu lịch sử. Giới hạn mở rộng theo số thứ tự quan sát đến giới hạn ổn định; không phải giới hạn ba sigma cố định của phép đo gốc.",
       "measurementAssumptions": "Giả định phép đo độc lập và phân nhóm hợp lý khi áp dụng. Giới hạn ba sigma dựa trên giả định phân phối chuẩn; cần xem xét độ lệch, tự tương quan và thay đổi cách lấy mẫu.",
       "phaseI": "Ước lượng giai đoạn I dùng dữ liệu hiện tại. Khi có giới hạn kiểm soát, chỉ đánh dấu điểm nằm ngoài giới hạn ba sigma. Chưa hỗ trợ quy tắc chuỗi bổ sung. Giới hạn kiểm soát không phải giới hạn kỹ thuật.",
       "runMedianOnly": "Biểu đồ diễn tiến chỉ hiển thị đường trung vị, không có giới hạn kiểm soát, kiểm định chuỗi hay tín hiệu ba sigma.",
