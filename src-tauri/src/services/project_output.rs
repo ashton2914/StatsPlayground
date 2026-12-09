@@ -135,7 +135,7 @@ impl ProjectDatabase {
                 if current.generation != saved.imported_generation && !refresh.replace_modified {
                     return Err(AppError::InvalidParam("The table has local changes. Confirm replacement first.".into()));
                 }
-                Ok::<_, AppError>((key, revision, current))
+                Ok::<_, AppError>((revision, current, saved.source_draft_id))
             }).transpose()?;
             let staging_name = format!("DataLink staging {}", uuid::Uuid::new_v4());
             let (mut meta, written) = engine.import_server_snapshot_in_transaction(
@@ -149,7 +149,7 @@ impl ProjectDatabase {
             if cancelled() {
                 return Err(AppError::Cancelled("import_cancelled".into()));
             }
-            let (event_id, expected_revision) = if let Some((_, revision, current)) = refresh {
+            let (event_id, expected_revision, previous_source) = if let Some((revision, current, source_draft_id)) = refresh {
                 let previous = engine.get_archive_column_plans(&current.id)?;
                 meta = engine.replace_dataset_atomically_in_transaction(
                     &current.id, &meta.id, &current.name, current.generation,
@@ -161,15 +161,16 @@ impl ProjectDatabase {
                     }
                 }
                 engine.replace_archive_column_ids(&meta.id, &columns)?;
-                (uuid::Uuid::new_v4().to_string(), Some(revision))
+                (uuid::Uuid::new_v4().to_string(), Some(revision), source_draft_id)
             } else {
-                (catalog.publish_new_table(&meta, &request.folder)?.id, None)
+                (catalog.publish_new_table(&meta, &request.folder)?.id, None, None)
             };
             let mut setting_ids = vec![];
             if let Some(link) = &request.link {
                 let key = format!("datalink:{}", meta.id);
                 let mut link = link.clone();
                 link.imported_generation = meta.generation;
+                link.source_draft_id = previous_source.or(link.source_draft_id);
                 catalog.apply_patch(&crate::models::project_persistence::ProjectRecordPatch {
                     settings: vec![crate::models::project_persistence::ProjectSettingWrite {
                         key: key.clone(), expected_revision,

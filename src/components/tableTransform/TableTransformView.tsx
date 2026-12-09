@@ -14,7 +14,6 @@ interface TableTransformViewProps {
   datasets: DatasetMeta[];
   readOnly?: boolean;
   onRebind: (role: string, tableDocumentId: string) => Promise<void>;
-  onRerun: () => Promise<void>;
   onOpenOutput: (tableDocumentId: string) => void;
 }
 
@@ -47,7 +46,6 @@ export function TableTransformView({
   datasets,
   readOnly = false,
   onRebind,
-  onRerun,
   onOpenOutput,
 }: TableTransformViewProps) {
   const { t } = useTranslation();
@@ -156,14 +154,7 @@ export function TableTransformView({
         ><i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /> {t("tableTransform.openOutput", { defaultValue: "Open output" })}</button>
       </section>
 
-      <footer className="table-transform-actions">
-        {error && <div className="sp-dialog-error" role="alert">{error}</div>}
-        <button
-          className="sp-dialog-btn sp-dialog-btn-primary"
-          disabled={readOnly || busy}
-          onClick={() => void runAction(onRerun)}
-        ><i className="fa-solid fa-rotate-right" aria-hidden="true" /> {t("tableTransform.rerun", { defaultValue: "Rerun" })}</button>
-      </footer>
+      {error && <div className="table-transform-actions sp-dialog-error" role="alert">{error}</div>}
     </div>
   );
 }

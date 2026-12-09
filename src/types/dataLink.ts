@@ -117,6 +117,7 @@ export interface SavedDataLink {
   username: string;
   object: SourceObjectRef;
   importedGeneration: number;
+  sourceDraftId?: string;
 }
 
 export interface DataLinkRefresh {

@@ -129,6 +129,7 @@ export interface TableTransformCreateInput {
 
 export interface TableTransformRunInput {
   transformId: string;
+  preserveOutputEdits?: boolean;
 }
 
 export interface TableTransformCommandData {

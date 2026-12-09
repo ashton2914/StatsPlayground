@@ -1,6 +1,7 @@
 //! Metadata-only Transform topology, shared by navigation and native operation authorization.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::{engine::duckdb_engine::DuckDbEngine, error::AppError, models::{project_persistence::*, project_topology::*}};
+use super::project_catalog::{DataLinkDraft, ProjectCatalog};
 
 fn invalid(code:&str)->AppError {AppError::InvalidParam(code.into())}
 impl ProjectTopology {
@@ -82,13 +83,27 @@ pub(crate) fn read_topology(engine:&DuckDbEngine,epoch:u64)->Result<ProjectTopol
     }
     let mut topology=ProjectTopology::from_parts(epoch,revision,summaries,links,owned);topology.diagnostics.extend(diagnostics);
     let mut links = engine.conn().prepare(
-        "SELECT d.id,json_extract_string(s.value_json,'$.name') FROM _project_directory d
-         JOIN _project_settings s ON s.key='datalink:'||d.id
+        "SELECT d.id,d.name,json_extract_string(s.value_json,'$.name'),
+                json_extract_string(s.value_json,'$.sourceDraftId'),
+                CASE WHEN json_extract_string(s.value_json,'$.sourceDraftId') IS NULL THEN s.value_json END
+         FROM _project_directory d JOIN _project_settings s ON s.key='datalink:'||d.id
          WHERE d.kind='table' AND json_extract_string(s.value_json,'$.version')='1' ORDER BY d.id",
     )?;
-    topology.data_links = links.query_map([], |row| Ok(ProjectDataLinkNode {
-        table_id: row.get(0)?, name: row.get(1)?,
-    }))?.collect::<Result<Vec<_>, _>>()?;
+    let drafts: Vec<DataLinkDraft> = ProjectCatalog::new(engine).get_setting("dataLinkDrafts")?
+        .and_then(|(_, value)| serde_json::from_value(value).ok()).unwrap_or_default();
+    topology.data_links = links.query_map([], |row| {
+        let source_draft_id: Option<String> = row.get(3)?;
+        let legacy_json: Option<String> = row.get(4)?;
+        let table_name: String = row.get(1)?;
+        Ok(ProjectDataLinkNode {
+            table_id: row.get(0)?,
+            name: row.get(2)?,
+            source_draft_id: source_draft_id.or_else(|| {
+                let link = serde_json::from_str(legacy_json.as_deref()?).ok()?;
+                DataLinkDraft::match_legacy_import(&drafts, &link, &table_name)
+            }),
+        })
+    })?.collect::<Result<Vec<_>, _>>()?;
     let mut folders=engine.conn().prepare("SELECT CASE WHEN folder='' THEN name ELSE folder||'/'||name END FROM _project_directory WHERE kind='folder' ORDER BY id")?;
     topology.folders=folders.query_map([],|r|r.get(0))?.collect::<Result<Vec<_>,_>>()?;Ok(topology)
 }
@@ -97,7 +112,39 @@ pub(crate) fn read_topology(engine:&DuckDbEngine,epoch:u64)->Result<ProjectTopol
 mod tests {
     use super::*;
     use crate::models::project_persistence::{ProjectDocumentKind, ProjectDocumentSummary};
-    use crate::models::project_topology::*;
+    use crate::models::data_link::SavedDataLink;
+    use serde_json::json;
+
+    #[test]
+    fn legacy_data_links_require_a_unique_matching_source_and_target() {
+        let link: SavedDataLink = serde_json::from_value(json!({
+            "version": 1, "name": "PostgreSQL · public.orders", "username": "reader",
+            "definition": { "connector": "postgresql", "host": "localhost", "port": 5432,
+                "database": "sales", "authenticationType": "usernamePassword", "tlsMode": "disabled",
+                "connectTimeoutSeconds": 10 },
+            "object": { "catalog": "sales", "schema": "public", "name": "orders", "objectType": "table",
+                "selection": { "columns": ["order_id"], "filters": [] } },
+            "importedGeneration": 1,
+        })).unwrap();
+        let draft = json!({
+            "id": "da011230-72de-4554-8127-ae3508cbbc05",
+            "host": "localhost", "port": "5432", "database": "sales",
+            "username": "reader", "tlsMode": "disabled", "rootCertificate": "", "timeout": "10",
+            "objects": { "[\"sales\",\"public\",\"orders\",\"table\"]": {
+                "targetName": "Orders snapshot", "selection": { "columns": ["order_id"], "filters": [] }
+            }},
+        });
+        let read = |value| serde_json::from_value::<DataLinkDraft>(value).unwrap();
+        let expected = draft["id"].as_str().unwrap();
+        assert_eq!(
+            DataLinkDraft::match_legacy_import(&[read(draft.clone())], &link, "Orders snapshot").as_deref(),
+            Some(expected),
+        );
+        assert!(DataLinkDraft::match_legacy_import(&[read(draft.clone())], &link, "Different target").is_none());
+        let mut duplicate = draft.clone();
+        duplicate["id"] = json!("ffab92d7-ae7d-41ae-946c-4a095b36db69");
+        assert!(DataLinkDraft::match_legacy_import(&[read(draft), read(duplicate)], &link, "Orders snapshot").is_none());
+    }
 
     fn table(id: &str) -> ProjectDocumentSummary {
         ProjectDocumentSummary { id: id.into(), kind: ProjectDocumentKind::Table, name: id.into(), folder: String::new(), revision: 1, dependencies: vec![], analysis_kind: None }
