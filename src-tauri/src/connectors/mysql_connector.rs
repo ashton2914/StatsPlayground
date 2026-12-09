@@ -300,7 +300,7 @@ impl MySqlConnector {
     }
 
     fn app_error(error: DataLinkError) -> AppError {
-        AppError::Database(error.message)
+        error.into()
     }
 
     fn connect(&self) -> Result<Conn, DataLinkError> {

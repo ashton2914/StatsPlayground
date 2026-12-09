@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::models::mcp::McpCommandError;
+use crate::models::{data_link::DataLinkError, mcp::McpCommandError};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +19,9 @@ pub enum AppError {
 
     #[error("Database error: {0}")]
     Database(String),
+
+    #[error("Database error: {0}")]
+    DataLinkDatabase(#[from] DataLinkError),
 
     #[error("File I/O error: {0}")]
     FileIO(String),

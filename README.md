@@ -9,6 +9,18 @@ Read [AGENTS.md](AGENTS.md) and the [development workflow](docs/standards/develo
 before contributing with an AI coding client. Tasks can start from a GitHub issue
 or an Azure DevOps work item.
 
+## DataLink diagnostics
+
+StatsPlayground writes DataLink diagnostic events to `~/.statsplayground/datalink.log`
+by default. If you encounter a problem, reproduce it and attach the log to your
+support report. At 5 MiB the app rotates the active log to
+`datalink.previous.log`, keeping one previous file.
+
+Logs stay on your device and contain operation names, connector types, timing,
+results, and error categories. Credentials, connection strings, SQL, file paths,
+and database contents are excluded. To disable logging, launch StatsPlayground
+with the environment variable `STATSPLAYGROUND_LOG=off`.
+
 ## MCP Command Layer (Phase 1)
 
 - Default-off: the MCP server is stopped until manually started from the app MCP management panel.
