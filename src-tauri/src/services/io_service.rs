@@ -1201,8 +1201,7 @@ impl<'a> IoService<'a> {
             .map(|schema| format!("{schema}.{}", object.name))
             .unwrap_or_else(|| object.name.clone());
         let source_description = format!("{}.{}", definition.database, source_name);
-        let connector = ServerConnector::new(definition, credentials)
-            .map_err(|error| AppError::Database(error.message))?;
+        let connector = ServerConnector::new(definition, credentials)?;
         let db = self
             .state
             .db

@@ -387,7 +387,7 @@ impl PostgresConnector {
         match error.category {
             DataLinkErrorCategory::Cancelled => AppError::Cancelled(error.message),
             DataLinkErrorCategory::Conversion => AppError::InvalidParam(error.message),
-            _ => AppError::Database(error.message),
+            _ => error.into(),
         }
     }
 

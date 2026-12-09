@@ -542,8 +542,7 @@ impl<'a> NativeProjectService<'a> {
         };
         let database=self.database(context.expected_epoch)?;
         if let Some(commit)=database.preflight_commit::<ImportSummary,_>(context,&("import_server",&request))? {return Ok(commit);}
-        let connector=crate::connectors::ServerConnector::new(definition,credentials)
-            .map_err(|error|AppError::Database(error.message))?;
+        let connector=crate::connectors::ServerConnector::new(definition,credentials)?;
         database.import_project_server_snapshot_with_result(context,&request,&connector,on_progress,cancelled,|(meta,rows_written)|ImportSummary {
             status:"completed".into(),imported:vec![ImportTableSummary {source_name,target_name:meta.name,action:"create".into(),rows_written}],
             skipped:vec![],failed_table:None,error:None,total_rows_written:rows_written,

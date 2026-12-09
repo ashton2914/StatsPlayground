@@ -1,5 +1,6 @@
 mod commands;
 pub mod connectors;
+mod diagnostic_log;
 mod engine;
 mod error;
 pub mod mcp;

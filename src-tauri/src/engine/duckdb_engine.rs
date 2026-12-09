@@ -6364,9 +6364,7 @@ impl DuckDbEngine {
         C: Fn() -> bool,
     {
         self.validate_dataset_name(target_name, None)?;
-        let columns = connector
-            .schema(object)
-            .map_err(|error| AppError::Database(error.message))?;
+        let columns = connector.schema(object)?;
         if columns.is_empty() {
             return Err(AppError::InvalidParam(
                 "Database object must contain at least one column".to_string(),
@@ -6375,7 +6373,7 @@ impl DuckDbEngine {
         let total_rows = if object.selection.is_some() {
             0
         } else {
-            connector.row_count(object).map_err(|error| AppError::Database(error.message))?
+            connector.row_count(object)?
         };
         let id = uuid::Uuid::new_v4().to_string();
         let table_name = format!("dataset_{}", id.replace('-', "_"));
