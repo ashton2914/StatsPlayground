@@ -1,3 +1,4 @@
+import { DATA_LINK_DRAFTS_SETTING } from "../utils/dataLinkDrafts";
 import {useDatasetFilterStore} from "../stores/useDatasetFilterStore";
 import {useWorkflowStore} from "../stores/useWorkflowStore";
 import {useTableTransformStore} from "../stores/useTableTransformStore";
@@ -50,6 +51,7 @@ function binding(value:unknown,id:string):TableTransformBindingState {
 
 /** Parse the selected setting completely before changing any domain state. */
 export function prepareProjectSettingProjection(key:string,value:unknown):()=>void {
+  if (key === DATA_LINK_DRAFTS_SETTING) return () => {};
   if(key.startsWith("filter:")) {
     const id=key.slice("filter:".length);if(!id) return invalid();
     const rules=value===null?[]:filters(value);

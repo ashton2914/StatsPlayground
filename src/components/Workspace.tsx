@@ -1,3 +1,5 @@
+import { emitProjectRecordMutation } from "@/projectPersistence/recordMutations";
+import { createDataLinkDraft, DATA_LINK_DRAFTS_SETTING, type DataLinkDraft } from "@/utils/dataLinkDrafts";
 import {TableDirectory} from "./directory/TableDirectory";
 import {buildTableDirectory,groupDragPayload} from "./directory/tableDirectoryModel";
 import {readProjectTopology,moveTableGroup,copyTableGroup,exportTableGroup,importTableGroup,previewTableAction} from "@/projectPersistence/tableGroups";
@@ -459,6 +461,54 @@ export function Workspace() {
   const [showPrefs, setShowPrefs] = useState(false);
   const [showSqlQuery, setShowSqlQuery] = useState(false);
   const [showPostgresDataLink, setShowPostgresDataLink] = useState(false);
+  const [activeDataLinkId, setActiveDataLinkId] = useState<string | null>(null);
+  const [localDataLinkDrafts, setLocalDataLinkDrafts] = useState<{
+    epoch: number;
+    items: DataLinkDraft[];
+  } | null>(null);
+  const localDataLinkDraftsRef = useRef(localDataLinkDrafts);
+  const draftSetting = useProjectCatalogStore((state) => state.settings[DATA_LINK_DRAFTS_SETTING]);
+  const dataLinkDrafts = localDataLinkDrafts?.epoch === catalogEpoch
+    ? localDataLinkDrafts.items
+    : (draftSetting?.record?.value as DataLinkDraft[] | undefined) ?? [];
+  const activeDataLinkDraft = dataLinkDrafts.find(({ id }) => id === activeDataLinkId);
+
+  useEffect(() => {
+    if (!persistence || catalogEpoch !== persistence.snapshot().epoch) return;
+    void useProjectCatalogStore.getState().ensureSetting(DATA_LINK_DRAFTS_SETTING).catch(() => undefined);
+  }, [catalogEpoch, persistence]);
+
+  const changeDataLinkDrafts = (epoch: number, change: (items: DataLinkDraft[]) => DataLinkDraft[]) => {
+    if (!persistence || useProjectStore.getState().persistence !== persistence
+      || persistence.snapshot().epoch !== epoch || useProjectStore.getState().readOnly) return;
+    const local = localDataLinkDraftsRef.current;
+    const record = useProjectCatalogStore.getState().settings[DATA_LINK_DRAFTS_SETTING]?.record;
+    const items = change(local?.epoch === epoch ? local.items : (record?.value as DataLinkDraft[] | undefined) ?? []);
+    const next = { epoch, items };
+    emitProjectRecordMutation({ kind: "settings", settings: [{ key: DATA_LINK_DRAFTS_SETTING, value: items }] });
+    localDataLinkDraftsRef.current = next;
+    setLocalDataLinkDrafts(next);
+  };
+
+  const createDataLink = async () => {
+    if (!persistence) {
+      setShowPostgresDataLink(true);
+      return;
+    }
+    const epoch = persistence.snapshot().epoch;
+    try {
+      if (localDataLinkDraftsRef.current?.epoch !== epoch) {
+        await useProjectCatalogStore.getState().ensureSetting(DATA_LINK_DRAFTS_SETTING);
+      }
+      if (useProjectStore.getState().persistence !== persistence) return;
+      const draft = createDataLinkDraft(crypto.randomUUID());
+      changeDataLinkDrafts(epoch, (items) => [...items, draft]);
+      await selectDataLinkDraft(draft.id);
+    } catch (error) {
+      alert(String(error));
+    }
+  };
+
   const [savedDataLink, setSavedDataLink] = useState<(OpenSavedDataLink & { epoch: number }) | null>(null);
   const openSavedDataLink = async (tableId: string, refresh: boolean) => {
     const owner = useProjectStore.getState().persistence;
@@ -585,6 +635,7 @@ export function Workspace() {
       closeGraphBuilderNew(activeGraphBuilderNewId);
       setActiveGraphBuilderNewId(null);
     }
+    setActiveDataLinkId(null);
     loadWorkspaceSelection(selection);
     setActiveDataset(selection.activeDatasetId);
   }, [activeGraphBuilderNewId, closeGraphBuilderNew, loadWorkspaceSelection, setActiveDataset]);
@@ -617,6 +668,16 @@ export function Workspace() {
     const token=++selectionRequestRef.current;setDocumentLoadFailure(null);
     await applyWorkspaceDocumentSelection(createEmptyWorkspaceDocumentSelection(),token);
   }, [applyWorkspaceDocumentSelection]);
+
+  const selectDataLinkDraft = async (id: string) => {
+    const token = ++selectionRequestRef.current;
+    const owner = useProjectStore.getState().persistence;
+    setDocumentLoadFailure(null);
+    await applyWorkspaceDocumentSelection(createEmptyWorkspaceDocumentSelection(), token);
+    if (token !== selectionRequestRef.current || useProjectStore.getState().persistence !== owner) return;
+    setActiveTab("files");
+    setActiveDataLinkId(id);
+  };
 
   const handleOpenGraphBuilderNew = async (id: string) => {
     const token=++selectionRequestRef.current;
@@ -974,6 +1035,7 @@ export function Workspace() {
     if (!dataset) return;
     await prepareNativeDocumentAccess({datasetIds:[dataset.id]});
     await clearWorkspaceDocumentSelection();
+    setActiveDataLinkId(null);
     setActiveGraphBuilderNewId(openGraphBuilderNew(dataset.id, dataset.generation));
   };
 
@@ -2880,6 +2942,45 @@ export function Workspace() {
     return out;
   };
 
+  const renderPostgresDataLink = (draft?: DataLinkDraft) => (
+    <PostgresDataLinkDialog
+      key={draft ? draft.id : savedDataLink ? `${savedDataLink.epoch}:${savedDataLink.tableId}:${savedDataLink.refresh}` : "new-datalink"}
+      draft={draft}
+      draftName={draft ? t("postgresDataLink.draftTitle", { number: dataLinkDrafts.indexOf(draft) + 1 }) : undefined}
+      onDraftChange={draft ? (patch) => {
+        if (catalogEpoch === null) return;
+        changeDataLinkDrafts(catalogEpoch, (items) => items.map((item) =>
+          item.id === draft.id ? { ...item, ...patch } : item));
+      } : undefined}
+      persistLinks={Boolean(persistence)}
+      saved={!draft && savedDataLink?.epoch === persistenceSnapshot?.epoch ? savedDataLink ?? undefined : undefined}
+      readOnly={readOnly}
+      existingDatasetNames={datasets.map((dataset) => dataset.name)}
+      onClose={() => { setShowPostgresDataLink(false); setSavedDataLink(null); }}
+      onSaveLink={async (link) => {
+        if (!persistence || !savedDataLink || persistence.snapshot().epoch !== savedDataLink.epoch
+          || useProjectStore.getState().persistence !== persistence) throw new Error("Project changed");
+        await persistence.submit({ command: "update_project_data_link", payload: {
+          tableId: savedDataLink.tableId, expectedRevision: savedDataLink.revision, link,
+        } });
+        setTopologyRetry((value) => value + 1);
+      }}
+      onImported={async (targetName, connector) => {
+        if (draft && useProjectStore.getState().persistence !== persistence) return;
+        markDirty();
+        await refreshDatasets();
+        setTopologyRetry((value) => value + 1);
+        const imported = useDataStore
+          .getState()
+          .datasets.find((dataset) => dataset.name.toLowerCase() === targetName.toLowerCase());
+        if (imported && !draft) setActiveDataset(imported.id);
+        recordAction(connector === "mysql"
+          ? t("history.importMysql", { name: targetName, defaultValue: "Import MySQL snapshot: {{name}}" })
+          : t("history.importPostgres", { name: targetName }));
+      }}
+    />
+  );
+
   return (
     <div className="app">
       {documentLoadFailure&&<div role="alert" className="save-toast">
@@ -2896,7 +2997,7 @@ export function Workspace() {
               <div className={`menu-item${saving ? " menu-item-disabled" : ""}`} onClick={saving ? undefined : () => void handleSave()}>{t("menu.save")}<span className="menu-shortcut">{modKey}S</span></div>
               <div className={`menu-item${saving ? " menu-item-disabled" : ""}`} onClick={saving ? undefined : () => void handleSave(true)}>{t("menu.saveAs")}</div>
               <div className="menu-sep" />
-              <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : () => setShowPostgresDataLink(true)}>{t("menu.dataLink")}</div>
+              <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : () => void createDataLink()}>{t("menu.dataLink")}</div>
               <div className="menu-sep" />
               <div className="menu-item" onClick={() => setShowPrefs(true)}>{t("menu.preferences")}<span className="menu-shortcut">{modKey},</span></div>
               <div className="menu-sep" />
@@ -3102,7 +3203,27 @@ export function Workspace() {
                   }
                 }}
               >
-                {(nativeDirectory?.length??0)===0 && datasets.length === 0 && graphBuilders.length === 0 && graphBuildersNew.length === 0 && reportItems.length === 0 && analysisItems.length === 0 && tabulates.length === 0 && folders.length === 0 ? (
+                {dataLinkDrafts.map(({ id }, index) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`dataset-item datalink-directory-item${activeDataLinkId === id ? " active" : ""}`}
+                    aria-pressed={activeDataLinkId === id}
+                    onClick={() => void selectDataLinkDraft(id).catch((error) => alert(String(error)))}
+                  >
+                    <i className="ds-icon fa-solid fa-database" aria-hidden="true" />
+                    {t("postgresDataLink.draftTitle", { number: index + 1 })}
+                  </button>
+                ))}
+                {draftSetting?.status === "error" && !dataLinkDrafts.length && (
+                  <div role="alert">
+                    {t("menu.dataLink")} · {t("workspace.documentLoadFailed")}{" "}
+                    <button type="button" onClick={() => {
+                      void useProjectCatalogStore.getState().ensureSetting(DATA_LINK_DRAFTS_SETTING).catch(() => undefined);
+                    }}>{t("workspace.retryDocumentLoad")}</button>
+                  </div>
+                )}
+                {dataLinkDrafts.length === 0 && (nativeDirectory?.length??0)===0 && datasets.length === 0 && graphBuilders.length === 0 && graphBuildersNew.length === 0 && reportItems.length === 0 && analysisItems.length === 0 && tabulates.length === 0 && folders.length === 0 ? (
                   <div className="empty-hint">{t("common.noContent")}</div>
                 ) : (
                   renderFolderLevel(null, 0)
@@ -3190,6 +3311,8 @@ export function Workspace() {
                 return handleRunWorkflow(workflow, bindings);
               }}
             />
+          ) : activeDataLinkDraft ? (
+            renderPostgresDataLink(activeDataLinkDraft)
           ) : activeGraphBuilderNewId ? (
             (() => {
               const session = graphBuilderNewSessions.find((candidate) => candidate.id === activeGraphBuilderNewId);
@@ -3472,34 +3595,7 @@ export function Workspace() {
       {showPrefs && <PreferencesDialog onClose={() => setShowPrefs(false)} />}
 
       {(showPostgresDataLink || (savedDataLink && persistenceSnapshot?.epoch === savedDataLink.epoch)) && (
-        <PostgresDataLinkDialog
-          key={savedDataLink ? `${savedDataLink.epoch}:${savedDataLink.tableId}:${savedDataLink.refresh}` : "new-datalink"}
-          persistLinks={Boolean(persistence)}
-          saved={savedDataLink?.epoch === persistenceSnapshot?.epoch ? savedDataLink ?? undefined : undefined}
-          readOnly={readOnly}
-          existingDatasetNames={datasets.map((dataset) => dataset.name)}
-          onClose={() => { setShowPostgresDataLink(false); setSavedDataLink(null); }}
-          onSaveLink={async (link) => {
-            if (!persistence || !savedDataLink || persistence.snapshot().epoch !== savedDataLink.epoch
-              || useProjectStore.getState().persistence !== persistence) throw new Error("Project changed");
-            await persistence.submit({ command: "update_project_data_link", payload: {
-              tableId: savedDataLink.tableId, expectedRevision: savedDataLink.revision, link,
-            } });
-            setTopologyRetry((value) => value + 1);
-          }}
-          onImported={async (targetName, connector) => {
-            markDirty();
-            await refreshDatasets();
-            setTopologyRetry((value) => value + 1);
-            const imported = useDataStore
-              .getState()
-              .datasets.find((dataset) => dataset.name.toLowerCase() === targetName.toLowerCase());
-            if (imported) setActiveDataset(imported.id);
-            recordAction(connector === "mysql"
-              ? t("history.importMysql", { name: targetName, defaultValue: "Import MySQL snapshot: {{name}}" })
-              : t("history.importPostgres", { name: targetName }));
-          }}
-        />
+        renderPostgresDataLink()
       )}
 
       {sqliteDataLinkPath && (

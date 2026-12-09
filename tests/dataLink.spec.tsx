@@ -7,8 +7,7 @@ test("previews and imports the same PostgreSQL selection", async ({ mount }) => 
   await expect(component.getByText("PostgreSQL", { exact: true })).toBeVisible();
   await expect(component.getByRole("button", { name: "MySQL" })).toHaveCount(0);
   await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
-  await component.getByRole("button", { name: "Test connection" }).click();
-  await component.getByRole("button", { name: "Discover objects" }).click();
+  await component.getByRole("button", { name: "Connect" }).click();
   await component.getByRole("checkbox", { name: "Select orders" }).check();
   const importButton = component.getByRole("button", { name: "Import selected (1)", exact: true });
   await expect(importButton).toBeDisabled();
@@ -30,13 +29,13 @@ test("previews and imports the same PostgreSQL selection", async ({ mount }) => 
 
 test("PostgreSQL validates connection parameters", async ({ mount }) => {
   const component = await mount(<DataLinkHarness />);
-  const testButton = component.getByRole("button", { name: "Test connection", exact: true });
+  const connectButton = component.getByRole("button", { name: "Connect", exact: true });
   const password = component.getByLabel("Password", { exact: true });
-  await expect(testButton).toBeDisabled();
+  await expect(connectButton).toBeDisabled();
   await expect(password).toHaveAttribute("aria-invalid", "true");
   await expect(password).toHaveAccessibleDescription("Password is required.");
   await password.fill("temporary-secret");
-  await expect(testButton).toBeEnabled();
+  await expect(connectButton).toBeEnabled();
   const cases = [
     ["Host", "", "localhost", "Host is required."],
     ["Host", "   ", "localhost", "Host is required."],
@@ -53,20 +52,21 @@ test("PostgreSQL validates connection parameters", async ({ mount }) => {
   for (const [label, invalid, valid, hint] of cases) {
     const field = component.getByLabel(label, { exact: true });
     await field.fill(invalid);
-    await expect(testButton).toBeDisabled();
+    await expect(connectButton).toBeDisabled();
     await expect(field).toHaveAttribute("aria-invalid", "true");
     await expect(field).toHaveAccessibleDescription(hint);
-    await expect(component.getByLabel("Connection test calls")).toHaveText("0");
+    await expect(component.getByLabel("Connection calls")).toHaveText("0");
     await field.fill(valid);
-    await expect(testButton).toBeEnabled();
+    await expect(connectButton).toBeEnabled();
     await expect(field).not.toHaveAttribute("aria-invalid", "true");
   }
-  await testButton.click();
+  await connectButton.click();
   await expect(component.getByText("Connected", { exact: true })).toBeVisible();
-  await expect(component.getByLabel("Connection test calls")).toHaveText("1");
+  await expect(component.getByLabel("Connection calls")).toHaveText("1");
   await component.getByLabel("Host", { exact: true }).fill(" ");
-  await expect(component.getByRole("button", { name: "Discover objects", exact: true })).toBeDisabled();
-  await expect(component.getByText("Not tested", { exact: true })).toBeVisible();
+  await expect(connectButton).toBeDisabled();
+  await expect(component.getByRole("button", { name: "orders public" })).toHaveCount(0);
+  await expect(component.getByText("Not connected", { exact: true })).toBeVisible();
 });
 
 test("localizes missing credentials and numeric validation in Chinese", async ({ mount }) => {
@@ -76,7 +76,7 @@ test("localizes missing credentials and numeric validation in Chinese", async ({
   await password.fill("temporary-secret");
   await component.getByLabel("端口", { exact: true }).fill("0");
   await expect(component.getByLabel("端口", { exact: true })).toHaveAccessibleDescription("请输入 1 至 65535 之间的整数。");
-  await expect(component.getByRole("button", { name: "测试连接", exact: true })).toBeDisabled();
+  await expect(component.getByRole("button", { name: "连接", exact: true })).toBeDisabled();
 });
 
 const saved = {
@@ -120,8 +120,7 @@ for (const viewport of [{ width: 1100, height: 700 }, { width: 820, height: 540 
     await page.setViewportSize(viewport);
     const component = await mount(<DataLinkHarness wide />);
     await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
-    await component.getByRole("button", { name: "Test connection", exact: true }).click();
-    await component.getByRole("button", { name: "Discover objects", exact: true }).click();
+    await component.getByRole("button", { name: "Connect", exact: true }).click();
     await component.getByRole("checkbox", { name: "Select orders", exact: true }).check();
     await component.getByRole("button", { name: "orders public" }).click();
     for (let i = 0; i < 4; i++) await component.getByRole("button", { name: "Add filter", exact: true }).click();
@@ -139,3 +138,56 @@ for (const viewport of [{ width: 1100, height: 700 }, { width: 820, height: 540 
     await expect(component.getByRole("button", { name: "Import selected (1)", exact: true })).toBeInViewport();
   });
 }
+
+
+test("workspace keeps incomplete connection fields when switching views", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness workspace />);
+  await expect(component.getByRole("heading", { name: "DataLink 1" })).toBeVisible();
+  await expect(component.getByRole("dialog")).toHaveCount(0);
+  const settings = component.getByRole("complementary");
+  const host = settings.getByLabel("Host", { exact: true });
+  const port = settings.getByLabel("Port", { exact: true });
+  const password = settings.getByLabel("Password", { exact: true });
+  await host.fill("db.");
+  await port.fill("-");
+  await password.fill("temporary-secret");
+  const switchView = component.getByRole("button", { name: "Switch workspace view" });
+  await switchView.click();
+  await expect(host).toHaveCount(0);
+  await switchView.click();
+  await expect(host).toHaveValue("db.");
+  await expect(port).toHaveValue("-");
+  await expect(password).toHaveValue("");
+});
+
+test("one Connect click lists tables on the right and restores filters on reconnect", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness workspace />);
+  const settings = component.getByRole("complementary");
+  const connect = async () => {
+    await settings.getByLabel("Password", { exact: true }).fill("temporary-secret");
+    await settings.getByRole("button", { name: "Connect" }).click();
+  };
+  const results = component.getByRole("main");
+  await expect(settings.locator(".postgres-connection-actions").getByRole("button")).toHaveCount(1);
+  await expect(settings.getByLabel("TLS mode")).toHaveValue("verifyFull");
+  await connect();
+  await expect(results.getByRole("button", { name: "orders public" })).toBeVisible();
+  await expect(results.getByRole("button", { name: "customers reporting" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "orders public" })).toHaveCount(0);
+  await expect(component.getByLabel("Connection calls")).toHaveText("1");
+  await results.getByRole("checkbox", { name: "Select orders" }).check();
+  await settings.getByRole("button", { name: "Add filter" }).click();
+  await settings.getByLabel("Filter value").fill("41");
+  await settings.getByRole("button", { name: "Preview selected data" }).click();
+  await expect(component.getByRole("main").getByText("42", { exact: true })).toBeVisible();
+  await settings.getByLabel("Target dataset name").fill("Draft output");
+  const switchView = component.getByRole("button", { name: "Switch workspace view" });
+  await switchView.click();
+  await switchView.click();
+  await connect();
+  await expect(results.getByRole("checkbox", { name: "Select orders" })).toBeChecked();
+  await expect(settings.getByLabel("Filter value")).toHaveValue("41");
+  await expect(component.getByRole("main").getByText("42", { exact: true })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Preview selected data" }).click();
+  await expect(settings.getByLabel("Target dataset name")).toHaveValue("Draft output");
+});
