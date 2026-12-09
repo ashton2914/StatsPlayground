@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 
 import i18n from "../src/i18n";
 import { PostgresDataLinkDialog, type OpenSavedDataLink } from "../src/components/dataLink/PostgresDataLinkDialog";
-import { createDataLinkDraft } from "../src/utils/dataLinkDrafts";
+import { createDataLinkDraft, type DataLinkDraft } from "../src/utils/dataLinkDrafts";
 import { dataLinkService } from "../src/services/dataLinkService";
 import type { ConnectionProfile } from "../src/types/dataLink";
 import { useConnectionProfileStore } from "../src/stores/useConnectionProfileStore";
 
-export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, localProfiles = [] }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean; localProfiles?: ConnectionProfile[] }) {
-  const [draft, setDraft] = useState(() => createDataLinkDraft("test-draft"));
+export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, localProfiles = [], initialDraft }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean; localProfiles?: ConnectionProfile[]; initialDraft?: DataLinkDraft }) {
+  const [draft, setDraft] = useState(() => initialDraft ?? createDataLinkDraft("test-draft"));
   const [ready, setReady] = useState(false);
   const [importedSelection, setImportedSelection] = useState("");
   const [request, setRequest] = useState("");
@@ -123,6 +123,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     <output aria-label="Saved link">{savedLink}</output>
     <output aria-label="Import request">{request}</output>
     <output aria-label="Credential flags">{credentialFlags}</output>
+    <output aria-label="Object drafts">{JSON.stringify(draft.objects)}</output>
     {workspace && <button onClick={() => setClosed(!closed)}>Switch workspace view</button>}
     {!closed && <PostgresDataLinkDialog
       draft={workspace ? draft : undefined}

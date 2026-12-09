@@ -194,7 +194,9 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   };
 
   const applyProfile = (profile: ConnectionProfile | undefined) => {
-    if (profile && !saved?.refresh) {
+    if (profile && !saved?.refresh && (
+      !sameServerConnectionDefinition(profile.definition, definition) || profile.username !== credentials.username
+    )) {
       if (profile.definition.connector !== definition.connector) setSavedSelection(undefined);
       setDefinition(profile.definition);
       onDraftChange?.({
