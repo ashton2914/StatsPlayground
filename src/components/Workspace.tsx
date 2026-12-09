@@ -2974,7 +2974,9 @@ export function Workspace() {
           .getState()
           .datasets.find((dataset) => dataset.name.toLowerCase() === targetName.toLowerCase());
         if (imported && !draft) setActiveDataset(imported.id);
-        recordAction(connector === "mysql"
+        recordAction(connector === "odbc"
+          ? t("connectionProfiles.importOdbc", { name: targetName })
+          : connector === "mysql"
           ? t("history.importMysql", { name: targetName, defaultValue: "Import MySQL snapshot: {{name}}" })
           : t("history.importPostgres", { name: targetName }));
       }}

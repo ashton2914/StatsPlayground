@@ -26,6 +26,7 @@ impl PostgresConnector {
         definition: ConnectionDefinition,
         credentials: ConnectionCredentials,
     ) -> Result<Self, DataLinkError> {
+        let credentials = crate::services::connection_credential_service::resolve_credentials(&definition, credentials)?;
         Self::validate(&definition, &credentials)?;
         Ok(Self {
             definition,
@@ -820,15 +821,13 @@ mod tests {
             authentication_type: AuthenticationType::UsernamePassword,
             tls_mode: TlsMode::Disabled,
             tls_root_certificate_pem: None,
-            connect_timeout_seconds: 5,
-        }
+            connect_timeout_seconds: 5, odbc_dsn: None }
     }
 
     fn fixture_credentials(password: &str) -> ConnectionCredentials {
         ConnectionCredentials {
             username: "stats_reader".to_string(),
-            password: password.to_string(),
-        }
+            password: password.to_string(), ..Default::default() }
     }
 
     #[test]

@@ -76,6 +76,31 @@ npm --version
 npm install -g pnpm
 ```
 
+### 6. 可选：本地连接与 Windows ODBC
+
+DataLink 的命名连接元数据存放于当前用户目录的
+`.statsplayground\connections.json`，启动时只读取本地设置，不连接数据库。
+项目保留连接设置及可选的本地配置 ID；跨机器找不到该 ID 时，可以选择匹配的
+本地连接重新关联，或者重新输入密码。密码不写入项目、草稿或连接 JSON。
+Windows Credential Manager 保存为显式勾选功能，可通过保存连接替换密码，
+也可单独移除；非 Windows 平台仍可使用连接元数据和手动输入密码。
+
+ODBC 仅在 Windows 启用，枚举与应用架构相同的 USER/SYSTEM DSN。
+首期适配 **Microsoft ODBC Driver 17/18 for SQL Server**，支持 SQL 用户名/密码
+及 Windows 集成验证，不支持 Entra ID。其他 DSN 仍显示，但不可连接；
+同名 USER DSN 覆盖 SYSTEM DSN 时不会静默连接到另一来源。
+DSN 决定服务器和数据库。仅生成表/视图只读快照查询，不提供 PostgreSQL
+自定义 SQL、筛选或 JOIN。`SQL_ATTR_ACCESS_MODE` 为建议属性，并非数据库级写入隔离；
+请使用最小权限账户。连接及查询使用 1–300 秒超时，预览最多 100 行。
+TLS 支持禁用、加密但不验证证书、完整验证（Windows 信任库），
+不支持自定义 PEM 或仅验证 CA。十进制以文本精确保留，二进制以 BLOB 导入。
+
+自动化纯模块测试位于 `src-tauri\tests\connection_profiles.rs`、
+`connection_credentials.rs`、`odbc_contracts.rs` 及 `odbc_adapter.rs`；
+使用临时目录、假凭据库与假数据源，不读取真实密码或 DSN 清单。
+重启、跨机器迁移、真实驱动/DSN、集成验证和远程数据库导入仍需在目标
+Windows 设备进行原生验收。不要将密码或真实 DSN 清单附加到问题或 PR。
+
 ---
 
 ## macOS

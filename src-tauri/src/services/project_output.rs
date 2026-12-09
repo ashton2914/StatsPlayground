@@ -589,12 +589,10 @@ mod tests {
                 authentication_type: AuthenticationType::UsernamePassword,
                 tls_mode: TlsMode::Disabled,
                 tls_root_certificate_pem: None,
-                connect_timeout_seconds: 1,
-            },
+                connect_timeout_seconds: 1, odbc_dsn: None },
             ConnectionCredentials {
                 username: "fixture".into(),
-                password: "unused-fixture".into(),
-            },
+                password: "unused-fixture".into(), ..Default::default() },
         )
         .unwrap();
         let dir = tempfile::tempdir().unwrap();

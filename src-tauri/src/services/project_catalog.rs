@@ -272,7 +272,10 @@ impl<'a> ProjectCatalog<'a> {
                 let link: crate::models::data_link::SavedDataLink = serde_json::from_value(write.value.clone())
                     .map_err(|_| invalid("project_datalink_invalid"))?;
                 if link.version != 1 || link.name.trim().is_empty()
-                    || link.definition.connector != crate::models::data_link::ConnectorKind::PostgreSql {
+                    || !matches!(link.definition.connector, crate::models::data_link::ConnectorKind::PostgreSql | crate::models::data_link::ConnectorKind::Odbc)
+                    || link.connection_profile_id.as_ref().is_some_and(|id| uuid::Uuid::parse_str(id).is_err())
+                    || (link.definition.connector == crate::models::data_link::ConnectorKind::Odbc
+                        && (link.definition.odbc_dsn.is_none() || link.object.selection.is_some())) {
                     return Err(invalid("project_datalink_invalid"));
                 }
                 if let Some(query) = link.object.selection.as_ref().and_then(|selection| selection.custom_query.as_ref()) {
@@ -779,6 +782,14 @@ mod tests {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DataLinkDraft {
     id: uuid::Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    connection_profile_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    connector: Option<crate::models::data_link::ConnectorKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    authentication_type: Option<crate::models::data_link::AuthenticationType>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    odbc_dsn: Option<crate::models::data_link::OdbcDsnRef>,
     host: String,
     port: String,
     database: String,

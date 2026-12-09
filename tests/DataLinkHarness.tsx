@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 
 import i18n from "../src/i18n";
 import { PostgresDataLinkDialog, type OpenSavedDataLink } from "../src/components/dataLink/PostgresDataLinkDialog";
-import { createDataLinkDraft } from "../src/utils/dataLinkDrafts";
+import { createDataLinkDraft, type DataLinkDraft } from "../src/utils/dataLinkDrafts";
 import { dataLinkService } from "../src/services/dataLinkService";
+import type { ConnectionProfile } from "../src/types/dataLink";
+import { useConnectionProfileStore } from "../src/stores/useConnectionProfileStore";
 
-export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean }) {
-  const [draft, setDraft] = useState(() => createDataLinkDraft("test-draft"));
+export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, localProfiles = [], initialDraft }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean; localProfiles?: ConnectionProfile[]; initialDraft?: DataLinkDraft }) {
+  const [draft, setDraft] = useState(() => initialDraft ?? createDataLinkDraft("test-draft"));
   const [ready, setReady] = useState(false);
   const [importedSelection, setImportedSelection] = useState("");
   const [request, setRequest] = useState("");
@@ -15,6 +17,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
   const [previewCalls, setPreviewCalls] = useState(0);
   const [previewSelection, setPreviewSelection] = useState("");
   const [savedLink, setSavedLink] = useState("");
+  const [credentialFlags, setCredentialFlags] = useState("");
 
   useEffect(() => {
     const previousLanguage = i18n.resolvedLanguage ?? i18n.language;
@@ -24,9 +27,30 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     const previousImport = dataLinkService.importServerSnapshot;
     const previousValidate = dataLinkService.validatePostgresQuery;
     const previousDescribe = dataLinkService.describePostgresQuery;
+    const previousProfiles = dataLinkService.listConnectionProfiles;
+    const previousSaveProfile = dataLinkService.saveConnectionProfile;
+    const previousDeleteProfile = dataLinkService.deleteConnectionProfile;
+    const previousDsns = dataLinkService.listOdbcDataSources;
+    const previousCapabilities = dataLinkService.connectionStorageCapabilities;
+    dataLinkService.connectionStorageCapabilities = async () => true;
+    useConnectionProfileStore.setState({ profiles: [], error: null, windows: true });
+    const profiles: ConnectionProfile[] = [...localProfiles];
+    dataLinkService.listConnectionProfiles = async () => [...profiles];
+    dataLinkService.saveConnectionProfile = async (input) => {
+      const profile = { id: input.id ?? "local-profile", revision: (input.expectedRevision ?? 0) + 1,
+        name: input.name, username: input.username, definition: input.definition };
+      profiles.splice(0, profiles.length, profile);
+      return profile;
+    };
+    dataLinkService.deleteConnectionProfile = async () => { profiles.splice(0); };
+    dataLinkService.listOdbcDataSources = async () => [
+      { name: "Fixture DSN", scope: "system", driver: "ODBC Driver 18 for SQL Server", supported: true },
+      { name: "Unsupported DSN", scope: "user", driver: "Unknown driver", supported: false, unavailableReason: "unsupportedDriver" },
+    ];
     let active = true;
 
-    dataLinkService.importServerSnapshot = async (_, __, object, target, options) => {
+    dataLinkService.importServerSnapshot = async (_, credentials, object, target, options) => {
+      setCredentialFlags(JSON.stringify({ profileId: credentials.profileId, useStoredPassword: Boolean(credentials.useStoredPassword), hasPassword: Boolean(credentials.password) }));
       setRequest(JSON.stringify({ target, options }));
       setImportedSelection(JSON.stringify(object.selection));
       return { status: "completed", imported: [], skipped: [], failedTable: null, error: null, totalRowsWritten: 1 };
@@ -79,6 +103,11 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       dataLinkService.importServerSnapshot = previousImport;
       dataLinkService.validatePostgresQuery = previousValidate;
       dataLinkService.describePostgresQuery = previousDescribe;
+      dataLinkService.listConnectionProfiles = previousProfiles;
+      dataLinkService.saveConnectionProfile = previousSaveProfile;
+      dataLinkService.deleteConnectionProfile = previousDeleteProfile;
+      dataLinkService.listOdbcDataSources = previousDsns;
+      dataLinkService.connectionStorageCapabilities = previousCapabilities;
       void i18n.changeLanguage(previousLanguage);
     };
   }, [language, wide]);
@@ -93,6 +122,8 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     <output aria-label="Preview selection">{previewSelection}</output>
     <output aria-label="Saved link">{savedLink}</output>
     <output aria-label="Import request">{request}</output>
+    <output aria-label="Credential flags">{credentialFlags}</output>
+    <output aria-label="Object drafts">{JSON.stringify(draft.objects)}</output>
     {workspace && <button onClick={() => setClosed(!closed)}>Switch workspace view</button>}
     {!closed && <PostgresDataLinkDialog
       draft={workspace ? draft : undefined}

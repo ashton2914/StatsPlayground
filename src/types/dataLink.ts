@@ -22,11 +22,41 @@ export interface ConnectionDefinition {
   tlsMode: TlsMode;
   tlsRootCertificatePem?: string;
   connectTimeoutSeconds: number;
+  odbcDsn?: OdbcDsnRef;
+}
+
+export interface OdbcDsnRef {
+  name: string;
+  scope: "user" | "system";
+  driver: string;
+}
+
+export interface OdbcDataSource extends OdbcDsnRef {
+  supported: boolean;
+  unavailableReason?: string;
+}
+
+export interface ConnectionProfile {
+  id: string;
+  revision: number;
+  name: string;
+  definition: ConnectionDefinition;
+  username: string;
+}
+
+export interface ProfileWrite {
+  id?: string;
+  expectedRevision?: number;
+  name: string;
+  definition: ConnectionDefinition;
+  username: string;
 }
 
 export interface ConnectionCredentials {
   username: string;
   password: string;
+  profileId?: string;
+  useStoredPassword?: boolean;
 }
 
 export type SourceObjectType = "table" | "view";
@@ -98,6 +128,7 @@ export type DataLinkErrorCategory =
 
 export interface DataLinkError {
   category: DataLinkErrorCategory;
+  code?: string;
   message: string;
 }
 
@@ -152,6 +183,7 @@ export interface SavedDataLink {
   username: string;
   object: SourceObjectRef;
   importedGeneration: number;
+  connectionProfileId?: string;
 }
 
 export interface DataLinkRefresh {
