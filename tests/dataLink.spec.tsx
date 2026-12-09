@@ -7,8 +7,8 @@ test("previews and imports the same PostgreSQL selection", async ({ mount }) => 
   await expect(component.getByText("PostgreSQL", { exact: true })).toBeVisible();
   await expect(component.getByRole("button", { name: "MySQL" })).toHaveCount(0);
   await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
-  await component.getByRole("button", { name: "Connect" }).click();
-  await component.getByRole("checkbox", { name: "Select orders" }).check();
+  await component.getByRole("button", { name: "Connect", exact: true }).click();
+  await component.getByRole("checkbox", { name: "order_id" }).check();
   const importButton = component.getByRole("button", { name: "Import selected (1)", exact: true });
   await expect(importButton).toBeDisabled();
   await expect(component.getByText("42", { exact: true })).toHaveCount(0);
@@ -63,6 +63,11 @@ test("PostgreSQL validates connection parameters", async ({ mount }) => {
   await connectButton.click();
   await expect(component.getByText("Connected", { exact: true })).toBeVisible();
   await expect(component.getByLabel("Connection calls")).toHaveText("1");
+  const connectionToggle = component.getByRole("button", { name: /Connection Connected/ });
+  await connectionToggle.click();
+  await connectButton.click();
+  await expect(component.getByRole("checkbox", { name: "order_id" })).toBeVisible();
+  await connectionToggle.click();
   await component.getByLabel("Host", { exact: true }).fill(" ");
   await expect(connectButton).toBeDisabled();
   await expect(component.getByRole("button", { name: "orders public" })).toHaveCount(0);
@@ -121,8 +126,8 @@ for (const viewport of [{ width: 1100, height: 700 }, { width: 820, height: 540 
     const component = await mount(<DataLinkHarness wide />);
     await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
     await component.getByRole("button", { name: "Connect", exact: true }).click();
-    await component.getByRole("checkbox", { name: "Select orders", exact: true }).check();
     await component.getByRole("button", { name: "orders public" }).click();
+    await component.getByRole("button", { name: "Select all", exact: true }).click();
     for (let i = 0; i < 4; i++) await component.getByRole("button", { name: "Add filter", exact: true }).click();
     await component.getByRole("button", { name: "Preview selected data", exact: true }).click();
     const table = component.locator(".datalink-table-wrap");
@@ -131,9 +136,11 @@ for (const viewport of [{ width: 1100, height: 700 }, { width: 820, height: 540 
     expect(await table.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
     await table.scrollIntoViewIfNeeded();
     await expect(table.locator("tbody tr").first()).toBeInViewport();
-    await page.screenshot({ path: testInfo.outputPath("preview.png") });
+    await component.locator(".postgres-datalink-dialog").screenshot({ path: testInfo.outputPath("preview.png") });
     const selection = component.getByRole("group", { name: "Columns to import" });
-    expect(await selection.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+    expect(await selection.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    await selection.getByRole("checkbox").last().scrollIntoViewIfNeeded();
+    await expect(selection.getByRole("checkbox").last()).toBeInViewport();
     await component.getByRole("button", { name: "Import selected (1)", exact: true }).scrollIntoViewIfNeeded();
     await expect(component.getByRole("button", { name: "Import selected (1)", exact: true })).toBeInViewport();
   });
@@ -144,7 +151,7 @@ test("workspace keeps incomplete connection fields when switching views", async 
   const component = await mount(<DataLinkHarness workspace />);
   await expect(component.getByRole("heading", { name: "DataLink 1" })).toBeVisible();
   await expect(component.getByRole("dialog")).toHaveCount(0);
-  const settings = component.getByRole("complementary");
+  const settings = component.getByRole("region", { name: "Connection", exact: true });
   const host = settings.getByLabel("Host", { exact: true });
   const port = settings.getByLabel("Port", { exact: true });
   const password = settings.getByLabel("Password", { exact: true });
@@ -160,34 +167,102 @@ test("workspace keeps incomplete connection fields when switching views", async 
   await expect(password).toHaveValue("");
 });
 
-test("one Connect click lists tables on the right and restores filters on reconnect", async ({ mount }) => {
+test("connect opens the object browser and restores column selections and filters on reconnect", async ({ mount }) => {
   const component = await mount(<DataLinkHarness workspace />);
-  const settings = component.getByRole("complementary");
+  const settings = component.getByRole("region", { name: "Connection", exact: true });
   const connect = async () => {
     await settings.getByLabel("Password", { exact: true }).fill("temporary-secret");
-    await settings.getByRole("button", { name: "Connect" }).click();
+    await settings.getByRole("button", { name: "Connect", exact: true }).click();
   };
+  const objects = component.getByRole("region", { name: "Objects" });
   const results = component.getByRole("main");
-  await expect(settings.locator(".postgres-connection-actions").getByRole("button")).toHaveCount(1);
+  await expect(settings.getByRole("button", { name: "Connect", exact: true })).toHaveCount(1);
   await expect(settings.getByLabel("TLS mode")).toHaveValue("disabled");
   await connect();
-  await expect(results.getByRole("button", { name: "orders public" })).toBeVisible();
-  await expect(results.getByRole("button", { name: "customers reporting" })).toBeVisible();
+  await expect(objects.getByRole("button", { name: /orders public/ })).toBeVisible();
+  await expect(objects.getByRole("button", { name: /customers reporting/ })).toBeVisible();
   await expect(settings.getByRole("button", { name: "orders public" })).toHaveCount(0);
   await expect(component.getByLabel("Connection calls")).toHaveText("1");
-  await results.getByRole("checkbox", { name: "Select orders" }).check();
-  await settings.getByRole("button", { name: "Add filter" }).click();
-  await settings.getByLabel("Filter value").fill("41");
-  await settings.getByRole("button", { name: "Preview selected data" }).click();
+  await component.getByRole("checkbox", { name: "order_id" }).check();
+  await results.getByRole("button", { name: "Add filter" }).click();
+  await results.getByLabel("Filter value").fill("41");
+  await results.getByRole("button", { name: "Preview selected data" }).click();
   await expect(component.getByRole("main").getByText("42", { exact: true })).toBeVisible();
-  await settings.getByLabel("Target dataset name").fill("Draft output");
+  await results.getByLabel("Target dataset name").fill("Draft output");
   const switchView = component.getByRole("button", { name: "Switch workspace view" });
   await switchView.click();
   await switchView.click();
   await connect();
-  await expect(results.getByRole("checkbox", { name: "Select orders" })).toBeChecked();
-  await expect(settings.getByLabel("Filter value")).toHaveValue("41");
+  await expect(component.getByRole("checkbox", { name: "order_id" })).toBeChecked();
+  await expect(results.getByLabel("Filter value")).toHaveValue("41");
   await expect(component.getByRole("main").getByText("42", { exact: true })).toHaveCount(0);
-  await settings.getByRole("button", { name: "Preview selected data" }).click();
-  await expect(settings.getByLabel("Target dataset name")).toHaveValue("Draft output");
+  await results.getByRole("button", { name: "Preview selected data" }).click();
+  await expect(results.getByLabel("Target dataset name")).toHaveValue("Draft output");
+});
+
+test("only checked columns add objects to the import and switching objects keeps their selections", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness workspace />);
+  await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
+  await component.getByRole("button", { name: "Connect", exact: true }).click();
+  const objects = component.getByRole("region", { name: "Objects" });
+  const orders = objects.getByRole("button", { name: /orders public/ });
+  const customers = objects.getByRole("button", { name: /customers reporting/ });
+  const column = component.getByRole("checkbox", { name: "order_id" });
+  const search = objects.getByRole("searchbox", { name: "Find a table or view" });
+  await search.fill("reporting.custom");
+  await expect(customers).toBeVisible();
+  await expect(orders).toHaveCount(0);
+  await search.clear();
+  await expect(objects.getByRole("checkbox")).toHaveCount(0);
+  await expect(column).not.toBeChecked();
+  await expect(component.getByRole("button", { name: "Import selected (0)" })).toBeDisabled();
+  await column.check();
+  await component.getByRole("button", { name: "Preview selected data" }).click();
+  await customers.click();
+  await expect(column).not.toBeChecked();
+  await column.check();
+  await expect(component.getByRole("button", { name: "Import selected (2)" })).toBeDisabled();
+  await orders.click();
+  await expect(column).toBeChecked();
+  await expect(component.getByRole("main").getByText("42", { exact: true })).toBeVisible();
+  await column.uncheck();
+  await customers.click();
+  await expect(column).toBeChecked();
+  await component.getByRole("button", { name: "Preview selected data" }).click();
+  await component.getByRole("button", { name: "Import selected (1)" }).click();
+  await expect(component.getByLabel("Import request")).toHaveText('{"target":"customers"}');
+});
+
+test("preserves legacy object opt-in without queuing a previously unchecked object", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness workspace initialObjects={{
+    '["sales","public","orders","table"]': { selected: true },
+    '["sales","reporting","customers","table"]': {
+      selected: false,
+      selection: { columns: ["order_id"], filters: [{ column: "order_id", operator: "equals", value: "42" }] },
+    },
+  }} />);
+  await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
+  await component.getByRole("button", { name: "Connect", exact: true }).click();
+  const column = component.getByRole("checkbox", { name: "order_id" });
+  await expect(column).toBeChecked();
+  await component.getByRole("button", { name: "customers reporting" }).click();
+  await expect(column).not.toBeChecked();
+  await expect(component.getByLabel("Filter value")).toHaveValue("42");
+  await expect(component.getByRole("button", { name: "Import selected (1)" })).toBeDisabled();
+});
+
+test("shows a Chinese column browser in dark mode with keyboard selection", async ({ mount, page }, testInfo) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  const component = await mount(<DataLinkHarness language="zh-CN" wide />);
+  await component.getByLabel("密码", { exact: true }).fill("temporary-secret");
+  await component.getByRole("button", { name: "连接", exact: true }).click();
+  const column = component.getByRole("checkbox", { name: "order_id" });
+  await column.focus();
+  await page.keyboard.press("Space");
+  await expect(column).toBeChecked();
+  await component.getByRole("button", { name: "预览所选数据" }).click();
+  await expect(component.getByRole("columnheader", { name: "order_id" })).toBeVisible();
+  await expect(component.getByRole("columnheader")).toHaveCount(1);
+  await component.locator(".postgres-datalink-dialog").screenshot({ path: testInfo.outputPath("dark-chinese-preview.png") });
 });

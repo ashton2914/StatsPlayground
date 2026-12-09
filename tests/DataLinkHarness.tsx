@@ -2,11 +2,20 @@ import { useEffect, useState } from "react";
 
 import i18n from "../src/i18n";
 import { PostgresDataLinkDialog, type OpenSavedDataLink } from "../src/components/dataLink/PostgresDataLinkDialog";
-import { createDataLinkDraft } from "../src/utils/dataLinkDrafts";
+import { createDataLinkDraft, type DataLinkObjectDraft } from "../src/utils/dataLinkDrafts";
 import { dataLinkService } from "../src/services/dataLinkService";
 
-export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean }) {
-  const [draft, setDraft] = useState(() => createDataLinkDraft("test-draft"));
+export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, initialObjects }: {
+  language?: string;
+  saved?: OpenSavedDataLink;
+  wide?: boolean;
+  workspace?: boolean;
+  initialObjects?: Record<string, DataLinkObjectDraft>;
+}) {
+  const [draft, setDraft] = useState(() => ({
+    ...createDataLinkDraft("test-draft"),
+    objects: initialObjects ?? {},
+  }));
   const [ready, setReady] = useState(false);
   const [importedSelection, setImportedSelection] = useState("");
   const [request, setRequest] = useState("");
@@ -43,12 +52,15 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       scale: null,
     }));
     dataLinkService.getServerSchema = async () => columns;
-    dataLinkService.previewServerObject = async () => ({
-      objectName: "orders",
-      columns,
-      rows: Array.from({ length: wide ? 100 : 1 }, () => columns.map(() => 42)),
-      truncated: false,
-    });
+    dataLinkService.previewServerObject = async (_, __, object) => {
+      const projected = columns.filter(({ name }) => object.selection?.columns.includes(name));
+      return {
+        objectName: object.name,
+        columns: projected,
+        rows: Array.from({ length: wide ? 100 : 1 }, () => projected.map(() => 42)),
+        truncated: false,
+      };
+    };
 
     void i18n.changeLanguage(language).then(() => {
       if (active) setReady(true);

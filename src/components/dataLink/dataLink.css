@@ -436,19 +436,6 @@
   background: var(--bg-main);
 }
 
-.postgres-connection-panel .datalink-section-title {
-  padding-bottom: 6px;
-}
-
-.postgres-connection-panel .datalink-section-title span {
-  color: var(--fg-muted);
-  text-transform: none;
-}
-
-.postgres-connection-panel .datalink-section-title span.is-connected {
-  color: var(--fg-success, #4f9d69);
-}
-
 .postgres-connection-grid {
   display: grid;
   grid-template-columns: minmax(150px, 1.4fr) minmax(90px, .6fr) minmax(150px, 1.2fr) minmax(150px, 1fr);
@@ -526,10 +513,6 @@
   font-size: 11px;
 }
 
-.postgres-browser {
-  flex: 1;
-}
-
 .postgres-error {
   display: flex;
   gap: 10px;
@@ -541,97 +524,12 @@
   text-transform: capitalize;
 }
 
-.postgres-object {
-  grid-template-columns: 18px minmax(0, 1fr);
-}
-
-.postgres-object > i {
-  text-align: center;
-}
-
-.server-batch-select-all {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  color: var(--fg-primary);
-  font-size: 12px;
-}
-
-.server-batch-select-all > span { margin-left: auto; }
-
-.server-batch-object {
-  grid-template-columns: 18px 18px minmax(0, 1fr);
-  column-gap: 4px;
-}
-
-.server-batch-object .datalink-object-preview {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.server-batch-object .datalink-object-preview span,
-.server-batch-object .datalink-object-preview small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.server-batch-result {
-  grid-column: 2 / -1;
-  min-width: 0;
-  padding: 0 10px 5px 0;
-  color: var(--fg-muted);
-  font-size: 11px;
-}
-
-.server-batch-result:empty { display: none; }
-.server-batch-result small { display: block; overflow-wrap: anywhere; }
 .server-batch-failure { color: var(--fg-danger); }
 
-.server-batch-queue {
-  flex: 0 0 auto;
-  max-height: 140px;
-  overflow: auto;
-  padding: 8px 14px;
-  border-top: 1px solid var(--border-main);
-  color: var(--fg-muted);
-  font-size: 12px;
-}
-
-.server-batch-queue label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
-}
-
-.server-batch-queue label > span { overflow-wrap: anywhere; }
-.server-batch-queue input {
-  width: 100%;
-  min-width: 0;
-  padding: 5px 8px;
-  border: 1px solid var(--border-input);
-  border-radius: 4px;
-  background: var(--bg-input);
-  color: var(--fg-primary);
-}
-
-.postgres-datalink-body { overflow: auto; }
-/* Let the body scroll instead of squeezing the browser below its content. */
-.postgres-browser { flex: 1 0 auto; min-height: 190px; }
-.postgres-connection-panel { flex-shrink: 0; }
-.postgres-browser .datalink-preview > * { flex-shrink: 0; }
-.postgres-browser .datalink-table-wrap {
-  flex: 1 0 200px;
-  min-height: 200px;
-}
 .postgres-datalink-dialog .datalink-actions { flex-wrap: wrap; flex-shrink: 0; }
 
 @media (max-width: 600px) {
   .postgres-datalink-dialog { width: calc(100vw - 16px); }
-  .postgres-browser { grid-template-columns: minmax(120px, 38%) minmax(0, 1fr); }
-  .postgres-datalink-dialog .datalink-preview { padding: 8px; }
   .postgres-datalink-dialog .datalink-target-name { grid-template-columns: minmax(0, 1fr); }
   .postgres-datalink-dialog .datalink-preview-heading { flex-wrap: wrap; }
   .postgres-connection-actions { flex-wrap: wrap; }
@@ -662,11 +560,6 @@
     display: none;
   }
 
-  .postgres-datalink-dialog .datalink-actions > span {
-    display: block;
-    flex-basis: 100%;
-  }
-
   .datalink-conflicts,
   .datalink-target-name {
     align-items: stretch;
@@ -679,32 +572,6 @@
   }
 }
 
-.postgres-selection {
-  min-width: 0;
-  flex: 0 0 auto;
-  max-height: none;
-  margin: 0 0 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-main);
-}
-
-.postgres-selection-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-  gap: 4px 10px;
-  max-height: 100px;
-  overflow: auto;
-  margin: 6px 0;
-}
-
-.postgres-selection-columns label {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .datalink-workspace {
   display: flex;
   flex: 1;
@@ -712,23 +579,6 @@
   min-width: 0;
   min-height: 0;
   background: var(--bg-main);
-}
-
-.datalink-workspace .postgres-browser {
-  grid-template-columns: minmax(0, min(42%, 300px)) minmax(0, 1fr);
-}
-
-.datalink-workspace .postgres-connection-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.datalink-workspace .postgres-password-field {
-  grid-column: auto;
-}
-
-.datalink-workspace .postgres-connection-actions {
-  flex-direction: column;
-  align-items: stretch;
 }
 
 .datalink-workspace .datalink-header p:empty {
@@ -743,11 +593,364 @@
   text-align: left;
 }
 
-.datalink-workspace .datalink-objects > .datalink-target-name {
+.postgres-datalink-body {
+  container-type: inline-size;
+  overflow: auto;
+}
+
+.postgres-connection-panel {
+  flex-shrink: 0;
+}
+
+.postgres-connection-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 16px;
+  border: 0;
+  color: var(--fg-primary);
+  background: var(--bg-header);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.postgres-connection-toggle:hover {
+  background: var(--bg-menu-hover);
+}
+
+.postgres-connection-toggle span {
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.postgres-connection-toggle span.is-connected,
+.postgres-object-meta .is-ready {
+  color: var(--fg-success, color-mix(in srgb, var(--fg-primary) 40%, #4f9d69));
+}
+
+.postgres-connection-toggle + div {
+  padding-top: 12px;
+}
+
+.postgres-connection-panel > div > label {
+  display: grid;
+  gap: 6px;
   padding: 0 14px 12px;
 }
 
-.datalink-workspace .postgres-source-list {
-  max-height: 240px;
+.postgres-browser {
+  display: grid;
+  grid-template-columns: minmax(155px, 22fr) minmax(190px, 26fr) minmax(0, 52fr);
+  flex: 1 0 340px;
+  min-height: 0;
+}
+
+.postgres-source-list,
+.postgres-columns-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border-main);
+}
+
+.postgres-source-list {
+  background: var(--bg-header);
+}
+
+.postgres-pane-heading,
+.postgres-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.postgres-pane-heading,
+.postgres-object-search,
+.postgres-columns-source,
+.postgres-column-actions {
+  flex: 0 0 auto;
+}
+
+.postgres-pane-heading {
+  padding: 16px 14px 10px;
+}
+
+.postgres-pane-heading h3,
+.postgres-preview-toolbar h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.postgres-pane-heading > span,
+.postgres-columns-source {
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.postgres-object-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 10px 8px;
+  padding: 0 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--fg-muted);
+}
+
+.postgres-object-search:focus-within {
+  border-color: var(--border-input-focus);
+}
+
+.postgres-object-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+}
+
+.postgres-object-search input::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+
+.postgres-source-rows,
+.postgres-selection-columns {
+  min-height: 0;
   overflow: auto;
+  padding: 2px 10px 10px;
+}
+
+.postgres-source-row + .postgres-source-row {
+  margin-top: 2px;
+}
+
+.postgres-object-button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.postgres-object-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.postgres-object-button:hover,
+.postgres-column:hover {
+  background: var(--bg-menu-hover);
+}
+
+.postgres-object-button[aria-current="true"] {
+  background: var(--bg-header-selected);
+  box-shadow: inset 2px 0 var(--fg-accent);
+}
+
+.postgres-object-button i,
+.postgres-object-name small,
+.postgres-object-meta,
+.postgres-column small {
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+
+.postgres-object-name,
+.postgres-object-name small,
+.postgres-columns-source,
+.postgres-column > span,
+.postgres-column small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.postgres-object-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  padding: 3px 8px 6px 32px;
+  overflow-wrap: anywhere;
+}
+
+.postgres-object-meta i {
+  margin-inline-end: 4px;
+}
+
+.postgres-columns-source {
+  padding: 0 14px 5px;
+}
+
+.postgres-column-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 6px;
+  border-bottom: 1px solid var(--border-main);
+}
+
+.postgres-browser .btn-text:disabled {
+  color: var(--fg-muted);
+  opacity: .65;
+  cursor: default;
+  text-decoration: none;
+}
+
+.postgres-column {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px;
+  border-bottom: 1px solid var(--border-main);
+  cursor: pointer;
+}
+
+.postgres-column input {
+  accent-color: var(--fg-accent);
+}
+
+.postgres-column:has(input:disabled) {
+  cursor: default;
+}
+
+.postgres-column small {
+  max-width: 72px;
+  font-family: monospace;
+}
+
+.postgres-browser .datalink-preview {
+  padding: 0;
+}
+
+.postgres-preview-toolbar {
+  flex: 0 0 auto;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-main);
+}
+
+.postgres-preview-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+  overflow: auto;
+  padding: 12px 16px 16px;
+}
+
+.postgres-preview-content > * {
+  flex-shrink: 0;
+}
+
+.postgres-browser .datalink-preview-heading {
+  margin-bottom: 0;
+}
+
+.postgres-browser .datalink-table-wrap {
+  flex: 1 0 200px;
+  min-height: 200px;
+}
+
+.postgres-browser .datalink-target-name {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+}
+
+.postgres-filters {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--border-main);
+}
+
+.postgres-filters .postgres-connection-grid {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0 0 6px;
+}
+
+.postgres-preview-empty {
+  display: grid;
+  flex: 1 0 110px;
+  place-items: center;
+  border: 1px dashed var(--border-main);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.postgres-import-status {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin-inline-end: auto;
+  color: var(--fg-muted);
+}
+
+.datalink-workspace > .datalink-actions {
+  flex-wrap: wrap;
+}
+
+@container (max-width: 700px) {
+  .postgres-browser {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(215px, 1fr) minmax(240px, auto);
+    flex-basis: auto;
+  }
+
+  .postgres-browser .datalink-preview {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border-main);
+  }
+
+  .postgres-columns-pane {
+    border-right: 0;
+  }
+
+  .postgres-source-rows,
+  .postgres-selection-columns {
+    max-height: 235px;
+  }
+
+  .postgres-connection-panel .postgres-connection-grid,
+  .postgres-filters .postgres-connection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 400px) {
+  .postgres-column small {
+    display: none;
+  }
+
+  .postgres-connection-actions {
+    flex-wrap: wrap;
+  }
 }
