@@ -29,7 +29,7 @@ export function createDataLinkDraft(id: string): DataLinkDraft {
     port: String(defaults.port),
     database: defaults.database,
     username: "stats_reader",
-    tlsMode: defaults.tlsMode,
+    tlsMode: "disabled",
     rootCertificate: defaults.tlsRootCertificatePem ?? "",
     timeout: String(defaults.connectTimeoutSeconds),
     objects: {},
