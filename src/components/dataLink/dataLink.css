@@ -466,7 +466,10 @@
 
 .postgres-connection-grid input,
 .postgres-connection-grid textarea,
-.postgres-connection-grid select {
+.postgres-connection-grid select,
+.postgres-sql-editor textarea,
+.postgres-sql-editor select,
+.postgres-sql-editor input:not([type="checkbox"]) {
   width: 100%;
   min-width: 0;
   height: 30px;
@@ -479,7 +482,10 @@
 
 .postgres-connection-grid input:focus,
 .postgres-connection-grid textarea:focus,
-.postgres-connection-grid select:focus {
+.postgres-connection-grid select:focus,
+.postgres-sql-editor textarea:focus,
+.postgres-sql-editor select:focus,
+.postgres-sql-editor input:focus {
   border-color: var(--border-input-focus);
   outline: none;
 }
@@ -755,4 +761,45 @@
 .postgres-join-output input:not([type="checkbox"]) {
   box-sizing: border-box;
   width: 100%;
+}
+.postgres-sql-editor {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 0;
+  border: 1px solid var(--border-main);
+}
+
+.postgres-sql-editor textarea {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  resize: vertical;
+  font-family: var(--font-mono, monospace);
+}
+
+.postgres-sql-editor pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  user-select: text;
+}
+
+.postgres-sql-parameter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.postgres-sql-parameter input:not([type="checkbox"]) {
+  width: auto;
+  min-width: 70px;
+  flex: 1;
+}
+
+.postgres-sql-parameter select {
+  width: auto;
 }

@@ -3300,6 +3300,7 @@ mod live_server_fixture_tests {
             name: "cell_a_raw".into(),
             object_type: SourceObjectType::Table,
             selection: Some(PostgresSelection {
+                custom_query: None,
                 join_plan: None,
                 columns,
                 filters: vec![

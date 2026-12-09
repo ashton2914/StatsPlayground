@@ -20,6 +20,7 @@ import type {
 import { parseDataLinkDraftInteger, type DataLinkDraft, type DataLinkObjectDraft } from "@/utils/dataLinkDrafts";
 
 import { PostgresJoinEditor } from "./PostgresJoinEditor";
+import { PostgresSqlEditor } from "./PostgresSqlEditor";
 import "./dataLink.css";
 
 export interface OpenSavedDataLink {
@@ -48,6 +49,17 @@ function displayValue(value: unknown): string {
   if (value === null) return "NULL";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+function normalizeSelection(selection: PostgresSelection | undefined): PostgresSelection | undefined {
+  if (!selection?.joinPlan) return selection;
+  return {
+    ...selection,
+    joinPlan: {
+      ...selection.joinPlan,
+      joins: selection.joinPlan.joins.map((join) => ({ ...join, filters: join.filters ?? [] })),
+    },
+  };
 }
 
 function normalizeError(error: unknown): DataLinkError {
@@ -89,6 +101,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const [objects, setObjects] = useState<SourceObjectRef[]>([]);
   const [selectedObject, setSelectedObject] = useState<SourceObjectRef | null>(null);
   const [columns, setColumns] = useState<SourceColumn[]>([]);
+  const [savedSelection, setSavedSelection] = useState(() => normalizeSelection(saved?.link.object.selection));
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [items, setItems] = useState<ServerImportItem[]>([]);
   const stopRequested = useRef(false);
@@ -180,16 +193,8 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
       const original = saved && nextItems.find(({ object }) =>
         object.catalog === saved.link.object.catalog && object.schema === saved.link.object.schema && object.name === saved.link.object.name
       );
-      if (original) original.selection = saved.link.object.selection;
-      for (const item of nextItems) {
-        const plan = item.selection?.joinPlan;
-        if (item.selection && plan) {
-          item.selection = {
-            ...item.selection,
-            joinPlan: { ...plan, joins: plan.joins.map((join) => ({ ...join, filters: join.filters ?? [] })) },
-          };
-        }
-      }
+      if (original) original.selection = savedSelection;
+      for (const item of nextItems) item.selection = normalizeSelection(item.selection);
       setItems(nextItems);
       if (discovered.length > 0) await selectObject(original?.object ?? discovered[0]);
     } catch (discoveryError) {
@@ -214,7 +219,8 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     }
   };
 
-  const selection = selectedItem?.selection ?? { columns: columns.map((column) => column.name), filters: [] };
+  const defaultSelection: PostgresSelection = { columns: columns.map((column) => column.name), filters: [] };
+  const selection = selectedItem ? selectedItem.selection ?? defaultSelection : savedSelection ?? defaultSelection;
   const hasProjectedColumns = selection.columns.length > 0
     || Boolean(selection.joinPlan?.joins.some((join) => join.columns.length > 0));
   const hasIncompleteJoin = selection.joinPlan?.joins.some((join) =>
@@ -224,14 +230,16 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   );
   const awaitingPreview = pendingItems.some((item) => !item.previewed);
   const updateSelection = (next: PostgresSelection) => {
-    if (!selectedItem) return;
-    editObject(selectedItem.key, { selection: next });
-    updateItem(selectedItem.key, { previewed: false });
+    if (readOnly) return;
+    if (selectedItem) {
+      editObject(selectedItem.key, { selection: next, ...(next.customQuery ? { customQueryDraft: next.customQuery } : {}) });
+      updateItem(selectedItem.key, { previewed: false });
+    } else if (saved) setSavedSelection(next);
     setPreview(null);
   };
 
   const refreshPreview = async () => {
-    if (!selectedItem || isBusy || !hasProjectedColumns || hasIncompleteJoin) return;
+    if (!selectedItem || isBusy || (!selection.customQuery && (!hasProjectedColumns || hasIncompleteJoin))) return;
     setBusy("preview");
     setError(null);
     setPreview(null);
@@ -252,13 +260,16 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
 
   const saveLink = async () => {
     if (!saved || !onSaveLink || isBusy || readOnly || !linkName.trim()) return;
-    const configuredObject = selectedItem?.previewed
+    const configuredObject = selection.customQuery
+      ? { ...(selectedItem?.object ?? saved.link.object), selection }
+      : selectedItem?.previewed
       ? { ...selectedItem.object, selection: selectedItem.selection }
-      : saved.link.object;
-    if ((connectionChanged || selectedItem) && !selectedItem?.previewed) return;
+      : { ...saved.link.object, selection: savedSelection };
+    if (!selection.customQuery && (connectionChanged || selectedItem) && !selectedItem?.previewed) return;
     setBusy("import");
     setError(null);
     try {
+      if (selection.customQuery) await dataLinkService.validatePostgresQuery(selection.customQuery);
       await onSaveLink({ ...saved.link, name: linkName.trim(), definition, username: credentials.username, object: configuredObject });
       onClose();
     } catch (failure) {
@@ -449,7 +460,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   );
 
   const selectionPanel = selectedItem && columns.length > 0 && (
-    <fieldset className="postgres-selection" disabled={isBusy || selectedItem.status === "completed"}>
+    <fieldset className="postgres-selection" disabled={isBusy || readOnly || selectedItem.status === "completed" || Boolean(selection.customQuery)}>
       <legend>{t("postgresDataLink.selectColumns", { defaultValue: "Columns to import" })}</legend>
       <button type="button" className="btn-text"
         onClick={() => updateSelection({ ...selection, columns: columns.map(({ name }) => name) })}>
@@ -514,10 +525,29 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
           })}
         />
       )}
-      <button type="button" className="btn-primary" disabled={!hasProjectedColumns || hasIncompleteJoin} onClick={() => void refreshPreview()}>
-        {t("postgresDataLink.previewSelection", { defaultValue: "Preview selected data" })}
-      </button>
     </fieldset>
+  );
+
+  const sqlObject = selectedItem?.object ?? saved?.link.object;
+  const sqlPanel = definition.connector === "postgresql" && sqlObject && (
+    <PostgresSqlEditor
+      key={selectedItem?.key ?? saved?.tableId}
+      definition={definition}
+      credentials={credentials}
+      object={sqlObject}
+      selection={selection}
+      queryDraft={selectedItem?.customQueryDraft}
+      disabled={isBusy || selectedItem?.status === "completed"}
+      readOnly={readOnly}
+      onChange={updateSelection}
+    />
+  );
+  const previewAction = selectedItem && (
+    <button type="button" className="btn-primary"
+      disabled={isBusy || selectedItem.status === "completed" || (!selection.customQuery && (!hasProjectedColumns || hasIncompleteJoin))}
+      onClick={() => void refreshPreview()}>
+      {t("postgresDataLink.previewSelection", { defaultValue: "Preview selected data" })}
+    </button>
   );
 
   const targetNameField = (
@@ -607,12 +637,15 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
             <aside className="datalink-objects">
               {draft && connectionPanel}
               {!draft && sourceList}
+              {draft && sqlPanel}
               {draft && selectionPanel}
+              {draft && previewAction}
               {draft && preview && targetNameField}
             </aside>
 
             <main className="datalink-preview">
               {draft && sourceList}
+              {!draft && sqlPanel}
               {saved && !selectedItem && (
                 <section>
                   <strong>{saved.link.object.schema}.{saved.link.object.name}</strong>
@@ -623,6 +656,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
                 </section>
               )}
               {!draft && selectionPanel}
+              {!draft && previewAction}
               {busy === "preview" ? (
                 <div className="datalink-state">{t("dataLink.loadingPreview", { defaultValue: "Loading preview..." })}</div>
               ) : preview ? (
@@ -680,7 +714,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
           {!draft && <button className="btn-text" onClick={onClose} disabled={isBusy}>{t("serverBatch.close", { defaultValue: "Close" })}</button>}
           {saved ? (
             <button className="btn-primary" onClick={() => void saveLink()} disabled={isBusy || readOnly || !linkName.trim() ||
-              (selectedItem ? !selectedItem.previewed : connectionChanged)}>
+              (!selection.customQuery && (selectedItem ? !selectedItem.previewed : connectionChanged))}>
               {t("postgresDataLink.saveLink", { defaultValue: "Save DataLink" })}
             </button>
           ) : <button

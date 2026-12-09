@@ -5,11 +5,13 @@ use postgres::config::SslMode;
 use postgres::{Config, NoTls};
 use postgres_native_tls::MakeTlsConnector;
 
+use super::postgres_query::{bind_parameters, parameter_types, validate_query};
 use crate::connectors::{ConnectorBatch, ConnectorRow, ConnectorValue};
 use crate::error::AppError;
 use crate::models::data_link::{
     AuthenticationType, ConnectionCredentials, ConnectionDefinition, ConnectorKind, DataLinkError,
-    DataLinkErrorCategory, PostgresFilter, PostgresFilterOperator, PostgresJoinKind, PreviewResult, SourceColumn, SourceObjectRef, SourceObjectType, TlsMode,
+    DataLinkErrorCategory, PostgresFilter, PostgresFilterOperator, PostgresJoinKind, PostgresParameterType,
+    PostgresQueryDescription, PostgresQueryParameter, PreviewResult, SourceColumn, SourceObjectRef, SourceObjectType, TlsMode,
 };
 
 const MAX_PREVIEW_ROWS: usize = 100;
@@ -162,6 +164,29 @@ impl PostgresConnector {
     }
 
     pub fn schema(&self, object: &SourceObjectRef) -> Result<Vec<SourceColumn>, DataLinkError> {
+        if let Some(query) = object.selection.as_ref().and_then(|selection| selection.custom_query.as_ref()) {
+            let query = validate_query(query)?;
+            let mut client = self.connect()?;
+            let statement = client.prepare_typed(&query.sql, &parameter_types(&query.parameters))
+                .map_err(|error| Self::query_error(&error))?;
+            let mut names = std::collections::HashSet::new();
+            if statement.columns().is_empty() {
+                return Err(Self::query_failure("PostgreSQL query must return columns"));
+            }
+            return statement.columns().iter().map(|column| {
+                if column.name().trim().is_empty() || !names.insert(column.name().to_lowercase()) {
+                    return Err(Self::query_failure("Query output columns require unique names; use SQL aliases"));
+                }
+                Ok(SourceColumn {
+                    name: column.name().into(), source_type: match column.type_().name() {
+                        "int2" => "smallint", "int4" => "integer", "int8" => "bigint",
+                        "float4" => "real", "float8" => "double precision", "bool" => "boolean",
+                        other => other,
+                    }.into(),
+                    nullable: true, primary_key: false, precision: None, scale: None,
+                })
+            }).collect();
+        }
         if object.selection.as_ref().is_some_and(|selection| selection.join_plan.is_some()) {
             return self.compile_join_plan(object, |source| self.source_schema(source))
                 .map(|(_, _, columns)| columns);
@@ -326,14 +351,39 @@ impl PostgresConnector {
         Ok(())
     }
 
-    fn source_query(&self, object: &SourceObjectRef) -> Result<(String, Vec<String>, Vec<SourceColumn>), DataLinkError> {
+    fn source_query(&self, object: &SourceObjectRef) -> Result<(String, Vec<PostgresQueryParameter>, Vec<SourceColumn>), DataLinkError> {
+        if let Some(query) = object.selection.as_ref().and_then(|selection| selection.custom_query.as_ref()) {
+            let query = validate_query(query)?;
+            return Ok((query.sql, query.parameters, self.schema(object)?));
+        }
         if object.selection.as_ref().is_some_and(|selection| selection.join_plan.is_some()) {
-            return self.compile_join_plan(object, |source| self.source_schema(source));
+            let (sql, values, columns) = self.compile_join_plan(object, |source| self.source_schema(source))?;
+            return Ok((sql, Self::text_parameters(values), columns));
         }
         let columns = self.schema(object)?;
         let mut values = Vec::new();
         let query = self.selected_query(object, &columns, &mut values)?;
-        Ok((query, values, columns))
+        Ok((query, Self::text_parameters(values), columns))
+    }
+
+    fn text_parameters(values: Vec<String>) -> Vec<PostgresQueryParameter> {
+        values.into_iter().map(|value| PostgresQueryParameter {
+            parameter_type: PostgresParameterType::Text, value: Some(value),
+        }).collect()
+    }
+
+    fn preview_sql(sql: &str, parameter_count: usize) -> String {
+        format!("SELECT to_jsonb(preview_row) AS row_data FROM ({sql}) AS preview_row LIMIT ${}", parameter_count + 1)
+    }
+
+    pub fn describe_query(&self, object: &SourceObjectRef, limit: usize) -> Result<PostgresQueryDescription, DataLinkError> {
+        if limit == 0 { return Err(Self::query_failure("PostgreSQL preview limit must be greater than zero")); }
+        let (sql, parameters, _) = self.source_query(object)?;
+        let preview_limit = limit.min(MAX_PREVIEW_ROWS);
+        Ok(PostgresQueryDescription {
+            preview_sql: Self::preview_sql(&sql, parameters.len()),
+            sql, parameters, preview_limit, preview_fetch_limit: preview_limit + 1,
+        })
     }
 
     pub fn preview(
@@ -347,22 +397,19 @@ impl PostgresConnector {
             ));
         }
         let (selection, values, columns) = self.source_query(object)?;
-        let schema = object
-            .schema
-            .as_deref()
-            .ok_or_else(|| Self::query_failure("PostgreSQL schema is required"))?;
         let row_limit = limit.min(MAX_PREVIEW_ROWS);
         let fetch_limit = i64::try_from(row_limit + 1)
             .map_err(|_| Self::query_failure("PostgreSQL preview limit is too large"))?;
-        let query = format!(
-            "SELECT to_jsonb(preview_row) AS row_data FROM ({selection} LIMIT ${}) AS preview_row",
-            values.len() + 1
-        );
+        let query = Self::preview_sql(&selection, values.len());
+        let bound = bind_parameters(&values)?;
         let mut params: Vec<&(dyn postgres::types::ToSql + Sync)> =
-            values.iter().map(|value| value as _).collect();
+            bound.iter().map(|value| value.as_ref()).collect();
         params.push(&fetch_limit);
+        let mut types = parameter_types(&values);
+        types.push(postgres::types::Type::INT8);
         let mut client = self.connect()?;
-        let query_rows = client.query(&query, &params)
+        let statement = client.prepare_typed(&query, &types).map_err(|error| Self::query_error(&error))?;
+        let query_rows = client.query(&statement, &params)
             .map_err(|error| Self::query_error(&error))?;
         let truncated = query_rows.len() > row_limit;
         let mut rows = Vec::with_capacity(query_rows.len().min(row_limit));
@@ -387,7 +434,7 @@ impl PostgresConnector {
         }
 
         Ok(PreviewResult {
-            object_name: format!("{schema}.{}", object.name),
+            object_name: object.schema.as_ref().map(|schema| format!("{schema}.{}", object.name)).unwrap_or_else(|| object.name.clone()),
             columns,
             rows,
             truncated,
@@ -396,11 +443,14 @@ impl PostgresConnector {
 
     pub fn row_count(&self, object: &SourceObjectRef) -> Result<usize, DataLinkError> {
         let (query, values, _) = self.source_query(object)?;
+        let bound = bind_parameters(&values)?;
         let params: Vec<&(dyn postgres::types::ToSql + Sync)> =
-            values.iter().map(|value| value as _).collect();
+            bound.iter().map(|value| value.as_ref()).collect();
         let mut client = self.connect()?;
+        let statement = client.prepare_typed(&format!("SELECT COUNT(*) FROM ({query}) AS source_rows"), &parameter_types(&values))
+            .map_err(|error| Self::query_error(&error))?;
         let count: i64 = client
-            .query_one(&format!("SELECT COUNT(*) FROM ({query}) AS source_rows"), &params)
+            .query_one(&statement, &params)
             .map_err(|error| Self::query_error(&error))?
             .try_get(0)
             .map_err(|_| Self::conversion_error("Invalid PostgreSQL row count"))?;
@@ -422,8 +472,11 @@ impl PostgresConnector {
         let (selection, values, columns) = self.source_query(object).map_err(Self::app_error)?;
         let query = format!("SELECT to_jsonb(source_row) AS row_data FROM ({selection}) AS source_row");
         let mut client = self.connect().map_err(Self::app_error)?;
+        let bound = bind_parameters(&values).map_err(Self::app_error)?;
+        let statement = client.prepare_typed(&query, &parameter_types(&values))
+            .map_err(|error| Self::app_error(Self::query_error(&error)))?;
         let mut rows = client
-            .query_raw(&query, values.iter().map(|value| value as &(dyn postgres::types::ToSql + Sync)))
+            .query_raw(&statement, bound.iter().map(|value| value.as_ref()))
             .map_err(|error| Self::app_error(Self::query_error(&error)))?;
         let mut batch = Vec::with_capacity(batch_size);
         let mut source_index = 0_usize;
@@ -542,17 +595,20 @@ impl PostgresConnector {
                 self.definition.connect_timeout_seconds,
             )));
 
-        if self.definition.tls_mode == TlsMode::Disabled {
+        let mut client = if self.definition.tls_mode == TlsMode::Disabled {
             config.ssl_mode(SslMode::Disable);
-            return config
+            config
                 .connect(NoTls)
-                .map_err(|error| Self::connection_error(&error));
-        }
-        config.ssl_mode(SslMode::Require);
-        let connector = self.tls_connector()?;
-        config
-            .connect(MakeTlsConnector::new(connector))
-            .map_err(|error| Self::connection_error(&error))
+                .map_err(|error| Self::connection_error(&error))?
+        } else {
+            config.ssl_mode(SslMode::Require);
+            let connector = self.tls_connector()?;
+            config.connect(MakeTlsConnector::new(connector))
+                .map_err(|error| Self::connection_error(&error))?
+        };
+        client.batch_execute("BEGIN READ ONLY; SET LOCAL statement_timeout = '30s'; SET LOCAL lock_timeout = '5s'")
+            .map_err(|error| Self::query_error(&error))?;
+        Ok(client)
     }
 
     fn tls_connector(&self) -> Result<native_tls::TlsConnector, DataLinkError> {
@@ -679,6 +735,11 @@ impl PostgresConnector {
     }
 
     fn query_error(error: &postgres::Error) -> DataLinkError {
+        match error.as_db_error().map(|error| error.code().code()) {
+            Some("57014") => return DataLinkError::new(DataLinkErrorCategory::Cancelled, "PostgreSQL query was cancelled or exceeded the 30-second statement timeout"),
+            Some("25006") => return Self::query_failure("PostgreSQL query attempted a write in a read-only transaction"),
+            _ => {}
+        }
         let category = error
             .as_db_error()
             .map(|database_error| database_error.code().code())
@@ -705,6 +766,50 @@ impl PostgresConnector {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_wrapper_preserves_source_limit_and_binds_its_own_limit() {
+        assert_eq!(
+            PostgresConnector::preview_sql("SELECT $1::bigint AS id LIMIT 2", 1),
+            "SELECT to_jsonb(preview_row) AS row_data FROM (SELECT $1::bigint AS id LIMIT 2) AS preview_row LIMIT $2"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires the local PostgreSQL fixture and STATSPG_TEST_POSTGRES_PASSWORD"]
+    fn custom_query_fixture_binds_typed_values_and_uses_read_only_bounded_execution() {
+        let password = std::env::var("STATSPG_TEST_POSTGRES_PASSWORD").expect("fixture password");
+        let connector = PostgresConnector::new(fixture_definition(), fixture_credentials(&password)).unwrap();
+        let object: SourceObjectRef = serde_json::from_value(serde_json::json!({
+            "catalog":"statsplayground_test","schema":"datalink","name":"measurements","objectType":"table",
+            "selection":{"columns":["value"],"filters":[],"customQuery":{
+                "version":1,"sql":"SELECT $1::bigint AS large_id, $2::boolean AS flag, value FROM generate_series(1, 150) AS value",
+                "parameters":[{"type":"int8","value":"9007199254740993"},{"type":"bool","value":null}]
+            }}
+        })).unwrap();
+        let description = connector.describe_query(&object, 500).unwrap();
+        assert_eq!(description.preview_limit, 100);
+        assert_eq!(description.preview_fetch_limit, 101);
+        assert!(description.preview_sql.ends_with("LIMIT $3"));
+        let preview = connector.preview(&object, 500).unwrap();
+        assert_eq!(preview.rows.len(), 100);
+        assert!(preview.truncated);
+        assert_eq!(preview.columns[0].source_type, "bigint");
+        assert_eq!(preview.rows[0][0], serde_json::json!(9007199254740993_i64));
+        assert_eq!(preview.rows[0][1], serde_json::Value::Null);
+        assert_eq!(connector.row_count(&object).unwrap(), 150);
+        let mut count = 0;
+        connector.read_batches(&object, 64, &mut |batch| { count += batch.rows.len(); Ok(()) }).unwrap();
+        assert_eq!(count, 150);
+        let mut client = connector.connect().unwrap();
+        let read_only: String = client.query_one("SHOW transaction_read_only", &[]).unwrap().get(0);
+        let timeout: String = client.query_one("SHOW statement_timeout", &[]).unwrap().get(0);
+        assert_eq!(read_only, "on");
+        assert_eq!(timeout, "30s");
+        client.batch_execute("SET LOCAL statement_timeout = '5ms'").unwrap();
+        let error = client.query("SELECT pg_sleep(0.1)", &[]).unwrap_err();
+        assert_eq!(PostgresConnector::query_error(&error).category, DataLinkErrorCategory::Cancelled);
+    }
 
     fn fixture_definition() -> ConnectionDefinition {
         ConnectionDefinition {

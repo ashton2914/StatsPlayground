@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
+use schemars::JsonSchema;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum ConnectorKind {
     Sqlite,
@@ -12,7 +13,7 @@ pub enum ConnectorKind {
     Odbc,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum AuthenticationType {
     UsernamePassword,
@@ -20,7 +21,7 @@ pub enum AuthenticationType {
     EntraId,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum TlsMode {
     Disabled,
@@ -29,7 +30,7 @@ pub enum TlsMode {
     VerifyFull,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionDefinition {
     pub connector: ConnectorKind,
@@ -43,7 +44,7 @@ pub struct ConnectionDefinition {
     pub connect_timeout_seconds: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SavedDataLink {
     pub version: u32,
@@ -70,14 +71,14 @@ pub struct ConnectionCredentials {
     pub password: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum SourceObjectType {
     Table,
     View,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceObjectRef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -88,23 +89,63 @@ pub struct SourceObjectRef {
     pub object_type: SourceObjectType,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PostgresSelection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_query: Option<PostgresQueryDefinition>,
     pub columns: Vec<String>,
     pub filters: Vec<PostgresFilter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join_plan: Option<PostgresJoinPlan>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PostgresQueryDefinition {
+    pub version: u8,
+    pub sql: String,
+    pub parameters: Vec<PostgresQueryParameter>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PostgresQueryParameter {
+    #[serde(rename = "type")]
+    pub parameter_type: PostgresParameterType,
+    pub value: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
+pub enum PostgresParameterType {
+    #[serde(rename = "text")]
+    Text,
+    #[serde(rename = "int8")]
+    Int8,
+    #[serde(rename = "float8")]
+    Float8,
+    #[serde(rename = "bool")]
+    Bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostgresQueryDescription {
+    pub sql: String,
+    pub parameters: Vec<PostgresQueryParameter>,
+    pub preview_sql: String,
+    pub preview_limit: usize,
+    pub preview_fetch_limit: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PostgresJoinPlan {
     pub version: u8,
     pub joins: Vec<PostgresJoin>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PostgresJoin {
     pub source: SourceObjectRef,
@@ -115,26 +156,26 @@ pub struct PostgresJoin {
     pub filters: Vec<PostgresFilter>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum PostgresJoinKind {
     Inner,
     Left,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 pub struct PostgresJoinKey {
     pub base: String,
     pub joined: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 pub struct PostgresJoinColumn {
     pub column: String,
     pub output: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PostgresFilter {
     pub column: String,
@@ -142,7 +183,7 @@ pub struct PostgresFilter {
     pub value: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum PostgresFilterOperator {
     Equals,
@@ -263,6 +304,21 @@ mod tests {
         assert!(join.filters.is_empty());
         let saved = serde_json::to_value(join).expect("serialize JOIN");
         assert_eq!(saved.get("filters"), Some(&serde_json::json!([])));
+    }
+
+    #[test]
+    fn legacy_builder_selections_remain_unchanged_and_custom_queries_preserve_them() {
+        let legacy = serde_json::json!({"columns":["id"],"filters":[]});
+        let mut selection: PostgresSelection = serde_json::from_value(legacy.clone()).unwrap();
+        assert!(selection.custom_query.is_none());
+        assert_eq!(serde_json::to_value(&selection).unwrap(), legacy);
+        selection.custom_query = Some(serde_json::from_value(serde_json::json!({
+            "version":1,"sql":"SELECT $1::bigint AS id","parameters":[{"type":"int8","value":null}]
+        })).unwrap());
+        let restored: PostgresSelection = serde_json::from_value(serde_json::to_value(&selection).unwrap()).unwrap();
+        assert_eq!(restored, selection);
+        assert_eq!(restored.columns, vec!["id"]);
+        assert_eq!(restored.custom_query.unwrap().parameters[0].value, None);
     }
 
     #[test]

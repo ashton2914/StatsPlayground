@@ -19,6 +19,7 @@ use uuid::Uuid;
 use crate::error::AppError;
 use crate::mcp::broker::{ApplicationCommandEventEmitter, McpCancellationToken, McpCommandBroker};
 use crate::models::mcp::{ApplicationCommandEnvelope, McpAuditEntry, McpCommandError};
+use crate::models::data_link::SavedDataLink;
 
 use crate::models::project_topology::{ProjectActionPreview,ProjectActionScope,ProjectGroupMoveRequest,ProjectGroupCopyResult};
 #[derive(Clone,Debug,Serialize,Deserialize,JsonSchema)]
@@ -108,6 +109,36 @@ pub struct MutationControl {
     pub expected_project_revision: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idempotency_key: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkGetToolInput {
+    pub table_id: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkUpdateToolInput {
+    pub table_id: String,
+    pub expected_link_revision: u64,
+    pub link: SavedDataLink,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkMutationControl {
+    pub expected_project_revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkResultData {
+    pub table_id: String,
+    pub link_revision: u64,
+    pub link: SavedDataLink,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
@@ -1996,9 +2027,12 @@ pub(crate) fn project_tool_request_to_application_command_envelope(
         .as_object_mut()
         .and_then(|object| object.remove("control"));
     input = validate_tool_input(entry.command, input)?;
-    let control = match control {
-        Some(control) => Some(normalize_json::<MutationControl>(control)?),
-        None => None,
+    let control = match (entry.command, control) {
+        ("dataLink.update", control) => Some(normalize_json::<DataLinkMutationControl>(
+            control.unwrap_or(Value::Null),
+        )?),
+        (_, Some(control)) => Some(normalize_json::<MutationControl>(control)?),
+        (_, None) => None,
     };
 
     Ok(ApplicationCommandEnvelope {
@@ -2050,6 +2084,13 @@ impl<E: ApplicationCommandEventEmitter> ServerHandler for StatsPlaygroundMcpServ
 
 pub fn tool_catalog() -> Vec<McpToolCatalogEntry> {
     vec![
+        entry::<DataLinkGetToolInput, ToolCommandResult<DataLinkResultData>>(
+            "statsplayground_data_link_get",
+            "dataLink.get",
+            "Read a persisted PostgreSQL DataLink definition without executing it",
+            true,
+        ),
+        data_link_update_entry(),
         entry::<ProjectInspectToolInput, ProjectInspectToolOutput>(
             "statsplayground_project_inspect",
             "project.inspect",
@@ -2191,6 +2232,20 @@ pub fn tool_catalog() -> Vec<McpToolCatalogEntry> {
     ]
 }
 
+fn data_link_update_entry() -> McpToolCatalogEntry {
+    let mut entry = entry::<DataLinkUpdateToolInput, ToolCommandResult<DataLinkResultData>>(
+        "statsplayground_data_link_update",
+        "dataLink.update",
+        "Update a saved PostgreSQL DataLink definition without executing or refreshing it; requires expected link and project revisions",
+        false,
+    );
+    entry.input_schema["properties"]["control"] = schema_value::<DataLinkMutationControl>();
+    if let Some(required) = entry.input_schema["required"].as_array_mut() {
+        required.push(json!("control"));
+    }
+    entry
+}
+
 fn entry<I, O>(
     name: &'static str,
     command: &'static str,
@@ -2223,6 +2278,8 @@ where
 
 fn validate_tool_input(command: &str, value: Value) -> Result<Value, McpError> {
     match command {
+        "dataLink.get" => normalize_json::<DataLinkGetToolInput>(value),
+        "dataLink.update" => normalize_json::<DataLinkUpdateToolInput>(value),
         "project.previewTableAction"=>normalize_json::<TableActionToolInput>(value),
         "project.moveTableGroup"|"project.copyTableGroup"=>normalize_json::<ProjectGroupMoveRequest>(value),
         "project.exportTableGroup"=>normalize_json::<GroupExportToolInput>(value),
@@ -2292,6 +2349,7 @@ fn serialize_tool_output(
     response: crate::models::mcp::McpCommandResponse,
 ) -> Result<Value, AppError> {
     match command {
+        "dataLink.get" | "dataLink.update" => serialize_output::<DataLinkResultData>(command, response),
         "project.previewTableAction"=>serialize_output::<ProjectActionPreview>(command,response),
         "project.moveTableGroup"|"table.delete"=>serialize_output::<()>(command,response),
         "project.copyTableGroup"|"project.importTableGroup"=>serialize_output::<ProjectGroupCopyResult>(command,response),
@@ -2805,11 +2863,94 @@ mod tests {
         assert!(validate_tool_input("project.importTableGroup",json!({"destinationFolder":"New","filePath":"/untrusted/path"})).is_err());
     }
     #[test]
-    fn catalog_contains_exactly_twenty_eight_unique_statsplayground_tools() {
+    fn saved_data_link_tools_preserve_parameterized_definition_and_require_revision_guards() {
+        let link = json!({
+            "version": 1, "name": "Query",
+            "definition": {
+                "connector": "postgresql", "host": "localhost", "port": 5432,
+                "database": "sample", "authenticationType": "usernamePassword",
+                "tlsMode": "required", "connectTimeoutSeconds": 10
+            },
+            "username": "reader", "importedGeneration": 3,
+            "object": {
+                "catalog": null, "schema": "public", "name": "measurements", "objectType": "table",
+                "selection": {
+                    "columns": [], "filters": [],
+                    "customQuery": {
+                        "version": 1, "sql": "SELECT * FROM measurements WHERE id = $1",
+                        "parameters": [{"type": "int8", "value": "9007199254740993"}]
+                    }
+                }
+            }
+        });
+        let get = project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_get",
+            Some(json!({"tableId": "table-1"}).as_object().unwrap().clone()),
+        ).expect("saved link read tool");
+        assert_eq!(get.command_type, "dataLink.get");
+        let arguments = json!({
+            "tableId": "table-1", "expectedLinkRevision": 2, "link": link,
+            "control": {"expectedProjectRevision": 8}
+        });
+        let update = project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_update",
+            Some(arguments.as_object().unwrap().clone()),
+        ).expect("saved link update tool");
+        assert_eq!(update.command_type, "dataLink.update");
+        assert_eq!(update.input["link"], link);
+        assert_eq!(update.control.unwrap()["expectedProjectRevision"], 8);
+        for command in ["dataLink.get", "dataLink.update"] {
+            let output = serialize_tool_output(command, crate::models::mcp::McpCommandResponse {
+                request_id: "saved-link".into(),
+                changed: command == "dataLink.update",
+                project_revision: 9,
+                data: json!({"tableId": "table-1", "linkRevision": 3, "link": link}),
+                warnings: vec![],
+            }).expect("saved link response contract");
+            assert_eq!(output["data"]["link"], link);
+            assert_eq!(output["data"]["linkRevision"], 3);
+        }
+        let mut credentials = arguments.clone();
+        credentials["link"]["password"] = json!("do-not-store");
+        assert!(project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_update", Some(credentials.as_object().unwrap().clone())
+        ).is_err());
+        for field in ["expectedLinkRevision", "control"] {
+            let mut missing = arguments.as_object().unwrap().clone();
+            missing.remove(field);
+            assert!(project_tool_request_to_application_command_envelope(
+                "statsplayground_data_link_update", Some(missing)
+            ).is_err(), "{field} is required");
+        }
+        let mut missing_revision = arguments.as_object().unwrap().clone();
+        missing_revision.insert("control".into(), json!({"idempotencyKey": "edit"}));
+        assert!(project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_update", Some(missing_revision)
+        ).is_err());
+        let catalog = tool_catalog();
+        assert!(catalog.iter().find(|entry| entry.command == "dataLink.get").unwrap().read_only);
+        assert!(!catalog.iter().find(|entry| entry.command == "dataLink.update").unwrap().read_only);
+    }
+
+    #[test]
+    fn saved_data_link_tools_reject_credentials_and_execution_flags() {
+        for arguments in [
+            json!({"tableId": "table-1", "password": "do-not-store"}),
+            json!({"tableId": "table-1", "execute": true}),
+            json!({"tableId": "table-1", "refresh": true}),
+        ] {
+            assert!(project_tool_request_to_application_command_envelope(
+                "statsplayground_data_link_get", Some(arguments.as_object().unwrap().clone())
+            ).is_err());
+        }
+    }
+
+    #[test]
+    fn catalog_contains_exactly_thirty_unique_statsplayground_tools() {
         let catalog = tool_catalog();
         let names: BTreeSet<_> = catalog.iter().map(|entry| entry.name.as_str()).collect();
-        assert_eq!(catalog.len(), 28);
-        assert_eq!(names.len(), 28);
+        assert_eq!(catalog.len(), 30);
+        assert_eq!(names.len(), 30);
         assert!(names
             .iter()
             .all(|name| name.starts_with("statsplayground_")));

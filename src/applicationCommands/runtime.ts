@@ -517,6 +517,7 @@ class Runtime<TRegistry extends CommandRegistryShape> implements ApplicationComm
 
       const runtimeContext: CommandExecutionContext = {
         requestId: request.requestId,
+        expectedProjectRevision: request.control.expectedProjectRevision,
         signal: request.controller.signal,
         reportProgress: (progress) => {
           if (request.controller.signal.aborted && !request.committed) {

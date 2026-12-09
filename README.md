@@ -9,6 +9,30 @@ Read [AGENTS.md](AGENTS.md) and the [development workflow](docs/standards/develo
 before contributing with an AI coding client. Tasks can start from a GitHub issue
 or an Azure DevOps work item.
 
+## PostgreSQL DataLink SQL
+
+The DataLink workspace keeps the source browser and original column/filter/join
+builder available alongside a custom SQL editor. **Show generated SQL** displays
+the connector's source statement and typed bound parameters. The separately
+labelled preview wrapper adds a bound fetch limit: at most 100 displayed rows
+plus one row used only to detect truncation. This wrapper is never saved as the
+source query.
+
+Enable **Use custom SQL** to edit or paste one result-producing PostgreSQL query.
+Use numbered placeholders (`$1`, `$2`, ...) and define each parameter as `text`,
+`int8`, `float8`, or `bool`; values are strings (preserving 64-bit integers) or
+typed `NULL`. Validation rejects multiple statements, mutating CTEs, `SELECT INTO`,
+locking clauses, mismatched placeholders and invalid parameter values.
+**Validate SQL**, editing and saving do not execute the query. Preview/import are
+separate explicit actions; edits invalidate the previous preview.
+
+Saved DataLinks retain their builder selection and versioned custom query in
+the native project. Workspace drafts can retain incomplete SQL. Legacy
+single-object and builder-only definitions remain supported. PostgreSQL
+connections use read-only transactions, a 30-second statement timeout and a
+5-second lock timeout. Use a least-privilege read-only database account; these
+controls are not a sandbox for untrusted server-side functions or extensions.
+
 ## DataLink diagnostics
 
 StatsPlayground writes DataLink diagnostic events to `~/.statsplayground/datalink.log`

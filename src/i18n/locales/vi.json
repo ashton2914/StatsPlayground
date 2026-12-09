@@ -1,4 +1,22 @@
 {
+  "postgresSql": {
+    "title": "Truy vấn PostgreSQL",
+    "showGenerated": "Hiển thị SQL đã tạo",
+    "generated": "SQL PostgreSQL đã tạo",
+    "parameters": "Tham số liên kết (theo thứ tự vị trí)",
+    "previewWrapper": "Truy vấn bọc chỉ dành cho xem trước",
+    "previewLimit": "Xem trước tối đa {{limit}} hàng. ${{parameter}} là giới hạn int8 được liên kết bằng {{fetch}} (thêm một hàng để phát hiện cắt bớt), không lưu trong truy vấn nguồn.",
+    "useCustom": "Dùng SQL tùy chỉnh",
+    "sql": "PostgreSQL SQL",
+    "editNote": "Chỉ một truy vấn chỉ đọc. Dùng $1, $2, … với tham số có kiểu bên dưới. Chỉnh sửa, xác thực và lưu không thực thi truy vấn. Lựa chọn trình tạo ban đầu được giữ lại.",
+    "parameterType": "Kiểu tham số {{index}}",
+    "parameterValue": "Giá trị tham số {{index}}",
+    "removeParameter": "Xóa tham số {{index}}",
+    "addParameter": "Thêm tham số",
+    "validate": "Xác thực SQL",
+    "valid": "SQL hợp lệ. Không thực thi truy vấn.",
+    "validationFailed": "Xác thực SQL thất bại."
+  },
   "postgresJoins": {
     "title": "Nối bảng",
     "add": "Thêm phép nối",
