@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 
 import i18n from "../src/i18n";
 import { PostgresDataLinkDialog, type OpenSavedDataLink } from "../src/components/dataLink/PostgresDataLinkDialog";
+import { createDataLinkDraft } from "../src/utils/dataLinkDrafts";
 import { dataLinkService } from "../src/services/dataLinkService";
 
-export function DataLinkHarness({ language = "en", saved, wide = false }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean }) {
+export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean }) {
+  const [draft, setDraft] = useState(() => createDataLinkDraft("test-draft"));
   const [ready, setReady] = useState(false);
   const [importedSelection, setImportedSelection] = useState("");
   const [request, setRequest] = useState("");
@@ -13,7 +15,6 @@ export function DataLinkHarness({ language = "en", saved, wide = false }: { lang
 
   useEffect(() => {
     const previousLanguage = i18n.resolvedLanguage ?? i18n.language;
-    const previousTestConnection = dataLinkService.testServerConnection;
     const previousListObjects = dataLinkService.listServerObjects;
     const previousGetSchema = dataLinkService.getServerSchema;
     const previousPreviewObject = dataLinkService.previewServerObject;
@@ -26,13 +27,13 @@ export function DataLinkHarness({ language = "en", saved, wide = false }: { lang
       return { status: "completed", imported: [], skipped: [], failedTable: null, error: null, totalRowsWritten: 1 };
     };
 
-    dataLinkService.testServerConnection = async () => { setConnectionCalls((count) => count + 1); };
-    dataLinkService.listServerObjects = async () => [{
-      catalog: "sales",
-      schema: "public",
-      name: "orders",
-      objectType: "table",
-    }];
+    dataLinkService.listServerObjects = async () => {
+      setConnectionCalls((count) => count + 1);
+      return [
+        { catalog: "sales", schema: "public", name: "orders", objectType: "table" },
+        { catalog: "sales", schema: "reporting", name: "customers", objectType: "table" },
+      ];
+    };
     const columns = Array.from({ length: wide ? 24 : 1 }, (_, index) => ({
       name: index === 0 ? "order_id" : `Measurement channel ${index} (mAh)`,
       sourceType: "INTEGER",
@@ -55,7 +56,6 @@ export function DataLinkHarness({ language = "en", saved, wide = false }: { lang
 
     return () => {
       active = false;
-      dataLinkService.testServerConnection = previousTestConnection;
       dataLinkService.listServerObjects = previousListObjects;
       dataLinkService.getServerSchema = previousGetSchema;
       dataLinkService.previewServerObject = previousPreviewObject;
@@ -69,9 +69,13 @@ export function DataLinkHarness({ language = "en", saved, wide = false }: { lang
   return (
     <>
     <output aria-label="Imported selection">{importedSelection}</output>
-    <output aria-label="Connection test calls">{connectionCalls}</output>
+    <output aria-label="Connection calls">{connectionCalls}</output>
     <output aria-label="Import request">{request}</output>
+    {workspace && <button onClick={() => setClosed(!closed)}>Switch workspace view</button>}
     {!closed && <PostgresDataLinkDialog
+      draft={workspace ? draft : undefined}
+      draftName={workspace ? "DataLink 1" : undefined}
+      onDraftChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       saved={saved}
       existingDatasetNames={saved ? [saved.tableName] : []}
       onClose={() => setClosed(true)}

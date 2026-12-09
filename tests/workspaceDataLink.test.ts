@@ -42,10 +42,10 @@ const requiredLocaleKeys = [
     "close", "importSelected",
   ].map((key) => `serverBatch.${key}`),
   ...[
-    "sessionOnly", "connection", "connected", "notTested", "host", "port", "database",
+    "sessionOnly", "draftTitle", "draftCredentialsNote", "connection", "connected", "notConnected", "host", "port", "database",
     "username", "password", "timeout", "tlsMode", "tlsDisabled", "tlsRequired",
-    "tlsVerifyCa", "tlsVerifyFull", "rootCertificate", "credentialsNote", "test", "testing",
-    "discover", "discovering", "connectPrompt", "discoverPrompt", "readOnly", "snapshotNote",
+    "tlsVerifyCa", "tlsVerifyFull", "rootCertificate", "credentialsNote", "connect", "connecting",
+    "connectPrompt", "noAccessibleObjects", "readOnly", "snapshotNote",
     "importing",
   ].map((key) => `postgresDataLink.${key}`),
   "history.importPostgres",

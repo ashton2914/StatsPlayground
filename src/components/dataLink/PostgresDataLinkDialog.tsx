@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { dataLinkService } from "@/services/dataLinkService";
@@ -17,6 +17,8 @@ import type {
   SourceObjectRef,
 } from "@/types/dataLink";
 
+import { parseDataLinkDraftInteger, type DataLinkDraft, type DataLinkObjectDraft } from "@/utils/dataLinkDrafts";
+
 import "./dataLink.css";
 
 export interface OpenSavedDataLink {
@@ -29,6 +31,9 @@ export interface OpenSavedDataLink {
 }
 
 interface PostgresDataLinkDialogProps {
+  draft?: DataLinkDraft;
+  draftName?: string;
+  onDraftChange?: (patch: Partial<Omit<DataLinkDraft, "id">>) => void;
   persistLinks?: boolean;
   saved?: OpenSavedDataLink;
   readOnly?: boolean;
@@ -57,13 +62,23 @@ function normalizeError(error: unknown): DataLinkError {
   return { category: "query", message: "Database operation could not be completed" };
 }
 
-export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImported, persistLinks, saved, readOnly, onSaveLink }: PostgresDataLinkDialogProps) {
+export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImported, persistLinks, saved, readOnly, onSaveLink, draft, draftName, onDraftChange }: PostgresDataLinkDialogProps) {
   const { t } = useTranslation();
-  const [definition, setDefinition] = useState<ConnectionDefinition>(() => saved?.link.definition ?? createServerConnectionDefinition("postgresql", false));
-  const [credentials, setCredentials] = useState<ConnectionCredentials>({
+  const [sessionDefinition, setDefinition] = useState<ConnectionDefinition>(() => saved?.link.definition ?? createServerConnectionDefinition("postgresql", false));
+  const [sessionCredentials, setCredentials] = useState<ConnectionCredentials>({
     username: saved?.link.username ?? "stats_reader",
     password: "",
   });
+  const definition: ConnectionDefinition = draft ? {
+    ...sessionDefinition,
+    host: draft.host,
+    port: parseDataLinkDraftInteger(draft.port),
+    database: draft.database,
+    tlsMode: draft.tlsMode,
+    tlsRootCertificatePem: draft.rootCertificate.trim() ? draft.rootCertificate : undefined,
+    connectTimeoutSeconds: parseDataLinkDraftInteger(draft.timeout),
+  } : sessionDefinition;
+  const credentials = draft ? { ...sessionCredentials, username: draft.username } : sessionCredentials;
   const [linkName, setLinkName] = useState(saved?.link.name ?? "");
   const connectionChanged = Boolean(saved && (
     JSON.stringify(definition) !== JSON.stringify(saved.link.definition) || credentials.username !== saved.link.username
@@ -76,6 +91,9 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [items, setItems] = useState<ServerImportItem[]>([]);
   const stopRequested = useRef(false);
+  useEffect(() => () => {
+    stopRequested.current = true;
+  }, []);
   const [stopping, setStopping] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const selectedItem = items.find((item) => item.object === selectedObject);
@@ -87,7 +105,18 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const updateItem = (key: string, patch: Partial<ServerImportItem>) => {
     setItems((current) => current.map((item) => item.key === key ? { ...item, ...patch } : item));
   };
-  const [busy, setBusy] = useState<"connection" | "objects" | "preview" | "import" | null>(null);
+  const updateObjectDrafts = (keys: string[], patch: DataLinkObjectDraft) => {
+    if (!draft || readOnly) return;
+    const objects = { ...draft.objects };
+    for (const key of keys) objects[key] = { ...objects[key], ...patch };
+    onDraftChange?.({ objects });
+  };
+
+  const editObject = (key: string, patch: DataLinkObjectDraft) => {
+    updateItem(key, patch);
+    updateObjectDrafts([key], patch);
+  };
+  const [busy, setBusy] = useState<"connection" | "preview" | "import" | null>(null);
   const [error, setError] = useState<DataLinkError | null>(null);
   const formId = useId();
   const fieldErrors = validateServerConnection(definition, credentials);
@@ -105,11 +134,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     </span>;
   };
 
-  const setDefinitionField = <K extends keyof ConnectionDefinition>(
-    key: K,
-    value: ConnectionDefinition[K],
-  ) => {
-    setDefinition((current) => ({ ...current, [key]: value }));
+  const resetConnectionResults = () => {
     setConnected(false);
     setObjects([]);
     setSelectedObject(null);
@@ -118,6 +143,19 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     setItems([]);
     setBatchProgress(null);
     setError(null);
+  };
+
+  const updateDraft = (patch: Partial<Omit<DataLinkDraft, "id">>) => {
+    onDraftChange?.(patch);
+    resetConnectionResults();
+  };
+
+  const setDefinitionField = <K extends keyof ConnectionDefinition>(
+    key: K,
+    value: ConnectionDefinition[K],
+  ) => {
+    setDefinition((current) => ({ ...current, [key]: value }));
+    resetConnectionResults();
   };
 
   const setCredentialField = <K extends keyof ConnectionCredentials>(
@@ -125,47 +163,24 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     value: ConnectionCredentials[K],
   ) => {
     setCredentials((current) => ({ ...current, [key]: value }));
-    setConnected(false);
-    setObjects([]);
-    setSelectedObject(null);
-    setColumns([]);
-    setPreview(null);
-    setItems([]);
-    setBatchProgress(null);
-    setError(null);
+    resetConnectionResults();
   };
 
-  const testConnection = async () => {
+  const connect = async () => {
     if (isBusy || hasFieldErrors) return;
+    resetConnectionResults();
     setBusy("connection");
-    setError(null);
-    try {
-      await dataLinkService.testServerConnection(definition, credentials);
-      setConnected(true);
-    } catch (connectionError) {
-      setConnected(false);
-      setError(normalizeError(connectionError));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const discoverObjects = async () => {
-    setBusy("objects");
-    setError(null);
     try {
       const discovered = await dataLinkService.listServerObjects(definition, credentials);
       setObjects(discovered);
-      const nextItems = createServerImportItems(discovered, existingDatasetNames);
+      setConnected(true);
+      const nextItems = createServerImportItems(discovered, existingDatasetNames)
+        .map((item) => ({ ...item, ...draft?.objects?.[item.key] }));
       const original = saved && nextItems.find(({ object }) =>
         object.catalog === saved.link.object.catalog && object.schema === saved.link.object.schema && object.name === saved.link.object.name
       );
       if (original) original.selection = saved.link.object.selection;
       setItems(nextItems);
-      setBatchProgress(null);
-      setSelectedObject(null);
-      setPreview(null);
-      setColumns([]);
       if (discovered.length > 0) await selectObject(original?.object ?? discovered[0]);
     } catch (discoveryError) {
       setError(normalizeError(discoveryError));
@@ -193,7 +208,8 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const awaitingPreview = pendingItems.some((item) => !item.previewed);
   const updateSelection = (next: PostgresSelection) => {
     if (!selectedItem) return;
-    updateItem(selectedItem.key, { selection: next, previewed: false });
+    editObject(selectedItem.key, { selection: next });
+    updateItem(selectedItem.key, { previewed: false });
     setPreview(null);
   };
 
@@ -328,160 +344,245 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     </div>
   );
 
-  return (
-    <div className="sp-dialog-overlay datalink-overlay" onMouseDown={isBusy ? undefined : onClose}>
-      <div className="sp-dialog datalink-dialog postgres-datalink-dialog" onMouseDown={(event) => event.stopPropagation()}>
+  const connectionPanel = (
+    <>
+      <section className="postgres-connection-panel" aria-label={t("postgresDataLink.connection", { defaultValue: "Connection" })}>
+        <div className="datalink-section-title">
+          {t("postgresDataLink.connection", { defaultValue: "Connection" })}
+          <span className={connected ? "is-connected" : ""}>{connected
+            ? t("postgresDataLink.connected", { defaultValue: "Connected" })
+            : t("postgresDataLink.notConnected")}</span>
+        </div>
+        {saved && (
+          <label>
+            {t("postgresDataLink.linkName", { defaultValue: "DataLink name" })}
+            <input value={linkName} disabled={isBusy || readOnly} onChange={(event) => setLinkName(event.target.value)} />
+          </label>
+        )}
+        <div className="postgres-connection-grid">
+          <label>
+            <span id={`${formId}-host-label`}>{t("postgresDataLink.host", { defaultValue: "Host" })}</span>
+            <input {...fieldProps("host")} value={definition.host} onChange={(event) => draft ? updateDraft({ host: event.target.value }) : setDefinitionField("host", event.target.value)} disabled={isBusy || readOnly} />
+            {fieldHint("host")}
+          </label>
+          <label>
+            <span id={`${formId}-port-label`}>{t("postgresDataLink.port", { defaultValue: "Port" })}</span>
+            <input {...fieldProps("port")} type={draft ? "text" : "number"} inputMode={draft ? "numeric" : undefined} min={1} max={65535} step={1} value={draft?.port ?? definition.port} onChange={(event) => draft ? updateDraft({ port: event.target.value }) : setDefinitionField("port", Number(event.target.value))} disabled={isBusy || readOnly} />
+            {fieldHint("port")}
+          </label>
+          <label>
+            <span id={`${formId}-database-label`}>{t("postgresDataLink.database", { defaultValue: "Database" })}</span>
+            <input {...fieldProps("database")} value={definition.database} onChange={(event) => draft ? updateDraft({ database: event.target.value }) : setDefinitionField("database", event.target.value)} disabled={isBusy || readOnly} />
+            {fieldHint("database")}
+          </label>
+          <label>
+            <span id={`${formId}-username-label`}>{t("postgresDataLink.username", { defaultValue: "Username" })}</span>
+            <input {...fieldProps("username")} value={credentials.username} autoComplete="username" onChange={(event) => draft ? updateDraft({ username: event.target.value }) : setCredentialField("username", event.target.value)} disabled={isBusy || readOnly} />
+            {fieldHint("username")}
+          </label>
+          <label className="postgres-password-field">
+            <span id={`${formId}-password-label`}>{t("postgresDataLink.password", { defaultValue: "Password" })}</span>
+            <input {...fieldProps("password")} type="password" value={credentials.password} autoComplete="current-password" onChange={(event) => setCredentialField("password", event.target.value)} disabled={isBusy} />
+            {fieldHint("password")}
+          </label>
+          <label>
+            <span id={`${formId}-connectTimeoutSeconds-label`}>{t("postgresDataLink.timeout", { defaultValue: "Timeout (seconds)" })}</span>
+            <input {...fieldProps("connectTimeoutSeconds")} type={draft ? "text" : "number"} inputMode={draft ? "numeric" : undefined} min={1} max={300} step={1} value={draft?.timeout ?? definition.connectTimeoutSeconds} onChange={(event) => draft ? updateDraft({ timeout: event.target.value }) : setDefinitionField("connectTimeoutSeconds", Number(event.target.value))} disabled={isBusy || readOnly} />
+            {fieldHint("connectTimeoutSeconds")}
+          </label>
+          <label>
+            <span>{t("postgresDataLink.tlsMode", { defaultValue: "TLS mode" })}</span>
+            <select value={definition.tlsMode} onChange={(event) => draft ? updateDraft({ tlsMode: event.target.value as ConnectionDefinition["tlsMode"] }) : setDefinitionField("tlsMode", event.target.value as ConnectionDefinition["tlsMode"])} disabled={isBusy || readOnly}>
+              <option value="disabled">{t("postgresDataLink.tlsDisabled", { defaultValue: "Disabled" })}</option>
+              <option value="required">{t("postgresDataLink.tlsRequired", { defaultValue: "Required" })}</option>
+              <option value="verifyCa">{t("postgresDataLink.tlsVerifyCa", { defaultValue: "Verify CA" })}</option>
+              <option value="verifyFull">{t("postgresDataLink.tlsVerifyFull", { defaultValue: "Verify full" })}</option>
+            </select>
+          </label>
+          {(definition.tlsMode === "verifyCa" || definition.tlsMode === "verifyFull") && (
+            <label className="postgres-ca-field">
+              <span>{t("postgresDataLink.rootCertificate", { defaultValue: "Root CA certificates (PEM, optional)" })}</span>
+              <textarea
+                value={draft?.rootCertificate ?? definition.tlsRootCertificatePem ?? ""}
+                onChange={(event) => draft ? updateDraft({ rootCertificate: event.target.value }) : setDefinitionField("tlsRootCertificatePem", event.target.value.trim() ? event.target.value : undefined)}
+                disabled={isBusy || readOnly}
+                rows={3}
+                maxLength={262144}
+                spellCheck={false}
+                autoCapitalize="off"
+              />
+            </label>
+          )}
+        </div>
+        <div className="postgres-connection-actions">
+          <span><i className="fa-solid fa-shield-halved" aria-hidden="true" /> {draft ? t("postgresDataLink.draftCredentialsNote") : t("postgresDataLink.credentialsNote", { defaultValue: "Password is discarded when this dialog closes" })}</span>
+          <button className="btn-primary" onClick={() => void connect()} disabled={isBusy || hasFieldErrors}>
+            {busy === "connection" ? t("postgresDataLink.connecting") : t("postgresDataLink.connect")}
+          </button>
+        </div>
+      </section>
+
+      {error && (
+        <div className="datalink-error postgres-error" role="alert">
+          <strong>{error.category}</strong>
+          <span>{error.message}</span>
+        </div>
+      )}
+    </>
+  );
+
+  const selectionPanel = selectedItem && columns.length > 0 && (
+    <fieldset className="postgres-selection" disabled={isBusy || selectedItem.status === "completed"}>
+      <legend>{t("postgresDataLink.selectColumns", { defaultValue: "Columns to import" })}</legend>
+      <button type="button" className="btn-text"
+        onClick={() => updateSelection({ ...selection, columns: columns.map(({ name }) => name) })}>
+        {t("postgresDataLink.selectAllColumns", { defaultValue: "Select all columns" })}
+      </button>
+      <button type="button" className="btn-text"
+        onClick={() => updateSelection({ ...selection, columns: [] })}>
+        {t("postgresDataLink.clearColumns", { defaultValue: "Clear column selection" })}
+      </button>
+      <div className="postgres-selection-columns">
+        {columns.map((column) => (
+          <label key={column.name}>
+            <input type="checkbox" checked={selection.columns.includes(column.name)}
+              onChange={(event) => {
+                const names = new Set(selection.columns);
+                if (event.target.checked) names.add(column.name);
+                else names.delete(column.name);
+                updateSelection({ ...selection, columns: columns.map(({ name }) => name).filter((name) => names.has(name)) });
+              }} />
+            {column.name}
+          </label>
+        ))}
+      </div>
+      {selection.filters.map((filter, index) => {
+        const changeFilter = (next: typeof filter) => updateSelection({
+          ...selection, filters: selection.filters.map((current, i) => i === index ? next : current),
+        });
+        return (
+          <div className="postgres-connection-grid" key={index}>
+            <select aria-label={t("postgresDataLink.filterColumn", { defaultValue: "Filter column" })} value={filter.column}
+              onChange={(event) => changeFilter({ ...filter, column: event.target.value })}>
+              {columns.map(({ name }) => <option key={name}>{name}</option>)}
+            </select>
+            <select aria-label={t("postgresDataLink.filterOperator", { defaultValue: "Comparison" })} value={filter.operator}
+              onChange={(event) => changeFilter({ ...filter, operator: event.target.value as typeof filter.operator })}>
+              <option value="equals">=</option>
+              <option value="atLeast">≥</option>
+              <option value="atMost">≤</option>
+            </select>
+            <input aria-label={t("postgresDataLink.filterValue", { defaultValue: "Filter value" })} value={filter.value}
+              onChange={(event) => changeFilter({ ...filter, value: event.target.value })} />
+            <button type="button" onClick={() => updateSelection({ ...selection, filters: selection.filters.filter((_, i) => i !== index) })}>
+              {t("common.remove", { defaultValue: "Remove" })}
+            </button>
+          </div>
+        );
+      })}
+      <button type="button" className="btn-text"
+        onClick={() => updateSelection({ ...selection, filters: [...selection.filters, { column: columns[0].name, operator: "equals", value: "" }] })}>
+        {t("postgresDataLink.addFilter", { defaultValue: "Add filter" })}
+      </button>
+      <button type="button" className="btn-primary" disabled={selection.columns.length === 0} onClick={() => void refreshPreview()}>
+        {t("postgresDataLink.previewSelection", { defaultValue: "Preview selected data" })}
+      </button>
+    </fieldset>
+  );
+
+  const targetNameField = (
+    <label className="datalink-target-name">
+      <span>{t("dataLink.targetName", { defaultValue: "Target dataset name" })}</span>
+      <input
+        value={selectedItem?.targetName ?? ""}
+        onChange={(event) => { if (selectedItem) editObject(selectedItem.key, { targetName: event.target.value }); }}
+        disabled={isBusy || selectedItem?.status === "completed"}
+      />
+    </label>
+  );
+
+  const sourceList = (
+    <section className="postgres-source-list" aria-label={t("dataLink.objects")}>
+      <div className="datalink-section-title">
+        {t("dataLink.objects", { defaultValue: "Objects" })}
+        <span>{objects.length}</span>
+      </div>
+      {items.length > 0 && (
+        <label className="server-batch-select-all">
+          <input type="checkbox"
+            checked={items.some((item) => item.status !== "completed") && items.filter((item) => item.status !== "completed").every((item) => item.selected)}
+            ref={(element) => { if (element) element.indeterminate = pendingItems.length > 0 && pendingItems.length < items.filter((item) => item.status !== "completed").length; }}
+            disabled={isBusy || items.every((item) => item.status === "completed")}
+            onChange={(event) => {
+              const selected = event.target.checked;
+              updateObjectDrafts(items.filter((item) => item.status !== "completed").map((item) => item.key), { selected });
+              setItems((current) => current.map((item) => item.status === "completed" ? item : { ...item, selected }));
+            }}
+          />
+          {t("serverBatch.selectAll", { defaultValue: "Select all" })}
+          <span>{pendingItems.length}/{items.length}</span>
+        </label>
+      )}
+      {objects.length === 0 ? (
+        <div className="datalink-state">{connected
+          ? t("postgresDataLink.noAccessibleObjects")
+          : t("postgresDataLink.connectPrompt")}</div>
+      ) : items.map((item) => {
+        const { object, key } = item;
+        const isActive = selectedObject?.catalog === object.catalog
+          && selectedObject?.schema === object.schema
+          && selectedObject?.name === object.name;
+        return (
+          <div key={key} className={`datalink-object postgres-object server-batch-object${isActive ? " active" : ""}`}>
+            <input type="checkbox" checked={item.selected} disabled={isBusy || item.status === "completed"}
+              aria-label={t("serverBatch.selectObject", { name: object.name, defaultValue: "Select {{name}}" })}
+              onChange={(event) => editObject(key, { selected: event.target.checked })} />
+            <i className={`fa-solid ${object.objectType === "view" ? "fa-eye" : "fa-table"}`} aria-hidden="true" />
+            <button className="datalink-object-preview" onClick={() => void selectObject(object)} disabled={isBusy}>
+              <span>{object.name}</span>
+              <small>{object.schema}</small>
+            </button>
+            <div className="server-batch-result" role="status">
+              {item.status !== "pending" && <span>{t(`serverBatch.${item.status}`, { defaultValue: item.status })}{item.rows !== undefined ? ` · ${item.rows.toLocaleString()}` : ""}</span>}
+              {item.message && <small className="server-batch-failure">{item.message}</small>}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+
+  const content = (
+    <section
+      className={draft ? "datalink-workspace" : "sp-dialog datalink-dialog postgres-datalink-dialog"}
+      aria-labelledby={`${formId}-heading`}
+      onMouseDown={draft ? undefined : (event) => event.stopPropagation()}
+    >
         <header className="datalink-header">
           <div>
-            <h2>{saved ? saved.link.name : "DataLink"}</h2>
+            <h2 id={`${formId}-heading`}>{saved ? saved.link.name : draftName ?? "DataLink"}</h2>
             <p>{connected
               ? `${definition.host}:${definition.port} / ${definition.database}`
-              : t("postgresDataLink.sessionOnly", { defaultValue: "Credentials remain in this dialog only" })}</p>
+              : draft ? null : t("postgresDataLink.sessionOnly", { defaultValue: "Credentials remain in this dialog only" })}</p>
           </div>
           <span>PostgreSQL</span>
-          <button className="datalink-close" onClick={onClose} title={t("common.cancel")} aria-label={t("common.cancel")} disabled={isBusy}>
+          {!draft && <button className="datalink-close" onClick={onClose} title={t("common.cancel")} aria-label={t("common.cancel")} disabled={isBusy}>
             <i className="fa-solid fa-xmark" aria-hidden="true" />
-          </button>
+          </button>}
         </header>
 
         <div className="postgres-datalink-body">
-          <section className="postgres-connection-panel" aria-label={t("postgresDataLink.connection", { defaultValue: "Connection" })}>
-            <div className="datalink-section-title">
-              {t("postgresDataLink.connection", { defaultValue: "Connection" })}
-              <span className={connected ? "is-connected" : ""}>{connected
-                ? t("postgresDataLink.connected", { defaultValue: "Connected" })
-                : t("postgresDataLink.notTested", { defaultValue: "Not tested" })}</span>
-            </div>
-            {saved && (
-              <label>
-                {t("postgresDataLink.linkName", { defaultValue: "DataLink name" })}
-                <input value={linkName} disabled={isBusy || readOnly} onChange={(event) => setLinkName(event.target.value)} />
-              </label>
-            )}
-            <div className="postgres-connection-grid">
-              <label>
-                <span id={`${formId}-host-label`}>{t("postgresDataLink.host", { defaultValue: "Host" })}</span>
-                <input {...fieldProps("host")} value={definition.host} onChange={(event) => setDefinitionField("host", event.target.value)} disabled={isBusy} />
-                {fieldHint("host")}
-              </label>
-              <label>
-                <span id={`${formId}-port-label`}>{t("postgresDataLink.port", { defaultValue: "Port" })}</span>
-                <input {...fieldProps("port")} type="number" min={1} max={65535} step={1} value={definition.port} onChange={(event) => setDefinitionField("port", Number(event.target.value))} disabled={isBusy} />
-                {fieldHint("port")}
-              </label>
-              <label>
-                <span id={`${formId}-database-label`}>{t("postgresDataLink.database", { defaultValue: "Database" })}</span>
-                <input {...fieldProps("database")} value={definition.database} onChange={(event) => setDefinitionField("database", event.target.value)} disabled={isBusy} />
-                {fieldHint("database")}
-              </label>
-              <label>
-                <span id={`${formId}-username-label`}>{t("postgresDataLink.username", { defaultValue: "Username" })}</span>
-                <input {...fieldProps("username")} value={credentials.username} autoComplete="username" onChange={(event) => setCredentialField("username", event.target.value)} disabled={isBusy} />
-                {fieldHint("username")}
-              </label>
-              <label className="postgres-password-field">
-                <span id={`${formId}-password-label`}>{t("postgresDataLink.password", { defaultValue: "Password" })}</span>
-                <input {...fieldProps("password")} type="password" value={credentials.password} autoComplete="current-password" onChange={(event) => setCredentialField("password", event.target.value)} disabled={isBusy} />
-                {fieldHint("password")}
-              </label>
-              <label>
-                <span id={`${formId}-connectTimeoutSeconds-label`}>{t("postgresDataLink.timeout", { defaultValue: "Timeout (seconds)" })}</span>
-                <input {...fieldProps("connectTimeoutSeconds")} type="number" min={1} max={300} step={1} value={definition.connectTimeoutSeconds} onChange={(event) => setDefinitionField("connectTimeoutSeconds", Number(event.target.value))} disabled={isBusy} />
-                {fieldHint("connectTimeoutSeconds")}
-              </label>
-              <label>
-                <span>{t("postgresDataLink.tlsMode", { defaultValue: "TLS mode" })}</span>
-                <select value={definition.tlsMode} onChange={(event) => setDefinitionField("tlsMode", event.target.value as ConnectionDefinition["tlsMode"])} disabled={isBusy}>
-                  <option value="disabled">{t("postgresDataLink.tlsDisabled", { defaultValue: "Disabled" })}</option>
-                  <option value="required">{t("postgresDataLink.tlsRequired", { defaultValue: "Required" })}</option>
-                  <option value="verifyCa">{t("postgresDataLink.tlsVerifyCa", { defaultValue: "Verify CA" })}</option>
-                  <option value="verifyFull">{t("postgresDataLink.tlsVerifyFull", { defaultValue: "Verify full" })}</option>
-                </select>
-              </label>
-              {(definition.tlsMode === "verifyCa" || definition.tlsMode === "verifyFull") && (
-                <label className="postgres-ca-field">
-                  <span>{t("postgresDataLink.rootCertificate", { defaultValue: "Root CA certificates (PEM, optional)" })}</span>
-                  <textarea
-                    value={definition.tlsRootCertificatePem ?? ""}
-                    onChange={(event) => setDefinitionField("tlsRootCertificatePem", event.target.value.trim() ? event.target.value : undefined)}
-                    disabled={isBusy}
-                    rows={3}
-                    maxLength={262144}
-                    spellCheck={false}
-                    autoCapitalize="off"
-                  />
-                </label>
-              )}
-            </div>
-            <div className="postgres-connection-actions">
-              <span><i className="fa-solid fa-shield-halved" aria-hidden="true" /> {t("postgresDataLink.credentialsNote", { defaultValue: "Password is discarded when this dialog closes" })}</span>
-              <button className="btn-text" onClick={() => void testConnection()} disabled={isBusy || hasFieldErrors}>
-                {busy === "connection"
-                  ? t("postgresDataLink.testing", { defaultValue: "Testing..." })
-                  : t("postgresDataLink.test", { defaultValue: "Test connection" })}
-              </button>
-              <button className="btn-primary" onClick={() => void discoverObjects()} disabled={isBusy || !connected}>
-                {busy === "objects"
-                  ? t("postgresDataLink.discovering", { defaultValue: "Discovering..." })
-                  : t("postgresDataLink.discover", { defaultValue: "Discover objects" })}
-              </button>
-            </div>
-          </section>
-
-          {error && (
-            <div className="datalink-error postgres-error" role="alert">
-              <strong>{error.category}</strong>
-              <span>{error.message}</span>
-            </div>
-          )}
-
+          {!draft && connectionPanel}
           <div className="datalink-content postgres-browser">
             <aside className="datalink-objects">
-              <div className="datalink-section-title">
-                {t("dataLink.objects", { defaultValue: "Objects" })}
-                <span>{objects.length}</span>
-              </div>
-              {items.length > 0 && (
-                <label className="server-batch-select-all">
-                  <input type="checkbox"
-                    checked={items.some((item) => item.status !== "completed") && items.filter((item) => item.status !== "completed").every((item) => item.selected)}
-                    ref={(element) => { if (element) element.indeterminate = pendingItems.length > 0 && pendingItems.length < items.filter((item) => item.status !== "completed").length; }}
-                    disabled={isBusy || items.every((item) => item.status === "completed")}
-                    onChange={(event) => setItems((current) => current.map((item) => item.status === "completed" ? item : { ...item, selected: event.target.checked }))}
-                  />
-                  {t("serverBatch.selectAll", { defaultValue: "Select all" })}
-                  <span>{pendingItems.length}/{items.length}</span>
-                </label>
-              )}
-              {objects.length === 0 ? (
-                <div className="datalink-state">{connected
-                  ? t("postgresDataLink.discoverPrompt", { defaultValue: "Discover accessible tables and views" })
-                  : t("postgresDataLink.connectPrompt", { defaultValue: "Test the connection first" })}</div>
-              ) : items.map((item) => {
-                const { object, key } = item;
-                const isActive = selectedObject?.catalog === object.catalog
-                  && selectedObject?.schema === object.schema
-                  && selectedObject?.name === object.name;
-                return (
-                  <div key={key} className={`datalink-object postgres-object server-batch-object${isActive ? " active" : ""}`}>
-                    <input type="checkbox" checked={item.selected} disabled={isBusy || item.status === "completed"}
-                      aria-label={t("serverBatch.selectObject", { name: object.name, defaultValue: "Select {{name}}" })}
-                      onChange={(event) => updateItem(key, { selected: event.target.checked })} />
-                    <i className={`fa-solid ${object.objectType === "view" ? "fa-eye" : "fa-table"}`} aria-hidden="true" />
-                    <button className="datalink-object-preview" onClick={() => void selectObject(object)} disabled={isBusy}>
-                      <span>{object.name}</span>
-                      <small>{object.schema}</small>
-                    </button>
-                    <div className="server-batch-result" role="status">
-                      {item.status !== "pending" && <span>{t(`serverBatch.${item.status}`, { defaultValue: item.status })}{item.rows !== undefined ? ` · ${item.rows.toLocaleString()}` : ""}</span>}
-                      {item.message && <small className="server-batch-failure">{item.message}</small>}
-                    </div>
-                  </div>
-                );
-              })}
+              {draft && connectionPanel}
+              {!draft && sourceList}
+              {draft && selectionPanel}
+              {draft && preview && targetNameField}
             </aside>
 
             <main className="datalink-preview">
+              {draft && sourceList}
               {saved && !selectedItem && (
                 <section>
                   <strong>{saved.link.object.schema}.{saved.link.object.name}</strong>
@@ -491,64 +592,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
                   ))}
                 </section>
               )}
-              {selectedItem && columns.length > 0 && (
-                <fieldset className="postgres-selection" disabled={isBusy || selectedItem.status === "completed"}>
-                  <legend>{t("postgresDataLink.selectColumns", { defaultValue: "Columns to import" })}</legend>
-                  <button type="button" className="btn-text"
-                    onClick={() => updateSelection({ ...selection, columns: columns.map(({ name }) => name) })}>
-                    {t("postgresDataLink.selectAllColumns", { defaultValue: "Select all columns" })}
-                  </button>
-                  <button type="button" className="btn-text"
-                    onClick={() => updateSelection({ ...selection, columns: [] })}>
-                    {t("postgresDataLink.clearColumns", { defaultValue: "Clear column selection" })}
-                  </button>
-                  <div className="postgres-selection-columns">
-                    {columns.map((column) => (
-                      <label key={column.name}>
-                        <input type="checkbox" checked={selection.columns.includes(column.name)}
-                          onChange={(event) => {
-                            const names = new Set(selection.columns);
-                            if (event.target.checked) names.add(column.name);
-                            else names.delete(column.name);
-                            updateSelection({ ...selection, columns: columns.map(({ name }) => name).filter((name) => names.has(name)) });
-                          }} />
-                        {column.name}
-                      </label>
-                    ))}
-                  </div>
-                  {selection.filters.map((filter, index) => {
-                    const changeFilter = (next: typeof filter) => updateSelection({
-                      ...selection, filters: selection.filters.map((current, i) => i === index ? next : current),
-                    });
-                    return (
-                      <div className="postgres-connection-grid" key={index}>
-                        <select aria-label={t("postgresDataLink.filterColumn", { defaultValue: "Filter column" })} value={filter.column}
-                          onChange={(event) => changeFilter({ ...filter, column: event.target.value })}>
-                          {columns.map(({ name }) => <option key={name}>{name}</option>)}
-                        </select>
-                        <select aria-label={t("postgresDataLink.filterOperator", { defaultValue: "Comparison" })} value={filter.operator}
-                          onChange={(event) => changeFilter({ ...filter, operator: event.target.value as typeof filter.operator })}>
-                          <option value="equals">=</option>
-                          <option value="atLeast">≥</option>
-                          <option value="atMost">≤</option>
-                        </select>
-                        <input aria-label={t("postgresDataLink.filterValue", { defaultValue: "Filter value" })} value={filter.value}
-                          onChange={(event) => changeFilter({ ...filter, value: event.target.value })} />
-                        <button type="button" onClick={() => updateSelection({ ...selection, filters: selection.filters.filter((_, i) => i !== index) })}>
-                          {t("common.remove", { defaultValue: "Remove" })}
-                        </button>
-                      </div>
-                    );
-                  })}
-                  <button type="button" className="btn-text"
-                    onClick={() => updateSelection({ ...selection, filters: [...selection.filters, { column: columns[0].name, operator: "equals", value: "" }] })}>
-                    {t("postgresDataLink.addFilter", { defaultValue: "Add filter" })}
-                  </button>
-                  <button type="button" className="btn-primary" disabled={selection.columns.length === 0} onClick={() => void refreshPreview()}>
-                    {t("postgresDataLink.previewSelection", { defaultValue: "Preview selected data" })}
-                  </button>
-                </fieldset>
-              )}
+              {!draft && selectionPanel}
               {busy === "preview" ? (
                 <div className="datalink-state">{t("dataLink.loadingPreview", { defaultValue: "Loading preview..." })}</div>
               ) : preview ? (
@@ -560,14 +604,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
                     </div>
                     {preview.truncated && <span>{t("dataLink.limited", { defaultValue: "Limited to 100 rows" })}</span>}
                   </div>
-                  <label className="datalink-target-name">
-                    <span>{t("dataLink.targetName", { defaultValue: "Target dataset name" })}</span>
-                    <input
-                      value={selectedItem?.targetName ?? ""}
-                      onChange={(event) => { if (selectedItem) updateItem(selectedItem.key, { targetName: event.target.value }); }}
-                      disabled={isBusy || selectedItem?.status === "completed"}
-                    />
-                  </label>
+                  {!draft && targetNameField}
                   <div className="datalink-table-wrap">
                     <table className="datalink-table">
                       <thead><tr>{preview.columns.map((column) => <th key={column.name}>{column.name}</th>)}</tr></thead>
@@ -579,7 +616,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
                     </table>
                   </div>
                 </>
-              ) : (
+              ) : (!draft || selectedItem) && (
                 <div className="datalink-state">{t("dataLink.selectObject", { defaultValue: "Choose columns and filters, then preview the data" })}</div>
               )}
             </main>
@@ -592,7 +629,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
                   <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                   <input value={item.targetName} disabled={isBusy}
                     aria-label={t("serverBatch.targetFor", { name: item.object.name, defaultValue: "Target name for {{name}}" })}
-                    onChange={(event) => updateItem(item.key, { targetName: event.target.value })} />
+                    onChange={(event) => editObject(item.key, { targetName: event.target.value })} />
                 </label>
               ))}
               {!saved && awaitingPreview && <div role="status">{t("postgresDataLink.previewBeforeImport", { defaultValue: "Preview each selected table before importing." })}</div>}
@@ -610,7 +647,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
               ? t("serverBatch.stopping", { defaultValue: "Finishing current table..." })
               : t("serverBatch.stop", { defaultValue: "Stop after current table" })}
           </button>}
-          <button className="btn-text" onClick={onClose} disabled={isBusy}>{t("serverBatch.close", { defaultValue: "Close" })}</button>
+          {!draft && <button className="btn-text" onClick={onClose} disabled={isBusy}>{t("serverBatch.close", { defaultValue: "Close" })}</button>}
           {saved ? (
             <button className="btn-primary" onClick={() => void saveLink()} disabled={isBusy || readOnly || !linkName.trim() ||
               (selectedItem ? !selectedItem.previewed : connectionChanged)}>
@@ -619,7 +656,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
           ) : <button
             className="btn-primary"
             onClick={() => void importSnapshot()}
-            disabled={isBusy || !connected || pendingItems.length === 0 || nameConflict || awaitingPreview}
+            disabled={isBusy || readOnly || !connected || pendingItems.length === 0 || nameConflict || awaitingPreview}
           >
             <i className="fa-solid fa-file-import" aria-hidden="true" />{" "}
             {busy === "import"
@@ -627,7 +664,11 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
               : t("serverBatch.importSelected", { count: pendingItems.length, defaultValue: "Import selected ({{count}})" })}
           </button>}
         </footer>
-      </div>
+    </section>
+  );
+  return draft ? content : (
+    <div className="sp-dialog-overlay datalink-overlay" onMouseDown={isBusy ? undefined : onClose}>
+      {content}
     </div>
   );
 }

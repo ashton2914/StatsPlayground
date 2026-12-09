@@ -251,7 +251,7 @@ impl<'a> ProjectCatalog<'a> {
             conn.execute("DELETE FROM _project_directory WHERE id=?", [id])?;
         }
         for write in &patch.settings {
-            let allowed = ["lineage", "logicalFolders", "snapshots"].contains(&write.key.as_str())
+            let allowed = ["lineage", "logicalFolders", "snapshots", "dataLinkDrafts"].contains(&write.key.as_str())
                 || ["filter:", "display:", "workflowBinding:", "workflowRun:", "transformBinding:", "datalink:"].iter().any(|prefix| write.key.starts_with(prefix) && write.key.len() > prefix.len());
             if let Some(id) = write.key.strip_prefix("operationHistory:") {
                 if uuid::Uuid::parse_str(id).is_err()
@@ -277,6 +277,16 @@ impl<'a> ProjectCatalog<'a> {
                 }
                 self.engine.get_dataset_meta(id)?;
                 encode(&link)?
+            } else if write.key == "dataLinkDrafts" {
+                let drafts: Vec<DataLinkDraft> = serde_json::from_value(write.value.clone())
+                    .map_err(|_| invalid("project_datalink_drafts_invalid"))?;
+                let mut ids = std::collections::HashSet::new();
+                if drafts.iter().any(|draft| !ids.insert(&draft.id))
+                    || drafts.iter().any(|draft| !matches!(draft.tls_mode.as_str(), "disabled" | "required" | "verifyCa" | "verifyFull"))
+                {
+                    return Err(invalid("project_datalink_drafts_invalid"));
+                }
+                encode(&drafts)?
             } else {
                 encode(&write.value)?
             };
@@ -585,6 +595,35 @@ mod tests {
     }
 
     #[test]
+    fn project_catalog_data_link_drafts_round_trip_incomplete_input() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("datalink.spprj");
+        let db = ProjectDatabase::create(&path, false).unwrap();
+        let key = "dataLinkDrafts";
+        let draft = json!({
+            "id": uuid::Uuid::new_v4(),
+            "host": "db.", "port": "", "database": "", "username": "anal",
+            "tlsMode": "verifyFull", "rootCertificate": "-----BEGIN", "timeout": "1.5",
+            "objects": {}
+        });
+        let patch = |value| ProjectRecordPatch {
+            settings: vec![ProjectSettingWrite { key: key.into(), expected_revision: None, value }],
+            ..Default::default()
+        };
+        let mut with_password = draft.clone();
+        with_password["password"] = json!("must not persist");
+        assert!(commit(&db, "reject-password", &patch(json!([with_password]))).is_err());
+        commit(&db, "save-draft", &patch(json!([draft]))).unwrap();
+        db.shutdown().unwrap();
+
+        let reopened = ProjectDatabase::open(&path, true).unwrap();
+        let record = reopened.with_reader(reopened.epoch(), |engine| {
+            ProjectCatalog::new(engine).get_setting(key)
+        }).unwrap();
+        assert_eq!(record, Some((1, json!([draft]))));
+    }
+
+    #[test]
     fn project_catalog_settings_revisions_and_unknown_schemas_reject() {
         let dir = tempfile::tempdir().unwrap();
         let db = ProjectDatabase::create(&dir.path().join("settings.spprj"), false).unwrap();
@@ -698,4 +737,31 @@ mod tests {
         assert!(commit(&db, "kind", &ProjectRecordPatch { documents: vec![changed], ..Default::default() }).is_err());
         assert_eq!(db.committed_revision().unwrap(), 1);
     }
+}
+
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DataLinkDraft {
+    id: uuid::Uuid,
+    host: String,
+    port: String,
+    database: String,
+    username: String,
+    tls_mode: String,
+    root_certificate: String,
+    timeout: String,
+    #[serde(default)]
+    objects: std::collections::BTreeMap<String, DataLinkObjectDraft>,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DataLinkObjectDraft {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selected: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selection: Option<crate::models::data_link::PostgresSelection>,
 }
