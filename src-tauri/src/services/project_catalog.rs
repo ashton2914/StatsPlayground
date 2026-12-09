@@ -742,7 +742,7 @@ mod tests {
 
 #[derive(serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct DataLinkDraft {
+pub(super) struct DataLinkDraft {
     id: uuid::Uuid,
     host: String,
     port: String,
@@ -753,6 +753,41 @@ struct DataLinkDraft {
     timeout: String,
     #[serde(default)]
     objects: std::collections::BTreeMap<String, DataLinkObjectDraft>,
+}
+
+impl DataLinkDraft {
+    // Older imports have no source ID. Only project an association when the recorded
+    // source, projection, and destination identify a single draft.
+    pub(super) fn match_legacy_import(
+        drafts: &[Self], link: &crate::models::data_link::SavedDataLink, table_name: &str,
+    ) -> Option<String> {
+        let object = &link.object;
+        let definition = &link.definition;
+        let selection = object.selection.as_ref()?;
+        let source_name = format!("PostgreSQL · {}.{}", object.schema.as_deref().unwrap_or("public"), object.name);
+        if definition.connector != crate::models::data_link::ConnectorKind::PostgreSql || link.name != source_name {
+            return None;
+        }
+        let key = serde_json::json!([object.catalog, object.schema, object.name, object.object_type]).to_string();
+        let tls_mode = serde_json::to_value(&definition.tls_mode).ok()?;
+        let mut matches = drafts.iter().filter_map(|draft| {
+            let options = draft.objects.get(&key)?;
+            let target = options.target_name.as_deref().unwrap_or(&object.name);
+            if target.trim() != table_name || options.selection.as_ref() != Some(selection)
+                || draft.host.trim() != definition.host.trim()
+                || draft.port.parse::<u16>().ok() != Some(definition.port)
+                || draft.database.trim() != definition.database.trim()
+                || draft.username.trim() != link.username.trim()
+                || tls_mode.as_str() != Some(draft.tls_mode.as_str())
+                || draft.root_certificate.trim() != definition.tls_root_certificate_pem.as_deref().unwrap_or_default().trim()
+            {
+                return None;
+            }
+            Some(draft.id)
+        });
+        let id = matches.next()?;
+        matches.next().is_none().then(|| id.to_string())
+    }
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]

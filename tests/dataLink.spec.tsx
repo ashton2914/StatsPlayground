@@ -228,7 +228,9 @@ test("only checked columns add objects to the import and switching objects keeps
   await customers.click();
   await expect(column).toBeChecked();
   await component.getByRole("button", { name: "Import selected (1)" }).click();
-  await expect(component.getByLabel("Import request")).toHaveText('{"target":"customers"}');
+  await expect(component.getByLabel("Import request")).toHaveText(
+    '{"target":"customers","options":{"linkName":"PostgreSQL · reporting.customers","sourceDraftId":"test-draft"}}',
+  );
 });
 
 test("preserves legacy object opt-in without queuing a previously unchecked object", async ({ mount }) => {

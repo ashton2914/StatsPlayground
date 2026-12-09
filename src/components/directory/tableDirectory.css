@@ -42,3 +42,73 @@
 .sp-datalink-group + .sp-table-owned {
   margin-inline-start: 31px;
 }
+
+.sp-datalink-tree + .sp-datalink-tree {
+  margin-block-start: 4px;
+}
+
+.sp-datalink-branches {
+  padding-inline-start: 26px;
+}
+
+.sp-datalink-branch {
+  position: relative;
+}
+
+.sp-datalink-branch::before,
+.sp-datalink-branch::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -13px;
+  pointer-events: none;
+}
+
+.sp-datalink-branch::before {
+  inset-block: 0;
+  border-inline-start: 1px solid var(--fg-accent);
+}
+
+.sp-datalink-branch::after {
+  inset-block-start: 14px;
+  width: 13px;
+  border-block-start: 1px solid var(--fg-accent);
+}
+
+.sp-datalink-branch:last-of-type::before {
+  inset-block-end: auto;
+  height: 15px;
+}
+
+.sp-datalink-branch > .sp-table-group {
+  margin: 0;
+}
+
+.sp-datalink-reference {
+  display: flex;
+  align-items: center;
+}
+
+.sp-datalink-reference-button {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 22px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+}
+
+.sp-datalink-import {
+  flex: 0 0 auto;
+  padding: 3px 5px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.sp-datalink-import:disabled {
+  opacity: .5;
+  cursor: default;
+}

@@ -97,6 +97,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     {!closed && <PostgresDataLinkDialog
       draft={workspace ? draft : undefined}
       draftName={workspace ? "DataLink 1" : undefined}
+      persistLinks={workspace}
       onDraftChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       saved={saved}
       existingDatasetNames={saved ? [saved.tableName] : []}

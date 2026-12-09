@@ -335,6 +335,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     try {
       const result = await dataLinkService.importServerSnapshot(definition, credentials, saved.link.object, targetName, {
         linkName: newTable ? targetName : saved.link.name,
+        sourceDraftId: saved.link.sourceDraftId,
         refresh,
       });
       if (result.status !== "completed") throw result.error ?? result.status;
@@ -358,7 +359,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
       await runServerImportBatch(
         pendingItems,
         async (item) => {
-          const summary = await dataLinkService.importServerSnapshot(definition, credentials, { ...item.object, selection: item.selection }, item.targetName, persistLinks ? { linkName: `PostgreSQL · ${item.object.schema ?? "public"}.${item.object.name}` } : undefined);
+          const summary = await dataLinkService.importServerSnapshot(definition, credentials, { ...item.object, selection: item.selection }, item.targetName, persistLinks ? { linkName: `PostgreSQL · ${item.object.schema ?? "public"}.${item.object.name}`, sourceDraftId: draft?.id } : undefined);
           if (summary.status !== "completed") throw summary.error ?? summary.status;
           return summary.totalRowsWritten;
         },

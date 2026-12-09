@@ -471,6 +471,9 @@ export function Workspace() {
   const dataLinkDrafts = localDataLinkDrafts?.epoch === catalogEpoch
     ? localDataLinkDrafts.items
     : (draftSetting?.record?.value as DataLinkDraft[] | undefined) ?? [];
+  const dataLinkSources = dataLinkDrafts.map(({ id }, index) => ({
+    id, name: t("postgresDataLink.draftTitle", { number: index + 1 }),
+  }));
   const activeDataLinkDraft = dataLinkDrafts.find(({ id }) => id === activeDataLinkId);
 
   useEffect(() => {
@@ -533,8 +536,12 @@ export function Workspace() {
       if (useProjectStore.getState().persistence !== owner) return;
       const table = tables.find(({ id }) => id === tableId);
       if (!setting?.value || !table) throw new Error(t("postgresDataLink.linkMissing", { defaultValue: "The DataLink or table no longer exists." }));
+      const link = setting.value as SavedDataLink;
+      const sourceDraftId = tableTopology?.epoch === epoch
+        ? tableTopology.dataLinks?.find((node) => node.tableId === tableId)?.sourceDraftId
+        : undefined;
       setSavedDataLink({
-        link: setting.value as SavedDataLink, tableId, tableName: table.name,
+        link: { ...link, sourceDraftId: link.sourceDraftId ?? sourceDraftId }, tableId, tableName: table.name,
         revision: setting.revision, generation: table.generation, refresh, epoch,
       });
     } catch (error) {
@@ -2550,6 +2557,24 @@ export function Workspace() {
   }, [tableTopology,tableDirectory,nativeDirectory,folders,tableFolders,graphFolders,graphNewFolders,reportFolders,analysisFolders,tabulateFolders,datasets,tableTransforms,graphBuilders,graphBuildersNew,reportItems,analysisItems,tabulates]);
 
   /** Recursively render one folder level. */
+  const renderDataLinkSource = ({ id, name }: { id: string; name: string }) => (
+    <button
+      key={id}
+      type="button"
+      className={`dataset-item datalink-directory-item${activeDataLinkId === id ? " active" : ""}`}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setCtxMenu({ kind: "dataLinkDraft", id, x: event.clientX, y: event.clientY });
+      }}
+      aria-pressed={activeDataLinkId === id}
+      onClick={() => void selectDataLinkDraft(id).catch((error) => alert(String(error)))}
+    >
+      <i className="ds-icon fa-solid fa-database" aria-hidden="true" />
+      {name}
+    </button>
+  );
+
   const renderFolderLevel = (parent: string | null, depth: number): React.ReactNode[] => {
     const ROOT = tree.ROOT;
     const key = parent ?? ROOT;
@@ -2630,6 +2655,7 @@ export function Workspace() {
       onActivate={(kind,id)=>{if(kind==='graphNew')handleOpenGraphBuilderNew(id);else activateWorkspaceDocument(kind==='table'?'dataset':kind==='transform'?'tableTransform':kind as WorkspaceDocumentKind,id);}}
       onContextMenu={(kind,id,event)=>{event.preventDefault();event.stopPropagation();void readNativeProjectDirectory().catch(error=>alert(String(error)));setCtxMenu({kind:kind==='transform'?'tableTransform':kind as 'table',id,x:event.clientX,y:event.clientY});}}
       onOpenDataLink={(id,refresh)=>void openSavedDataLink(id,refresh)}
+      dataLinkSources={dataLinkSources} renderDataLinkSource={renderDataLinkSource}
       dataLinkLabels={{import:t('postgresDataLink.reimport',{defaultValue:'Reimport DataLink'}),open:t('postgresDataLink.openLink',{defaultValue:'Open DataLink'})}}
       onRename={async(id,name)=>{const error=validateNativeGraphBasename(name);if(error)throw new Error(invalidProjectNameMessage(error));await readNativeProjectDirectory();await renameProjectDirectoryDocument(id,name,tableDirectory.epoch);}}
       renameRequest={renamingId?{id:renamingId,name:renameValue}:null} onRenameEnd={()=>setRenamingId(null)}
@@ -3214,23 +3240,7 @@ export function Workspace() {
                   }
                 }}
               >
-                {dataLinkDrafts.map(({ id }, index) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`dataset-item datalink-directory-item${activeDataLinkId === id ? " active" : ""}`}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setCtxMenu({ kind: "dataLinkDraft", id, x: event.clientX, y: event.clientY });
-                    }}
-                    aria-pressed={activeDataLinkId === id}
-                    onClick={() => void selectDataLinkDraft(id).catch((error) => alert(String(error)))}
-                  >
-                    <i className="ds-icon fa-solid fa-database" aria-hidden="true" />
-                    {t("postgresDataLink.draftTitle", { number: index + 1 })}
-                  </button>
-                ))}
+                {!tableDirectory && dataLinkSources.map(renderDataLinkSource)}
                 {draftSetting?.status === "error" && !dataLinkDrafts.length && (
                   <div role="alert">
                     {t("menu.dataLink")} · {t("workspace.documentLoadFailed")}{" "}
@@ -3874,6 +3884,11 @@ export function Workspace() {
                   setCtxMenu(null);
                 })}>{t("common.rename")}</div>
                 {persistence&&<><div className={`sp-ctx-item${readOnly?" sp-ctx-item-disabled":""}`} onClick={readOnly?undefined:()=>{setCtxMenu(null);void handleGroupCopy(id);}}>{t('directory.copyGroup')}</div><div className="sp-ctx-item" onClick={()=>{setCtxMenu(null);void handleGroupExport(id);}}>{t('directory.exportGroup')}</div></>}
+                {tableTopology?.dataLinks?.some((link) => link.tableId === id) && (
+                  <div className="sp-ctx-item" onClick={() => { setCtxMenu(null); void openSavedDataLink(id, false); }}>
+                    {t("postgresDataLink.openLink", { defaultValue: "Open DataLink" })}
+                  </div>
+                )}
                 <div className="sp-ctx-sep" />
                 <div className={`sp-ctx-item sp-ctx-danger${readOnly ? " sp-ctx-item-disabled" : ""}`} onClick={readOnly ? undefined : (() => { handleDeleteDataset(id); setCtxMenu(null); })}>{t("common.delete")}</div>
               </>

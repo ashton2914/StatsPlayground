@@ -32,3 +32,23 @@ test('DataLink opens from its own row and reimports from the linked table group'
  await c.update(<TableDirectoryHarness readOnly/>);
  await expect(group.getByLabel('Reimport: Cell A source')).toBeDisabled();
 });
+
+test('each DataLink branches directly to its imported tables and preserves folder and Transform placement', async ({ mount }) => {
+ const c = await mount(<TableDirectoryHarness withDataLinkSources />);
+ const first = c.getByTestId('directory-datalink-source-a');
+ const second = c.getByTestId('directory-datalink-source-b');
+ await first.getByRole('button', {name: 'DataLink 1'}).click();
+ await expect(c.getByTestId('selected')).toHaveText('source-a');
+ await first.getByTestId('directory-document-X').press('Enter');
+ await expect(c.getByTestId('selected')).toHaveText('X');
+ await first.getByTestId('directory-datalink-table-Y').click();
+ await expect(c.getByTestId('selected')).toHaveText('Y');
+ await expect(c.getByTestId('folder').getByTestId('directory-document-Y')).toBeVisible();
+ await expect(first.getByTestId('directory-document-Z')).toHaveCount(0);
+ await expect(second.getByTestId('directory-document-Z')).toBeVisible();
+ await expect(second.getByTestId('directory-datalink-table-A')).toBeVisible();
+ await expect(c.getByTestId('directory-group-A').getByTestId('directory-document-B')).toBeVisible();
+ await expect(c.getByRole('button', {name: 'Cell A source', exact: true})).toHaveCount(0);
+ await first.getByLabel('Reimport: X').click();
+ await expect(c.getByTestId('selected')).toHaveText('X,reimport');
+});
