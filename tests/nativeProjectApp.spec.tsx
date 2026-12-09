@@ -157,3 +157,36 @@ test("startup enters a fresh project even when previous drafts exist",async({mou
  expect(calls.filter((call:any)=>call.command==="create_project_draft_v5")).toHaveLength(1);
  expect(calls.filter((call:any)=>["list_recoverable_project_drafts","recover_project_draft_v5"].includes(call.command))).toEqual([]);
 });
+
+test("Content offers root creation on the empty hint and list background", async ({ mount, page }) => {
+  const app = await mount(<NativeProjectAppHarness emptyDirectory />);
+  const sidebar = app.locator(".side-panel");
+  await expect(sidebar.getByRole("heading", { name: "Content", exact: true })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "New Folder", exact: true })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Collapse All", exact: true })).toBeVisible();
+
+  const menu = page.locator(".sp-ctx-menu");
+  await sidebar.getByText("No content", { exact: true }).click({ button: "right" });
+  await expect(menu.getByText("New Data Table", { exact: true })).toBeVisible();
+  await expect(menu.getByText("New Folder", { exact: true })).toBeVisible();
+
+  await sidebar.getByRole("heading", { name: "Content", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  const list = sidebar.locator(".dataset-list");
+  await list.click({ button: "right", position: { x: 16, y: 50 } });
+  await expect(menu.getByText("New Data Table", { exact: true })).toBeVisible();
+  await menu.getByText("New Folder", { exact: true }).click();
+  const rename = list.getByRole("textbox");
+  await expect(rename).toHaveValue("New Folder");
+  await rename.press("Enter");
+  await expect(rename).toHaveCount(0);
+
+  await list.getByText("New Folder", { exact: true }).click({ button: "right" });
+  await expect(menu.getByText("New Subfolder", { exact: true })).toBeVisible();
+  await expect(menu.getByText("New Data Table", { exact: true })).toHaveCount(0);
+
+  await sidebar.getByRole("heading", { name: "Content", exact: true }).click();
+  await list.click({ button: "right", position: { x: 16, y: 80 } });
+  await expect(menu.getByText("New Data Table", { exact: true })).toBeVisible();
+  await expect(menu.getByText("New Folder", { exact: true })).toBeVisible();
+});

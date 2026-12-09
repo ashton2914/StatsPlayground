@@ -531,7 +531,7 @@
   "workspace": {
     "destinationPublished": "The copy was written to the destination.",
     "discardUnsavedChanges": "Discard unsaved changes to this project?",
-    "directory": "Directory",
+    "content": "Content",
     "datasourceLabel": "Source: {{name}}",
     "datasourceDeleted": "Source deleted",
     "datasourceMissing": "—",

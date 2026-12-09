@@ -420,7 +420,7 @@
   },
   "workspace": {
     "destinationPublished": "Bản sao đã được ghi vào vị trí đích.",
-    "directory": "Thư mục",
+    "content": "Nội dung",
     "datasourceLabel": "Nguồn: {{name}}",
     "datasourceDeleted": "Nguồn đã bị xóa",
     "datasourceMissing": "—",

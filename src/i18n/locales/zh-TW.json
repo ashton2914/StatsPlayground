@@ -480,7 +480,7 @@
   },
   "workspace": {
     "destinationPublished": "副本已寫入目標位置。",
-    "directory": "目錄",
+    "content": "內容",
     "datasourceLabel": "資料來源：{{name}}",
     "datasourceDeleted": "資料來源已刪除",
     "datasourceMissing": "—",

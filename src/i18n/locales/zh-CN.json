@@ -537,7 +537,7 @@
   "workspace": {
     "destinationPublished": "副本已写入目标位置。",
     "discardUnsavedChanges": "放弃当前项目未保存的更改？",
-    "directory": "目录",
+    "content": "内容",
     "datasourceLabel": "数据源: {{name}}",
     "datasourceDeleted": "数据源已删除",
     "datasourceMissing": "—",
