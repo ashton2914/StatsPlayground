@@ -181,6 +181,15 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
         object.catalog === saved.link.object.catalog && object.schema === saved.link.object.schema && object.name === saved.link.object.name
       );
       if (original) original.selection = saved.link.object.selection;
+      for (const item of nextItems) {
+        const plan = item.selection?.joinPlan;
+        if (item.selection && plan) {
+          item.selection = {
+            ...item.selection,
+            joinPlan: { ...plan, joins: plan.joins.map((join) => ({ ...join, filters: join.filters ?? [] })) },
+          };
+        }
+      }
       setItems(nextItems);
       if (discovered.length > 0) await selectObject(original?.object ?? discovered[0]);
     } catch (discoveryError) {

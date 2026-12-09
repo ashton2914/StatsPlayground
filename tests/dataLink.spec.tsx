@@ -224,3 +224,34 @@ test("workspace restores joined selections but requires a fresh preview before i
     '"joinPlan":{"version":1,"joins":[{"source":{"catalog":"sales","schema":"reporting","name":"customers","objectType":"table"},"kind":"left","keys":[{"base":"order_id","joined":"order_id"}]',
   );
 });
+
+test("reopens a serialized JOIN whose empty filters were omitted", async ({ mount }) => {
+  const restored = JSON.parse(JSON.stringify({
+    ...saved,
+    refresh: false,
+    link: {
+      ...saved.link,
+      definition: { ...saved.link.definition, database: "sales" },
+      object: {
+        catalog: "sales", schema: "public", name: "orders", objectType: "table",
+        selection: {
+          columns: ["order_id"], filters: [],
+          joinPlan: {
+            version: 1,
+            joins: [{
+              source: { catalog: "sales", schema: "reporting", name: "customers", objectType: "table" },
+              kind: "left", keys: [{ base: "order_id", joined: "order_id" }],
+              columns: [{ column: "order_id", output: "customer_order_id" }],
+            }],
+          },
+        },
+      },
+    },
+  }));
+  const component = await mount(<DataLinkHarness saved={restored} />);
+  await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
+  await component.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(component.getByLabel("Join type", { exact: true })).toHaveValue("left");
+  await component.getByRole("button", { name: "Preview selected data", exact: true }).click();
+  await expect(component.getByText("42", { exact: true })).toBeVisible();
+});

@@ -111,7 +111,7 @@ pub struct PostgresJoin {
     pub kind: PostgresJoinKind,
     pub keys: Vec<PostgresJoinKey>,
     pub columns: Vec<PostgresJoinColumn>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub filters: Vec<PostgresFilter>,
 }
 
@@ -248,6 +248,22 @@ pub struct ImportSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joined_source_restores_legacy_filters_and_serializes_empty_arrays() {
+        let join: PostgresJoin = serde_json::from_value(serde_json::json!({
+            "source": {
+                "catalog": "sales", "schema": "public", "name": "customers",
+                "objectType": "table"
+            },
+            "kind": "left",
+            "keys": [{"base": "customer_id", "joined": "id"}],
+            "columns": [{"column": "id", "output": "customer_id"}]
+        })).expect("restore old JOIN without filters");
+        assert!(join.filters.is_empty());
+        let saved = serde_json::to_value(join).expect("serialize JOIN");
+        assert_eq!(saved.get("filters"), Some(&serde_json::json!([])));
+    }
 
     #[test]
     fn server_connection_contract_uses_camel_case_without_credentials() {
