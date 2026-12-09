@@ -751,3 +751,8 @@
   max-height: 240px;
   overflow: auto;
 }
+
+.postgres-join-output input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+}

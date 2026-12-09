@@ -3196,6 +3196,85 @@ mod live_server_fixture_tests {
     use crate::services::project_database::ProjectDatabase;
 
     #[test]
+    #[ignore = "requires the local DataLink PostgreSQL review database"]
+    fn project_v5_reopens_joined_postgres_datalink() {
+        let definition = ConnectionDefinition {
+            connector: ConnectorKind::PostgreSql,
+            host: "127.0.0.1".into(),
+            port: std::env::var("STATSPG_REVIEW_PORT")
+                .map(|port| port.parse().expect("valid fixture port"))
+                .unwrap_or(55432),
+            database: "statspg_review".into(),
+            authentication_type: AuthenticationType::UsernamePassword,
+            tls_mode: TlsMode::Disabled,
+            tls_root_certificate_pem: None,
+            connect_timeout_seconds: 5,
+        };
+        let credentials = ConnectionCredentials {
+            username: "stats_reader".into(),
+            password: std::env::var("STATSPG_REVIEW_PASSWORD").expect("fixture password"),
+        };
+        let object: SourceObjectRef = serde_json::from_value(serde_json::json!({
+            "schema": "public", "name": "cell_a_raw", "objectType": "table",
+            "selection": {
+                "columns": ["Rec#", "Channel"],
+                "filters": [{"column": "Rec#", "operator": "atMost", "value": "2"}],
+                "joinPlan": {"version": 1, "joins": [{
+                    "source": {"schema": "public", "name": "cell_metadata", "objectType": "table"},
+                    "kind": "left",
+                    "keys": [{"base": "Rec#", "joined": "Rec#"}, {"base": "Channel", "joined": "Channel"}],
+                    "columns": [{"column": "Batch", "output": "batch"}]
+                }]}
+            }
+        })).expect("valid joined source");
+        let connector = crate::connectors::PostgresConnector::new(definition.clone(), credentials.clone())
+            .expect("valid connector");
+        let preview = connector.preview(&object, 100).expect("joined preview");
+        assert_eq!(preview.rows.len(), 8);
+        assert_eq!(preview.rows.iter().filter(|row| row[2].is_null()).count(), 6);
+        assert!(preview.rows.contains(&vec![1.into(), "Channel 1".into(), "A".into()]));
+        assert!(preview.rows.contains(&vec![2.into(), "Channel 2".into(), "B".into()]));
+        let mut inner = object.clone();
+        let join = &mut inner.selection.as_mut().unwrap().join_plan.as_mut().unwrap().joins[0];
+        join.kind = PostgresJoinKind::Inner;
+        join.filters.push(PostgresFilter {
+            column: "Batch".into(), operator: PostgresFilterOperator::Equals, value: "B".into(),
+        });
+        let inner_preview = connector.preview(&inner, 100).expect("filtered inner join");
+        assert_eq!(inner_preview.rows, vec![vec![
+            serde_json::json!(2), serde_json::json!("Channel 2"), serde_json::json!("B"),
+        ]]);
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("joined.spprj");
+        ProjectDatabase::create(&path, false).unwrap().shutdown().unwrap();
+        let state = crate::state::AppState::new().unwrap();
+        let native = NativeProjectService::new(&state);
+        let opened = native.open(&path, false).unwrap();
+        let context = ProjectWriteContext {
+            operation_id: "import-joined-review".into(),
+            expected_project_id: opened.header.project_id,
+            expected_epoch: opened.epoch,
+            expected_revision: 0,
+            request_digest: String::new(),
+            document_revisions: vec![],
+            dataset_generations: vec![],
+        };
+        let result = native.import_server_with_link(
+            &context, definition, credentials, object.clone(), "Joined cells",
+            Some("Joined DataLink".into()), None, |_, _| {}, || false,
+        ).expect("import joined result");
+        assert_eq!(result.value.total_rows_written, preview.rows.len());
+        let key = format!("datalink:{}", result.changed_dataset_generations[0].id);
+        native.close(opened.epoch).unwrap();
+        let reopened = native.open(&path, false).unwrap();
+        let saved = native.get_setting(reopened.epoch, &key).unwrap().unwrap();
+        let link: SavedDataLink = serde_json::from_value(saved.value).unwrap();
+        assert_eq!(link.object, object);
+        native.close(reopened.epoch).unwrap();
+    }
+
+    #[test]
     #[ignore = "requires the local Issue 263 PostgreSQL review database"]
     fn project_v5_imports_only_previewed_postgres_selection() {
         let definition = ConnectionDefinition {
@@ -3221,6 +3300,7 @@ mod live_server_fixture_tests {
             name: "cell_a_raw".into(),
             object_type: SourceObjectType::Table,
             selection: Some(PostgresSelection {
+                join_plan: None,
                 columns,
                 filters: vec![
                     PostgresFilter { column: "Rec#".into(), operator: PostgresFilterOperator::AtLeast, value: "1000".into() },

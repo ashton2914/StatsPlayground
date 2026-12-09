@@ -93,6 +93,45 @@ pub struct SourceObjectRef {
 pub struct PostgresSelection {
     pub columns: Vec<String>,
     pub filters: Vec<PostgresFilter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join_plan: Option<PostgresJoinPlan>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PostgresJoinPlan {
+    pub version: u8,
+    pub joins: Vec<PostgresJoin>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PostgresJoin {
+    pub source: SourceObjectRef,
+    pub kind: PostgresJoinKind,
+    pub keys: Vec<PostgresJoinKey>,
+    pub columns: Vec<PostgresJoinColumn>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub filters: Vec<PostgresFilter>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PostgresJoinKind {
+    Inner,
+    Left,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PostgresJoinKey {
+    pub base: String,
+    pub joined: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PostgresJoinColumn {
+    pub column: String,
+    pub output: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

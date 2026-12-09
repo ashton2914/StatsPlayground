@@ -9,7 +9,7 @@ use crate::connectors::{ConnectorBatch, ConnectorRow, ConnectorValue};
 use crate::error::AppError;
 use crate::models::data_link::{
     AuthenticationType, ConnectionCredentials, ConnectionDefinition, ConnectorKind, DataLinkError,
-    DataLinkErrorCategory, PostgresFilterOperator, PreviewResult, SourceColumn, SourceObjectRef, SourceObjectType, TlsMode,
+    DataLinkErrorCategory, PostgresFilter, PostgresFilterOperator, PostgresJoinKind, PreviewResult, SourceColumn, SourceObjectRef, SourceObjectType, TlsMode,
 };
 
 const MAX_PREVIEW_ROWS: usize = 100;
@@ -162,6 +162,10 @@ impl PostgresConnector {
     }
 
     pub fn schema(&self, object: &SourceObjectRef) -> Result<Vec<SourceColumn>, DataLinkError> {
+        if object.selection.as_ref().is_some_and(|selection| selection.join_plan.is_some()) {
+            return self.compile_join_plan(object, |source| self.source_schema(source))
+                .map(|(_, _, columns)| columns);
+        }
         let source = self.source_schema(object)?;
         let Some(selection) = &object.selection else {
             return Ok(source);
@@ -210,6 +214,128 @@ impl PostgresConnector {
         Ok(query)
     }
 
+    fn compile_join_plan(
+        &self,
+        object: &SourceObjectRef,
+        metadata: impl Fn(&SourceObjectRef) -> Result<Vec<SourceColumn>, DataLinkError>,
+    ) -> Result<(String, Vec<String>, Vec<SourceColumn>), DataLinkError> {
+        let selection = object.selection.as_ref()
+            .ok_or_else(|| Self::query_failure("PostgreSQL selection is required"))?;
+        let plan = selection.join_plan.as_ref()
+            .ok_or_else(|| Self::query_failure("PostgreSQL join plan is required"))?;
+        if plan.version != 1 || plan.joins.is_empty() {
+            return Err(Self::query_failure("Invalid PostgreSQL join plan"));
+        }
+
+        let table = self.qualified_name(object)?;
+        let base_columns = metadata(object)?;
+        let mut from = format!("{table} AS t0");
+        let mut projection = Vec::new();
+        let mut columns = Vec::new();
+        let mut filters = Vec::new();
+        let mut values = Vec::new();
+        let mut outputs = std::collections::HashSet::new();
+        let mut add_column = |alias: &str, mut column: SourceColumn, output: &str, left_join: bool| {
+            if output.trim().is_empty() || output.len() > 63 || output.contains('\0')
+                || !outputs.insert(output.to_lowercase()) {
+                return Err(Self::query_failure("Joined output names must be unique and 1–63 bytes"));
+            }
+            let source = Self::quote_identifier(&column.name);
+            let quoted_output = Self::quote_identifier(output);
+            projection.push(format!("{alias}.{source} AS {quoted_output}"));
+            column.name = output.to_owned();
+            column.primary_key = false;
+            column.nullable |= left_join;
+            columns.push(column);
+            Ok(())
+        };
+        for name in &selection.columns {
+            add_column("t0", Self::join_column(&base_columns, name)?.clone(), name, false)?;
+        }
+        Self::append_join_filters("t0", &table, &base_columns, &selection.filters, &mut filters, &mut values)?;
+
+        for (index, join) in plan.joins.iter().enumerate() {
+            if join.source.selection.is_some() || join.keys.is_empty() {
+                return Err(Self::query_failure("Each PostgreSQL join requires a source and at least one key"));
+            }
+            let alias = format!("t{}", index + 1);
+            let source = self.qualified_name(&join.source)?;
+            let joined_columns = metadata(&join.source)?;
+            let mut keys = Vec::new();
+            for key in &join.keys {
+                let base = Self::join_column(&base_columns, &key.base)?;
+                let joined = Self::join_column(&joined_columns, &key.joined)?;
+                if base.source_type != joined.source_type {
+                    return Err(Self::query_failure("PostgreSQL join keys must have the same source type"));
+                }
+                let left = Self::quote_identifier(&base.name);
+                let right = Self::quote_identifier(&joined.name);
+                keys.push(format!("t0.{left} = {alias}.{right}"));
+            }
+            let kind = match join.kind {
+                PostgresJoinKind::Inner => "INNER",
+                PostgresJoinKind::Left => "LEFT",
+            };
+            from.push_str(&format!(" {kind} JOIN {source} AS {alias} ON {}", keys.join(" AND ")));
+            for column in &join.columns {
+                add_column(&alias, Self::join_column(&joined_columns, &column.column)?.clone(),
+                    &column.output, matches!(join.kind, PostgresJoinKind::Left))?;
+            }
+            Self::append_join_filters(&alias, &source, &joined_columns, &join.filters, &mut filters, &mut values)?;
+        }
+
+        if projection.is_empty() {
+            return Err(Self::query_failure("Select at least one PostgreSQL column"));
+        }
+        let mut query = format!("SELECT {} FROM {from}", projection.join(", "));
+        if !filters.is_empty() {
+            query.push_str(&format!(" WHERE {}", filters.join(" AND ")));
+        }
+        Ok((query, values, columns))
+    }
+
+    fn join_column<'a>(columns: &'a [SourceColumn], name: &str) -> Result<&'a SourceColumn, DataLinkError> {
+        columns.iter().find(|column| column.name == name)
+            .ok_or_else(|| Self::query_failure("Selected PostgreSQL column is unavailable"))
+    }
+
+    fn append_join_filters(
+        alias: &str,
+        table: &str,
+        columns: &[SourceColumn],
+        source_filters: &[PostgresFilter],
+        predicates: &mut Vec<String>,
+        values: &mut Vec<String>,
+    ) -> Result<(), DataLinkError> {
+        for filter in source_filters {
+            let field = Self::join_column(columns, &filter.column)?;
+            let column = Self::quote_identifier(&field.name);
+            let operator = match filter.operator {
+                PostgresFilterOperator::Equals => "=",
+                PostgresFilterOperator::AtLeast => ">=",
+                PostgresFilterOperator::AtMost => "<=",
+            };
+            values.push(field.name.clone());
+            let key = values.len();
+            values.push(filter.value.clone());
+            let value = values.len();
+            predicates.push(format!(
+                "{alias}.{column} {operator} (pg_catalog.jsonb_populate_record(NULL::{table}, pg_catalog.jsonb_build_object(${key}::text, ${value}::text))).{column}"
+            ));
+        }
+        Ok(())
+    }
+
+    fn source_query(&self, object: &SourceObjectRef) -> Result<(String, Vec<String>, Vec<SourceColumn>), DataLinkError> {
+        if object.selection.as_ref().is_some_and(|selection| selection.join_plan.is_some()) {
+            return self.compile_join_plan(object, |source| self.source_schema(source));
+        }
+        let columns = self.schema(object)?;
+        let mut values = Vec::new();
+        let query = self.selected_query(object, &columns, &mut values)?;
+        Ok((query, values, columns))
+    }
+
     pub fn preview(
         &self,
         object: &SourceObjectRef,
@@ -220,7 +346,7 @@ impl PostgresConnector {
                 "PostgreSQL preview limit must be greater than zero",
             ));
         }
-        let columns = self.schema(object)?;
+        let (selection, values, columns) = self.source_query(object)?;
         let schema = object
             .schema
             .as_deref()
@@ -228,8 +354,6 @@ impl PostgresConnector {
         let row_limit = limit.min(MAX_PREVIEW_ROWS);
         let fetch_limit = i64::try_from(row_limit + 1)
             .map_err(|_| Self::query_failure("PostgreSQL preview limit is too large"))?;
-        let mut values = Vec::new();
-        let selection = self.selected_query(object, &columns, &mut values)?;
         let query = format!(
             "SELECT to_jsonb(preview_row) AS row_data FROM ({selection} LIMIT ${}) AS preview_row",
             values.len() + 1
@@ -271,10 +395,12 @@ impl PostgresConnector {
     }
 
     pub fn row_count(&self, object: &SourceObjectRef) -> Result<usize, DataLinkError> {
-        let qualified_name = self.qualified_name(object)?;
+        let (query, values, _) = self.source_query(object)?;
+        let params: Vec<&(dyn postgres::types::ToSql + Sync)> =
+            values.iter().map(|value| value as _).collect();
         let mut client = self.connect()?;
         let count: i64 = client
-            .query_one(&format!("SELECT COUNT(*) FROM {qualified_name}"), &[])
+            .query_one(&format!("SELECT COUNT(*) FROM ({query}) AS source_rows"), &params)
             .map_err(|error| Self::query_error(&error))?
             .try_get(0)
             .map_err(|_| Self::conversion_error("Invalid PostgreSQL row count"))?;
@@ -293,9 +419,7 @@ impl PostgresConnector {
                 "PostgreSQL batch size must be greater than zero".to_string(),
             ));
         }
-        let columns = self.schema(object).map_err(Self::app_error)?;
-        let mut values = Vec::new();
-        let selection = self.selected_query(object, &columns, &mut values).map_err(Self::app_error)?;
+        let (selection, values, columns) = self.source_query(object).map_err(Self::app_error)?;
         let query = format!("SELECT to_jsonb(source_row) AS row_data FROM ({selection}) AS source_row");
         let mut client = self.connect().map_err(Self::app_error)?;
         let mut rows = client
@@ -600,6 +724,67 @@ mod tests {
             username: "stats_reader".to_string(),
             password: password.to_string(),
         }
+    }
+
+    #[test]
+    fn joined_query_preserves_left_nullability_and_binds_filters() {
+        let connector = PostgresConnector::new(fixture_definition(), fixture_credentials("unused"))
+            .expect("connector");
+        let object: SourceObjectRef = serde_json::from_value(serde_json::json!({
+            "schema": "datalink", "name": "cells", "objectType": "table",
+            "selection": {
+                "columns": ["id"], "filters": [{"column": "id", "operator": "equals", "value": "2"}],
+                "joinPlan": {"version": 1, "joins": [{
+                    "source": {"schema": "datalink", "name": "meta", "objectType": "table"},
+                    "kind": "left",
+                    "keys": [{"base": "id", "joined": "id"}, {"base": "batch", "joined": "batch"}],
+                    "columns": [{"column": "id", "output": "meta_id"}],
+                    "filters": [{"column": "batch", "operator": "atLeast", "value": "7"}]
+                }]}
+            }
+        })).expect("join definition");
+        let column = |name: &str| SourceColumn {
+            name: name.into(), source_type: "integer".into(), nullable: false,
+            primary_key: true, precision: None, scale: None,
+        };
+        let (sql, values, columns) = connector.compile_join_plan(&object, |_| {
+            Ok(vec![column("id"), column("batch")])
+        }).expect("compile join");
+        assert!(sql.contains("LEFT JOIN"));
+        assert!(sql.contains("t0.\"id\" = t1.\"id\" AND t0.\"batch\" = t1.\"batch\""));
+        assert!(sql.contains("AS \"meta_id\""));
+        assert!(sql.contains(" AND t1.\"batch\" >= "));
+        assert_eq!(values, ["id", "2", "batch", "7"]);
+        assert_eq!(columns[1].name, "meta_id");
+        assert!(columns[1].nullable);
+        assert!(columns.iter().all(|column| !column.primary_key));
+    }
+
+    #[test]
+    fn joined_query_rejects_unknown_keys_and_conflicting_output_names() {
+        let connector = PostgresConnector::new(fixture_definition(), fixture_credentials("unused"))
+            .expect("connector");
+        let mut object = serde_json::json!({
+            "schema": "datalink", "name": "cells", "objectType": "table",
+            "selection": {
+                "columns": ["id"], "filters": [],
+                "joinPlan": {"version": 1, "joins": [{
+                    "source": {"schema": "datalink", "name": "meta", "objectType": "table"},
+                    "kind": "inner", "keys": [{"base": "id", "joined": "invalid"}],
+                    "columns": [{"column": "id", "output": "ID"}]
+                }]}
+            }
+        });
+        let compile = |input: serde_json::Value| {
+            let source = serde_json::from_value(input).expect("join definition");
+            connector.compile_join_plan(&source, |_| Ok(vec![SourceColumn {
+                name: "id".into(), source_type: "integer".into(), nullable: false,
+                primary_key: true, precision: None, scale: None,
+            }])).expect_err("reject invalid join").message
+        };
+        assert!(compile(object.clone()).contains("column is unavailable"));
+        object["selection"]["joinPlan"]["joins"][0]["keys"][0]["joined"] = "id".into();
+        assert!(compile(object).contains("output names must be unique"));
     }
 
     #[test]

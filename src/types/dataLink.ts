@@ -33,7 +33,22 @@ export type SourceObjectType = "table" | "view";
 
 export interface PostgresSelection {
   columns: string[];
-  filters: { column: string; operator: "equals" | "atLeast" | "atMost"; value: string }[];
+  filters: PostgresFilter[];
+  joinPlan?: { version: 1; joins: PostgresJoin[] };
+}
+
+export interface PostgresFilter {
+  column: string;
+  operator: "equals" | "atLeast" | "atMost";
+  value: string;
+}
+
+export interface PostgresJoin {
+  source: SourceObjectRef;
+  kind: "inner" | "left";
+  keys: { base: string; joined: string }[];
+  columns: { column: string; output: string }[];
+  filters: PostgresFilter[];
 }
 
 export interface SourceObjectRef {

@@ -191,3 +191,36 @@ test("one Connect click lists tables on the right and restores filters on reconn
   await settings.getByRole("button", { name: "Preview selected data" }).click();
   await expect(settings.getByLabel("Target dataset name")).toHaveValue("Draft output");
 });
+
+test("workspace restores joined selections but requires a fresh preview before import", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness workspace />);
+  const settings = component.getByRole("complementary");
+  const connect = async () => {
+    await settings.getByLabel("Password", { exact: true }).fill("temporary-secret");
+    await settings.getByRole("button", { name: "Connect", exact: true }).click();
+  };
+  await connect();
+  await component.getByRole("checkbox", { name: "Select orders", exact: true }).check();
+  await settings.getByRole("button", { name: "Add join", exact: true }).click();
+  await settings.getByLabel("Joined table or view", { exact: true }).selectOption('["sales","reporting","customers"]');
+  await settings.getByLabel("Join type", { exact: true }).selectOption("left");
+  await settings.getByLabel("Base column", { exact: true }).selectOption("order_id");
+  await settings.getByLabel("Joined column", { exact: true }).selectOption("order_id");
+  await settings.locator(".postgres-join-output").getByRole("checkbox").check();
+  await settings.getByRole("button", { name: "Preview selected data", exact: true }).click();
+  const importButton = component.getByRole("button", { name: "Import selected (1)", exact: true });
+  await expect(importButton).toBeEnabled();
+  const switchView = component.getByRole("button", { name: "Switch workspace view" });
+  await switchView.click();
+  await switchView.click();
+  await connect();
+  await expect(settings.getByLabel("Join type", { exact: true })).toHaveValue("left");
+  await expect(settings.getByLabel("Base column", { exact: true })).toHaveValue("order_id");
+  await expect(settings.getByLabel("Joined column", { exact: true })).toHaveValue("order_id");
+  await expect(importButton).toBeDisabled();
+  await settings.getByRole("button", { name: "Preview selected data", exact: true }).click();
+  await importButton.click();
+  await expect(component.getByLabel("Imported selection")).toContainText(
+    '"joinPlan":{"version":1,"joins":[{"source":{"catalog":"sales","schema":"reporting","name":"customers","objectType":"table"},"kind":"left","keys":[{"base":"order_id","joined":"order_id"}]',
+  );
+});

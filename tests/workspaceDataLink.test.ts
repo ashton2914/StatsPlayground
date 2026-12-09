@@ -64,4 +64,11 @@ assert.equal(fileMenu.includes("menu.importSqlite"), false, "SQLite import entry
 assert.match(dialogSource, /postgresql/, "dialog must offer PostgreSQL");
 assert.doesNotMatch(dialogSource, />MySQL</, "dialog must hide MySQL");
 
+const selectionPanel = dialogSource.slice(
+  dialogSource.indexOf("const selectionPanel ="),
+  dialogSource.indexOf("const targetNameField ="),
+);
+assert.match(selectionPanel, /<PostgresJoinEditor/, "workspace and dialog must share the JOIN editor in the selection panel");
+assert.match(selectionPanel, /disabled=\{!hasProjectedColumns \|\| hasIncompleteJoin\}/, "both layouts must guard incomplete joins and support joined-only output");
+
 console.log("workspace DataLink contract passed");

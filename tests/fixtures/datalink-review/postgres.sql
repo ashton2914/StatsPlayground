@@ -269,3 +269,12 @@ GRANT SELECT ON ALL TABLES IN SCHEMA operations, quality, supply, fulfillment TO
 
 ANALYZE;
 COMMIT;
+
+CREATE TABLE cell_metadata (
+    "Rec#" BIGINT NOT NULL,
+    "Channel" TEXT NOT NULL,
+    "Batch" TEXT NOT NULL,
+    PRIMARY KEY ("Rec#", "Channel")
+);
+INSERT INTO cell_metadata VALUES (1, 'Channel 1', 'A'), (2, 'Channel 2', 'B');
+GRANT SELECT ON cell_metadata TO stats_reader;

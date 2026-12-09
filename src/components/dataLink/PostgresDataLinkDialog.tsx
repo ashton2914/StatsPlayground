@@ -19,6 +19,7 @@ import type {
 
 import { parseDataLinkDraftInteger, type DataLinkDraft, type DataLinkObjectDraft } from "@/utils/dataLinkDrafts";
 
+import { PostgresJoinEditor } from "./PostgresJoinEditor";
 import "./dataLink.css";
 
 export interface OpenSavedDataLink {
@@ -205,6 +206,13 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   };
 
   const selection = selectedItem?.selection ?? { columns: columns.map((column) => column.name), filters: [] };
+  const hasProjectedColumns = selection.columns.length > 0
+    || Boolean(selection.joinPlan?.joins.some((join) => join.columns.length > 0));
+  const hasIncompleteJoin = selection.joinPlan?.joins.some((join) =>
+    join.keys.some(({ base, joined }) => !base || !joined)
+    || join.columns.some(({ output }) => !output.trim())
+    || join.filters.some(({ column }) => !column),
+  );
   const awaitingPreview = pendingItems.some((item) => !item.previewed);
   const updateSelection = (next: PostgresSelection) => {
     if (!selectedItem) return;
@@ -214,7 +222,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   };
 
   const refreshPreview = async () => {
-    if (!selectedItem || isBusy || selection.columns.length === 0) return;
+    if (!selectedItem || isBusy || !hasProjectedColumns || hasIncompleteJoin) return;
     setBusy("preview");
     setError(null);
     setPreview(null);
@@ -484,7 +492,20 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
         onClick={() => updateSelection({ ...selection, filters: [...selection.filters, { column: columns[0].name, operator: "equals", value: "" }] })}>
         {t("postgresDataLink.addFilter", { defaultValue: "Add filter" })}
       </button>
-      <button type="button" className="btn-primary" disabled={selection.columns.length === 0} onClick={() => void refreshPreview()}>
+      {definition.connector === "postgresql" && (
+        <PostgresJoinEditor
+          baseColumns={columns}
+          objects={objects}
+          joins={selection.joinPlan?.joins ?? []}
+          definition={definition}
+          credentials={credentials}
+          onChange={(joins) => updateSelection({
+            ...selection,
+            joinPlan: joins.length ? { version: 1, joins } : undefined,
+          })}
+        />
+      )}
+      <button type="button" className="btn-primary" disabled={!hasProjectedColumns || hasIncompleteJoin} onClick={() => void refreshPreview()}>
         {t("postgresDataLink.previewSelection", { defaultValue: "Preview selected data" })}
       </button>
     </fieldset>
