@@ -82,12 +82,12 @@ pub(crate) fn read_topology(engine:&DuckDbEngine,epoch:u64)->Result<ProjectTopol
     }
     let mut topology=ProjectTopology::from_parts(epoch,revision,summaries,links,owned);topology.diagnostics.extend(diagnostics);
     let mut links = engine.conn().prepare(
-        "SELECT d.id,json_extract_string(s.value_json,'$.name') FROM _project_directory d
+        "SELECT d.id,json_extract_string(s.value_json,'$.name'),json_extract_string(s.value_json,'$.lastSuccessfulRefreshAt') FROM _project_directory d
          JOIN _project_settings s ON s.key='datalink:'||d.id
          WHERE d.kind='table' AND json_extract_string(s.value_json,'$.version')='1' ORDER BY d.id",
     )?;
     topology.data_links = links.query_map([], |row| Ok(ProjectDataLinkNode {
-        table_id: row.get(0)?, name: row.get(1)?,
+        table_id: row.get(0)?, name: row.get(1)?, last_successful_refresh_at: row.get(2)?,
     }))?.collect::<Result<Vec<_>, _>>()?;
     let mut folders=engine.conn().prepare("SELECT CASE WHEN folder='' THEN name ELSE folder||'/'||name END FROM _project_directory WHERE kind='folder' ORDER BY id")?;
     topology.folders=folders.query_map([],|r|r.get(0))?.collect::<Result<Vec<_>,_>>()?;Ok(topology)

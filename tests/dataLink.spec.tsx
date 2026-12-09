@@ -127,10 +127,10 @@ for (const language of ["en", "zh-CN"]) {
 
 test("previews and imports the same PostgreSQL selection", async ({ mount }) => {
   const component = await mount(<DataLinkHarness />);
-  await expect(component.getByText("PostgreSQL", { exact: true })).toBeVisible();
+  await expect(component.getByLabel("Connector", { exact: true })).toHaveValue("postgresql");
   await expect(component.getByRole("button", { name: "MySQL" })).toHaveCount(0);
   await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
-  await component.getByRole("button", { name: "Connect" }).click();
+  await component.getByRole("button", { name: "Connect", exact: true }).click();
   await component.getByRole("checkbox", { name: "Select orders" }).check();
   const importButton = component.getByRole("button", { name: "Import selected (1)", exact: true });
   await expect(importButton).toBeDisabled();
@@ -224,17 +224,17 @@ test("modified DataLink requires a deliberate choice and cancel leaves the table
 
 test("reimport to a new table preserves the modified table", async ({ mount }) => {
   const component = await mount(<DataLinkHarness saved={saved} />);
-  await component.getByLabel("Password").fill("temporary-secret");
+  await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
   await component.getByRole("button", { name: "Import into a new table" }).click();
   await expect(component.getByLabel("Import request")).toHaveText('{"target":"Local data_2","options":{"linkName":"Local data_2"}}');
 });
 
 test("confirmed reimport carries the observed table and DataLink revisions", async ({ mount }) => {
   const component = await mount(<DataLinkHarness saved={saved} />);
-  await component.getByLabel("Password").fill("temporary-secret");
+  await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
   await component.getByRole("button", { name: "Replace current table" }).click();
   await expect(component.getByLabel("Import request")).toHaveText(
-    '{"target":"Local data","options":{"linkName":"Source A","refresh":{"tableId":"table-a","expectedRevision":2,"expectedGeneration":4,"replaceModified":true}}}',
+    '{"command":"refresh_project_data_link","request":{"tableId":"table-a","expectedProjectRevision":10,"expectedLinkRevision":2,"expectedGeneration":4,"replaceModified":true}}',
   );
 });
 
@@ -288,7 +288,7 @@ test("one Connect click lists tables on the right and restores filters on reconn
   const settings = component.getByRole("complementary");
   const connect = async () => {
     await settings.getByLabel("Password", { exact: true }).fill("temporary-secret");
-    await settings.getByRole("button", { name: "Connect" }).click();
+    await settings.getByRole("button", { name: "Connect", exact: true }).click();
   };
   const results = component.getByRole("main");
   await expect(settings.locator(".postgres-connection-actions").getByRole("button")).toHaveCount(1);

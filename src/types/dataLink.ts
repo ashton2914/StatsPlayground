@@ -183,7 +183,42 @@ export interface SavedDataLink {
   username: string;
   object: SourceObjectRef;
   importedGeneration: number;
+  lastSuccessfulRefreshAt?: string | null;
   connectionProfileId?: string;
+}
+
+export interface DataLinkListItem {
+  tableId: string;
+  name: string;
+  tableName: string;
+  linkRevision: number;
+  generation: number;
+  locallyModified: boolean;
+  lastSuccessfulRefreshAt: string | null;
+}
+
+export interface DataLinkListResult {
+  items: DataLinkListItem[];
+  projectRevision: number;
+}
+
+export interface DataLinkRefreshInput {
+  tableId: string;
+  expectedLinkRevision: number;
+  expectedGeneration: number;
+}
+
+export interface DataLinkRefreshOutcome {
+  tableId: string;
+  status: string;
+  rowsWritten: number | null;
+  lastSuccessfulRefreshAt: string | null;
+}
+
+export interface DataLinkRefreshAllResult {
+  outcomes: DataLinkRefreshOutcome[];
+  refreshed: number;
+  stopped: boolean;
 }
 
 export interface DataLinkRefresh {

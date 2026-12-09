@@ -14,6 +14,7 @@
     "benchmark:project-v5": "node scripts/runProjectV5Budget.mjs",
     "benchmark:project-v5-ui": "node scripts/runProjectV5UiBudget.mjs",
     "test:project-persistence": "node scripts/runProjectPersistenceTests.mjs",
+    "test:datalink-refresh-bridge": "cargo test --manifest-path tests/fixtures/mcp-broker/Cargo.toml --target-dir tests/fixtures/mcp-broker/target --locked --quiet && cargo build --manifest-path tests/fixtures/mcp-broker/Cargo.toml --target-dir tests/fixtures/mcp-broker/target --locked --quiet && tsx --tsconfig tsconfig.app.json tests/dataLinkRefreshBridge.test.ts",
     "test:project-v5-budget": "node --test scripts/projectV5BudgetCore.test.mjs scripts/runProjectV5Budget.test.mjs scripts/projectV5SourceFingerprint.test.mjs scripts/runProjectV5UiBudget.test.mjs",
     "benchmark:time-series": "node scripts/runTimeSeriesBenchmark.mjs",
     "preview": "vite preview",

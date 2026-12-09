@@ -81,7 +81,48 @@ pub struct SavedDataLink {
     pub object: SourceObjectRef,
     pub imported_generation: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_successful_refresh_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connection_profile_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkRefreshRequest {
+    pub table_id: String,
+    pub expected_project_revision: u64,
+    pub expected_link_revision: u64,
+    pub expected_generation: u64,
+    #[serde(default)]
+    pub replace_modified: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkRefreshOutcome {
+    pub table_id: String,
+    pub status: String,
+    pub rows_written: Option<usize>,
+    pub last_successful_refresh_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkListItem {
+    pub table_id: String,
+    pub name: String,
+    pub table_name: String,
+    pub link_revision: u64,
+    pub generation: u64,
+    pub locally_modified: bool,
+    pub last_successful_refresh_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkListResult {
+    pub items: Vec<DataLinkListItem>,
+    pub project_revision: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

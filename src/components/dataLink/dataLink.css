@@ -821,3 +821,30 @@
   font-size: 12px;
   color: var(--text-secondary);
 }
+
+.datalink-refresh-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+}
+
+.datalink-refresh-controls progress {
+  flex: 1;
+  min-width: 60px;
+  max-width: 100%;
+}
+
+.datalink-refresh-controls details,
+.datalink-refresh-controls [role="alert"] {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.datalink-refresh-controls ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}

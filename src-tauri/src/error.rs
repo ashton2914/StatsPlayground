@@ -14,6 +14,8 @@ pub struct GraphDataError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
+    #[error("DataLink refresh: {status}", status = .0.status)]
+    DataLinkRefresh(crate::models::data_link::DataLinkRefreshOutcome),
     #[error("Graph request failed ({code})", code = .0.code)]
     GraphData(GraphDataError),
 
@@ -52,6 +54,7 @@ impl Serialize for AppError {
         S: serde::Serializer,
     {
         match self {
+            Self::DataLinkRefresh(outcome) => outcome.serialize(serializer),
             Self::GraphData(error) => error.serialize(serializer),
             _ => serializer.serialize_str(&self.to_string()),
         }

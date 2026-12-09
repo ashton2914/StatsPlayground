@@ -1,4 +1,16 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "重新整理", "refreshAll": "重新整理全部 DataLink", "lastSuccess": "最後成功重新整理", "never": "尚未重新整理",
+    "progress": "DataLink 重新整理進度", "stop": "停止", "results": "重新整理結果（{{count}}）",
+    "status": {
+      "refreshed": "重新整理成功", "local_changes": "已保護本機編輯；請在 DataLink 中確認取代",
+      "credential_required": "請在 DataLink 中輸入認證", "profile_relink_required": "請重新連結相符的本機連線或輸入認證",
+      "incompatible_schema": "來源結構已變更；已保留原快照", "revision_conflict": "專案已變更；已停止重新整理",
+      "cancelled": "已取消；已保留原快照", "failed": "重新整理失敗；已保留原快照",
+      "not_attempted": "尚未嘗試", "persistence_uncertain": "無法確認提交狀態；已停止重新整理",
+      "read_only": "專案為唯讀"
+    }
+  },
   "connectionProfiles": {
     "importOdbc": "匯入 ODBC 快照：{{name}}",
     "title": "本機儲存的連線", "saved": "已儲存連線", "embedded": "專案內嵌設定 / 重新輸入密碼",

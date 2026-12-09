@@ -116,6 +116,17 @@ export function createApplicationRuntime(
     getProjectRevision: dependencies.revision?.get ?? (() => useProjectStore.getState().projectRevision),
     ...dependencies.dataLink,
   });
+  runtime.register("dataLink.list", async (input, context) => ({
+    changed: false, data: await dataLinkHandlers.list(input, context),
+  }), {mode:"read", risk:"low"});
+  runtime.register("dataLink.refresh", async (input, context) => {
+    const data = await dataLinkHandlers.refresh(input, context);
+    return {changed:data.status === "refreshed", data};
+  }, {mode:"mutation", risk:"low", cooperativeCancellation:true});
+  runtime.register("dataLink.refreshAll", async (input, context) => {
+    const data = await dataLinkHandlers.refreshAll(input, context);
+    return {changed:data.refreshed > 0, data};
+  }, {mode:"mutation", risk:"low", cooperativeCancellation:true});
   runtime.register("dataLink.get", async (input, context) => ({
     changed: false,
     data: await dataLinkHandlers.get(input, context),

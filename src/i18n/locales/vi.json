@@ -1,4 +1,16 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "Làm mới", "refreshAll": "Làm mới tất cả DataLink", "lastSuccess": "Lần làm mới thành công cuối", "never": "Chưa làm mới",
+    "progress": "Tiến độ làm mới DataLink", "stop": "Dừng", "results": "Kết quả làm mới ({{count}})",
+    "status": {
+      "refreshed": "Đã làm mới", "local_changes": "Đã bảo vệ chỉnh sửa cục bộ; xác nhận thay thế trong DataLink",
+      "credential_required": "Nhập thông tin xác thực trong DataLink", "profile_relink_required": "Liên kết lại kết nối cục bộ phù hợp hoặc nhập thông tin xác thực",
+      "incompatible_schema": "Cấu trúc nguồn đã đổi; giữ nguyên ảnh chụp", "revision_conflict": "Dự án đã đổi; đã dừng làm mới",
+      "cancelled": "Đã hủy; giữ nguyên ảnh chụp", "failed": "Làm mới thất bại; giữ nguyên ảnh chụp",
+      "not_attempted": "Chưa thực hiện", "persistence_uncertain": "Không thể xác nhận trạng thái ghi; đã dừng làm mới",
+      "read_only": "Dự án chỉ đọc"
+    }
+  },
   "connectionProfiles": {
     "importOdbc": "Nhập bản chụp ODBC: {{name}}",
     "title": "Kết nối lưu trên máy", "saved": "Kết nối đã lưu", "embedded": "Cài đặt trong dự án / nhập lại mật khẩu",

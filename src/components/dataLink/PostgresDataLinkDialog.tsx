@@ -15,7 +15,6 @@ import type {
   PreviewResult,
   PostgresSelection,
   SavedDataLink,
-  DataLinkRefresh,
   SourceColumn,
   SourceObjectRef,
 } from "@/types/dataLink";
@@ -25,6 +24,7 @@ import { parseDataLinkDraftInteger, type DataLinkDraft, type DataLinkObjectDraft
 import { PostgresJoinEditor } from "./PostgresJoinEditor";
 import { PostgresSqlEditor } from "./PostgresSqlEditor";
 import { ConnectionProfilePanel } from "./ConnectionProfilePanel";
+import { useProjectStore } from "@/stores/useProjectStore";
 import "./dataLink.css";
 
 export interface OpenSavedDataLink {
@@ -327,23 +327,31 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const refreshLink = async (newTable: boolean) => {
     if (!saved || isBusy || readOnly || hasFieldErrors) return;
     let targetName = saved.tableName;
-    let refresh: DataLinkRefresh | undefined;
     if (newTable) {
       let suffix = 2;
       const names = new Set(existingDatasetNames.map((name) => name.toLowerCase()));
       do { targetName = `${saved.tableName}_${suffix++}`; } while (names.has(targetName.toLowerCase()));
-    } else {
-      refresh = {
-        tableId: saved.tableId, expectedRevision: saved.revision,
-        expectedGeneration: saved.generation, replaceModified: modified,
-      };
     }
     setBusy("import");
     setError(null);
     try {
+      if (!newTable) {
+        const owner = useProjectStore.getState().persistence;
+        if (!owner) throw new Error("An open native project is required");
+        await owner.flushThrough(owner.captureBarrier());
+        if (useProjectStore.getState().persistence !== owner) return;
+        const outcome = await dataLinkService.refreshSavedSnapshot({
+          tableId:saved.tableId, expectedProjectRevision:owner.snapshot().committedRevision,
+          expectedLinkRevision:saved.revision, expectedGeneration:saved.generation, replaceModified:modified,
+        }, credentials);
+        if (outcome.status !== "refreshed") throw new Error(t(`dataLinkRefresh.status.${outcome.status}`));
+        if (useProjectStore.getState().persistence !== owner) return;
+        await onImported(targetName, importedConnector);
+        onClose();
+        return;
+      }
       const result = await dataLinkService.importServerSnapshot(definition, credentials, saved.link.object, targetName, {
-        linkName: newTable ? targetName : saved.link.name,
-        refresh,
+        linkName: targetName,
       });
       if (result.status !== "completed") throw result.error ?? result.status;
       await onImported(result.imported[0]?.targetName ?? targetName, importedConnector);

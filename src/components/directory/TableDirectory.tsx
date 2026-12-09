@@ -8,7 +8,9 @@ export interface TableDirectoryProps {
   model:TableDirectoryModel;folder:string;tableInfo?:Record<string,string>;selectedIds:(string|null)[];readOnly:boolean;
   labels:{expand:string;collapse:string;more:string;transform:string;normalize:string};
   onOpenDataLink?: (tableId: string, refresh: boolean) => void;
-  dataLinkLabels?: { import: string; open: string };
+  onRefreshDataLink?: (tableId: string) => void;
+  refreshBusy?: boolean;
+  dataLinkLabels?: { import: string; open: string; refresh?: string; lastRefresh?: string; never?: string };
   onActivate:(kind:ProjectDocumentKind,id:string)=>void;
   onContextMenu:(kind:ProjectDocumentKind,id:string,event:MouseEvent)=>void;
   onRename:(id:string,name:string)=>Promise<void>;
@@ -41,7 +43,10 @@ export function TableDirectory(props:TableDirectoryProps){
     <div className="sp-table-group-tables">{group.needsNormalization&&<span className="sp-directory-warning">{labels.normalize}</span>}{group.tables.slice(0,limits[group.id]??200).map(table=><div key={table.id} className="sp-directory-table">{table.dataLink && props.onOpenDataLink ? (
       <div className="sp-datalink-group">
         <div className="sp-table-group-controls">
-          <button type="button" disabled={readOnly} title={props.dataLinkLabels?.import}
+          {props.onRefreshDataLink && <button type="button" disabled={readOnly || props.refreshBusy}
+            title={props.dataLinkLabels?.refresh} aria-label={`${props.dataLinkLabels?.refresh}: ${table.dataLink.name}`}
+            onClick={() => props.onRefreshDataLink?.(table.id)}><i className="fa-solid fa-arrows-rotate" aria-hidden="true" /></button>}
+          <button type="button" disabled={readOnly || props.refreshBusy} title={props.dataLinkLabels?.import}
             aria-label={`${props.dataLinkLabels?.import}: ${table.dataLink.name}`}
             onClick={() => props.onOpenDataLink?.(table.id, true)}><i className="fa-solid fa-file-import" aria-hidden="true" /></button>
         </div>
@@ -51,6 +56,11 @@ export function TableDirectory(props:TableDirectoryProps){
             <span className="sp-directory-toggle" aria-hidden="true" />
             <i className="ds-icon fa-solid fa-database" aria-hidden="true" /><span className="ds-name">{table.dataLink.name}</span>
           </button>
+          {props.dataLinkLabels?.lastRefresh && <small className="ds-info" title={props.dataLinkLabels.lastRefresh}>
+            {props.dataLinkLabels.lastRefresh}: {table.dataLink.lastSuccessfulRefreshAt
+              ? new Date(table.dataLink.lastSuccessfulRefreshAt).toLocaleString()
+              : props.dataLinkLabels.never}
+          </small>}
           {row({...table,kind:'table'},true,table.children.length>0)}
         </div>
       </div>

@@ -33,6 +33,45 @@ connections use read-only transactions, a 30-second statement timeout and a
 5-second lock timeout. Use a least-privilege read-only database account; these
 controls are not a sandbox for untrusted server-side functions or extensions.
 
+## Saved DataLink refresh
+
+The Table Directory offers **Refresh** for one saved link and **Refresh all
+DataLinks** for the open native project. Both desktop and MCP use the same guarded
+native replacement operation. Refresh All takes a finite snapshot (at most 1,000
+links), processes table IDs sequentially, and reports each result. Stop preserves
+already committed items; unattempted items are labelled separately.
+
+Compatible refreshes preserve table and column identity, so existing Analysis
+bindings remain intact. Snapshot data and the last-successful-refresh time commit
+together. Source errors, cancellation, incompatible ordered column names/types,
+local edits and stale revision guards leave the old snapshot and timestamp intact.
+Older links show no refresh time until their first successful refresh.
+
+Missing credentials open the existing desktop DataLink entry flow for a single
+refresh. Only the desktop's explicit replacement action can replace local edits.
+Bulk refresh and MCP never replace local edits or accept passwords, source/query
+overrides or caller-supplied success timestamps.
+
+MCP tools: `statsplayground_data_link_list`, `statsplayground_data_link_refresh`,
+and `statsplayground_data_link_refresh_all`. Mutations require
+`control.expectedProjectRevision`; single refresh also requires `tableId`,
+`expectedLinkRevision`, and `expectedGeneration` from the list result. Missing
+device-local credentials return a structured per-link outcome rather than a
+password prompt. An uncertain native receipt stops the batch until persistence
+recovery establishes the result.
+
+MCP Stop and deadlines still cancel the active source after earlier items commit.
+The response retains those committed outcomes; if completion cannot be confirmed
+within the broker grace period, it reports `outcome_uncertain` rather than implying
+that committed changes were rolled back.
+
+Run `npm run test:datalink-refresh-bridge` for the native broker unit tests and
+cross-language cancellation/deadline regressions through the real application
+runtime, persistence coordinator, bridge and broker. Its isolated Rust fixture
+imports the production broker/models but substitutes the unused Tauri desktop
+adapter and application error wrapper. Sources/persistence transport are seeded
+test doubles; this is not desktop, DuckDB, live-source or OS-vault acceptance.
+
 ## DataLink diagnostics
 
 StatsPlayground writes DataLink diagnostic events to `~/.statsplayground/datalink.log`

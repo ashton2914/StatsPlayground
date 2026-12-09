@@ -1,4 +1,16 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "刷新", "refreshAll": "刷新全部 DataLink", "lastSuccess": "最后成功刷新", "never": "尚未刷新",
+    "progress": "DataLink 刷新进度", "stop": "停止", "results": "刷新结果（{{count}}）",
+    "status": {
+      "refreshed": "刷新成功", "local_changes": "已保护本地编辑；请在 DataLink 中确认替换",
+      "credential_required": "请在 DataLink 中输入凭据", "profile_relink_required": "请重新关联匹配的本地连接或输入凭据",
+      "incompatible_schema": "源结构已改变；已保留原快照", "revision_conflict": "项目已改变；已停止刷新",
+      "cancelled": "已取消；已保留原快照", "failed": "刷新失败；已保留原快照",
+      "not_attempted": "未尝试", "persistence_uncertain": "无法确认提交状态；已停止刷新",
+      "read_only": "项目为只读"
+    }
+  },
   "connectionProfiles": {
     "importOdbc": "导入 ODBC 快照：{{name}}",
     "title": "本地保存的连接", "saved": "已保存连接", "embedded": "项目内嵌设置 / 重新输入密码",
