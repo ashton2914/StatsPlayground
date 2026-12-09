@@ -234,7 +234,9 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     if (selectedItem) {
       editObject(selectedItem.key, { selection: next, ...(next.customQuery ? { customQueryDraft: next.customQuery } : {}) });
       updateItem(selectedItem.key, { previewed: false });
-    } else if (saved) setSavedSelection(next);
+    } else if (saved) {
+      setSavedSelection(!saved.link.object.selection && !next.customQuery ? undefined : next);
+    }
     setPreview(null);
   };
 

@@ -74,6 +74,18 @@ test("saved custom SQL can be validated and saved without connecting or executin
   await expect(component.getByLabel("Preview calls")).toHaveText("0");
 });
 
+test("toggling custom SQL preserves a disconnected legacy all-column link", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness saved={{ ...saved, refresh: false }} />);
+  await component.getByLabel("Use custom SQL", { exact: true }).check();
+  await component.getByRole("textbox", { name: "PostgreSQL SQL", exact: true }).fill("SELECT 7 AS order_id");
+  await component.getByLabel("Use custom SQL", { exact: true }).uncheck();
+  await component.getByRole("button", { name: "Save DataLink", exact: true }).click();
+  await expect(component.getByLabel("Saved link")).not.toBeEmpty();
+  await expect(component.getByLabel("Saved link")).not.toContainText('"selection"');
+  await expect(component.getByLabel("Connection calls")).toHaveText("0");
+  await expect(component.getByLabel("Preview calls")).toHaveText("0");
+});
+
 test("disabling saved custom SQL persists the retained builder without executing", async ({ mount }) => {
   const component = await mount(<DataLinkHarness saved={{
     ...saved, refresh: false, link: {
