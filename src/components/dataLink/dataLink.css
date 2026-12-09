@@ -471,6 +471,11 @@
   outline: none;
 }
 
+.postgres-password-field input::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+
 .postgres-password-field {
   grid-column: span 2;
 }

@@ -5,11 +5,12 @@ import { PostgresDataLinkDialog, type OpenSavedDataLink } from "../src/component
 import { createDataLinkDraft, type DataLinkObjectDraft } from "../src/utils/dataLinkDrafts";
 import { dataLinkService } from "../src/services/dataLinkService";
 
-export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, initialObjects }: {
+export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, previewRace = false, initialObjects }: {
   language?: string;
   saved?: OpenSavedDataLink;
   wide?: boolean;
   workspace?: boolean;
+  previewRace?: boolean;
   initialObjects?: Record<string, DataLinkObjectDraft>;
 }) {
   const [draft, setDraft] = useState(() => ({
@@ -20,6 +21,8 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
   const [importedSelection, setImportedSelection] = useState("");
   const [request, setRequest] = useState("");
   const [closed, setClosed] = useState(false);
+  const [previewRequests, setPreviewRequests] = useState(0);
+  const [finishedPreviews, setFinishedPreviews] = useState(0);
   const [connectionCalls, setConnectionCalls] = useState(0);
 
   useEffect(() => {
@@ -54,6 +57,11 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     dataLinkService.getServerSchema = async () => columns;
     dataLinkService.previewServerObject = async (_, __, object) => {
       const projected = columns.filter(({ name }) => object.selection?.columns.includes(name));
+      if (previewRace) {
+        setPreviewRequests((count) => count + 1);
+        if (projected.length === 1) await new Promise((resolve) => window.setTimeout(resolve, 800));
+        setFinishedPreviews((count) => count + 1);
+      }
       return {
         objectName: object.name,
         columns: projected,
@@ -74,7 +82,7 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       dataLinkService.importServerSnapshot = previousImport;
       void i18n.changeLanguage(previousLanguage);
     };
-  }, [language, wide]);
+  }, [language, wide, previewRace]);
 
   if (!ready) return null;
 
@@ -82,6 +90,8 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     <>
     <output aria-label="Imported selection">{importedSelection}</output>
     <output aria-label="Connection calls">{connectionCalls}</output>
+    {previewRace && <output aria-label="Preview requests">{previewRequests}</output>}
+    {previewRace && <output aria-label="Finished previews">{finishedPreviews}</output>}
     <output aria-label="Import request">{request}</output>
     {workspace && <button onClick={() => setClosed(!closed)}>Switch workspace view</button>}
     {!closed && <PostgresDataLinkDialog

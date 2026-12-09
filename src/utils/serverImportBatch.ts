@@ -6,7 +6,6 @@ export interface ServerImportItem {
   targetName: string;
   selected: boolean;
   selection?: PostgresSelection;
-  previewed?: boolean;
   status: "pending" | "importing" | "completed" | "failed";
   rows?: number;
   message?: string;

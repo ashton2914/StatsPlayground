@@ -292,14 +292,14 @@
     "retryColumns": "Mở lại đối tượng để thử tải các cột.",
     "filters": "Bộ lọc",
     "previewHeading": "Xem trước dữ liệu",
-    "previewSelection": "Xem trước dữ liệu đã chọn",
+    "retryPreview": "Thử xem trước lại",
     "chooseColumns": "Chọn cột để xem trước dữ liệu.",
-    "runPreview": "Bấm nút xem trước để xem dữ liệu đã chọn.",
+    "fixPreviewBeforeImport": "Hãy xử lý lỗi xem trước rồi nhập dữ liệu.",
     "previewReady": "Đã xem trước",
-    "previewNeeded": "Cần xem trước",
+    "previewFailed": "Không thể xem trước",
     "selectedColumns": "Đã chọn {{count}} cột",
     "importSummary": "{{count}} đối tượng · {{selection}}",
-    "previewBeforeImport": "Xem trước từng bảng hoặc khung nhìn đã chọn trước khi nhập."
+    "previewBeforeImport": "Đang chờ xem trước các bảng và khung nhìn đã chọn."
   },
   "folder": {
     "defaultName": "Thư mục mới",

@@ -11,16 +11,15 @@ test("previews and imports the same PostgreSQL selection", async ({ mount }) => 
   await component.getByRole("checkbox", { name: "order_id" }).check();
   const importButton = component.getByRole("button", { name: "Import selected (1)", exact: true });
   await expect(importButton).toBeDisabled();
-  await expect(component.getByText("42", { exact: true })).toHaveCount(0);
+  await expect(component.getByText("42", { exact: true })).toBeVisible();
+  await expect(component.getByRole("button", { name: "Preview selected data" })).toHaveCount(0);
   await component.getByRole("button", { name: "Add filter" }).click();
   await component.getByLabel("Filter value").fill("40");
   await component.getByLabel("Comparison").selectOption("atLeast");
-  await component.getByRole("button", { name: "Preview selected data" }).click();
   await expect(component.getByText("42", { exact: true })).toBeVisible();
   await expect(importButton).toBeEnabled();
   await component.getByLabel("Filter value").fill("41");
   await expect(importButton).toBeDisabled();
-  await component.getByRole("button", { name: "Preview selected data" }).click();
   await importButton.click();
   await expect(component.getByLabel("Imported selection")).toHaveText(
     '{"columns":["order_id"],"filters":[{"column":"order_id","operator":"atLeast","value":"41"}]}',
@@ -33,6 +32,7 @@ test("PostgreSQL validates connection parameters", async ({ mount }) => {
   const password = component.getByLabel("Password", { exact: true });
   await expect(connectButton).toBeDisabled();
   await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(password).toHaveAttribute("placeholder", "Password is required.");
   await expect(password).toHaveAccessibleDescription("Password is required.");
   await password.fill("temporary-secret");
   await expect(connectButton).toBeEnabled();
@@ -128,8 +128,10 @@ for (const viewport of [{ width: 1100, height: 700 }, { width: 820, height: 540 
     await component.getByRole("button", { name: "Connect", exact: true }).click();
     await component.getByRole("button", { name: "orders public" }).click();
     await component.getByRole("button", { name: "Select all", exact: true }).click();
-    for (let i = 0; i < 4; i++) await component.getByRole("button", { name: "Add filter", exact: true }).click();
-    await component.getByRole("button", { name: "Preview selected data", exact: true }).click();
+    for (let i = 0; i < 4; i++) {
+      await component.getByRole("button", { name: "Add filter", exact: true }).click();
+      await component.getByLabel("Filter value").last().fill("42");
+    }
     const table = component.locator(".datalink-table-wrap");
     await expect(table.locator("tbody tr")).toHaveCount(100);
     expect((await table.boundingBox())!.height).toBeGreaterThanOrEqual(180);
@@ -186,7 +188,6 @@ test("connect opens the object browser and restores column selections and filter
   await component.getByRole("checkbox", { name: "order_id" }).check();
   await results.getByRole("button", { name: "Add filter" }).click();
   await results.getByLabel("Filter value").fill("41");
-  await results.getByRole("button", { name: "Preview selected data" }).click();
   await expect(component.getByRole("main").getByText("42", { exact: true })).toBeVisible();
   await results.getByLabel("Target dataset name").fill("Draft output");
   const switchView = component.getByRole("button", { name: "Switch workspace view" });
@@ -195,8 +196,7 @@ test("connect opens the object browser and restores column selections and filter
   await connect();
   await expect(component.getByRole("checkbox", { name: "order_id" })).toBeChecked();
   await expect(results.getByLabel("Filter value")).toHaveValue("41");
-  await expect(component.getByRole("main").getByText("42", { exact: true })).toHaveCount(0);
-  await results.getByRole("button", { name: "Preview selected data" }).click();
+  await expect(component.getByRole("main").getByText("42", { exact: true })).toBeVisible();
   await expect(results.getByLabel("Target dataset name")).toHaveValue("Draft output");
 });
 
@@ -217,7 +217,6 @@ test("only checked columns add objects to the import and switching objects keeps
   await expect(column).not.toBeChecked();
   await expect(component.getByRole("button", { name: "Import selected (0)" })).toBeDisabled();
   await column.check();
-  await component.getByRole("button", { name: "Preview selected data" }).click();
   await customers.click();
   await expect(column).not.toBeChecked();
   await column.check();
@@ -228,7 +227,6 @@ test("only checked columns add objects to the import and switching objects keeps
   await column.uncheck();
   await customers.click();
   await expect(column).toBeChecked();
-  await component.getByRole("button", { name: "Preview selected data" }).click();
   await component.getByRole("button", { name: "Import selected (1)" }).click();
   await expect(component.getByLabel("Import request")).toHaveText('{"target":"customers"}');
 });
@@ -261,8 +259,22 @@ test("shows a Chinese column browser in dark mode with keyboard selection", asyn
   await column.focus();
   await page.keyboard.press("Space");
   await expect(column).toBeChecked();
-  await component.getByRole("button", { name: "预览所选数据" }).click();
   await expect(component.getByRole("columnheader", { name: "order_id" })).toBeVisible();
   await expect(component.getByRole("columnheader")).toHaveCount(1);
   await component.locator(".postgres-datalink-dialog").screenshot({ path: testInfo.outputPath("dark-chinese-preview.png") });
+});
+
+test("a slow response cannot replace a newer selection", async ({ mount }) => {
+  const component = await mount(<DataLinkHarness wide previewRace />);
+  await component.getByLabel("Password", { exact: true }).fill("temporary-secret");
+  await component.getByRole("button", { name: "Connect", exact: true }).click();
+  await component.getByRole("checkbox", { name: "order_id", exact: true }).check();
+  await expect(component.getByLabel("Preview requests")).toHaveText("1");
+  await component.getByRole("checkbox", { name: "Measurement channel 1 (mAh)", exact: true }).check();
+  await expect(component.getByRole("columnheader")).toHaveCount(2);
+  await expect(component.getByLabel("Finished previews")).toHaveText("2");
+  await expect(component.getByRole("columnheader")).toHaveCount(2);
+  await component.getByRole("button", { name: "Clear selection", exact: true }).click();
+  await expect(component.getByRole("table")).toHaveCount(0);
+  await expect(component.getByRole("button", { name: "Import selected (0)" })).toBeDisabled();
 });

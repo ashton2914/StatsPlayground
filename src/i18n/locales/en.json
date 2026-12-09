@@ -399,16 +399,16 @@
     "retryColumns": "Open the object again to retry loading columns.",
     "filters": "Filters",
     "previewHeading": "Data preview",
-    "previewSelection": "Preview selected data",
+    "retryPreview": "Retry preview",
     "chooseColumns": "Select columns to preview data.",
-    "runPreview": "Run the preview to see the selected data.",
+    "fixPreviewBeforeImport": "Resolve preview errors before importing.",
     "previewReady": "Previewed",
-    "previewNeeded": "Needs preview",
+    "previewFailed": "Preview failed",
     "selectedColumns_one": "{{count}} column selected",
     "selectedColumns_other": "{{count}} columns selected",
     "importSummary_one": "{{count}} object · {{selection}}",
     "importSummary_other": "{{count}} objects · {{selection}}",
-    "previewBeforeImport": "Preview each selected table or view before importing."
+    "previewBeforeImport": "Waiting for previews of the selected tables and views."
   },
   "folder": {
     "defaultName": "New Folder",

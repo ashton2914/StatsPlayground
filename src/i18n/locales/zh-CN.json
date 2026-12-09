@@ -368,8 +368,8 @@
     "filterOperator": "比较条件",
     "filterValue": "筛选值",
     "addFilter": "添加筛选条件",
-    "previewSelection": "预览所选数据",
-    "previewBeforeImport": "导入前，请先预览每个已选的表或视图。",
+    "retryPreview": "重试预览",
+    "previewBeforeImport": "正在等待所选表和视图的预览结果。",
     "validation": {
       "required": "请填写{{field}}。",
       "portRange": "请输入 1 至 65535 之间的整数。",
@@ -410,9 +410,9 @@
     "filters": "筛选条件",
     "previewHeading": "数据预览",
     "chooseColumns": "勾选列后，即可预览数据。",
-    "runPreview": "点击预览，查看所选数据。",
+    "fixPreviewBeforeImport": "请先解决预览错误，再导入。",
     "previewReady": "已预览",
-    "previewNeeded": "待预览",
+    "previewFailed": "预览失败",
     "selectedColumns": "已选 {{count}} 列",
     "importSummary": "{{count}} 个对象 · {{selection}}"
   },
