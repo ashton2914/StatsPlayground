@@ -5,6 +5,8 @@ import { createControlChartDocument } from "@/components/analysis/adapters/contr
 import { createControlChartDefinition, CONTROL_CHART_TYPES, isValidControlChartMemory } from "@/types/controlChart";
 import { createParetoDocument } from "@/components/analysis/adapters/paretoAnalysisAdapter";
 import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation } from "@/types/pareto";
+import { createProcessScreeningDocument } from "@/components/analysis/adapters/processScreeningAnalysisAdapter";
+import { createProcessScreeningDefinition, isProcessScreeningDefinition, type ProcessScreeningDefinition, type ProcessScreeningPresentation } from "@/types/processScreening";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
 import type {
   AnalysisCommandResult,
@@ -171,6 +173,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "processScreening") return `${i18n.t("processScreening.title")} ${items.filter((i) => i.analysisKind === "processScreening").length + 1}`;
   if (kind === "pareto") return `${i18n.t("pareto.title")} ${items.filter((i) => i.analysisKind === "pareto").length + 1}`;
   if (kind === "controlChart") return `${i18n.t("controlChart.title")} ${items.filter((i) => i.analysisKind === "controlChart").length + 1}`;
   if (kind === "msa") return `MSA ${items.filter((i) => i.analysisKind === "msa").length + 1}`;
@@ -242,7 +245,17 @@ function validateParetoDraft(definition: ParetoDefinition, presentation: ParetoP
   }
 }
 
+function validateProcessScreeningDraft(definition: ProcessScreeningDefinition, presentation: ProcessScreeningPresentation | undefined): void {
+  if (!isProcessScreeningDefinition(definition)
+    || (presentation !== undefined && (!presentation || presentation.schemaVersion !== 1
+      || presentation.layout !== "process-screening-v1"
+      || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key))))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("processScreening.invalidDefinition"));
+  }
+}
+
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.fingerprint(document);
   if (document.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(document);
   if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.fingerprint(document);
   if (document.analysisKind === "msa") return analysisExecutors.msa.fingerprint(document);
@@ -620,6 +633,13 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  processScreening: {
+    async create(input, context) {
+      validateProcessScreeningDraft(input.draft.definition, input.draft.presentation);
+      return createProcessScreeningDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   pareto: {
     async create(input, context) {
       validateParetoDraft(input.draft.definition, input.draft.presentation);
@@ -728,6 +748,13 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  processScreening: {
+    buildNext(current, input, updatedAt) {
+      validateProcessScreeningDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
   pareto: {
     buildNext(current, input, updatedAt) {
       validateParetoDraft(input.draft.definition, input.draft.presentation);
@@ -832,6 +859,17 @@ export const analysisUpdateValidators = {
 
 export const analysisCommandSchemas = (() => {
   const msaField = objectSchema({ required:["name","type"],properties:{ columnId:stringSchema(),name:stringSchema(),type:enumSchema(["continuous","nominal","ordinal"]) },additionalProperties:false });
+  const screeningField = { ...msaField, properties: { ...msaField.properties, type: enumSchema(["continuous"]) } };
+  const screeningDefinition = objectSchema({
+    required: ["kind", "responses", "order"],
+    properties: { kind: { type: "string", const: "processScreening" },
+      responses: { ...arraySchema(screeningField), minItems: 1, maxItems: 64 },
+      order: nullableSchema(screeningField) },
+    additionalProperties: false,
+  });
+  const screeningPresentation = objectSchema({ required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "process-screening-v1" } },
+    additionalProperties: false });
   const paretoDefinition = objectSchema({
     required: ["kind", "category", "frequency"],
     properties: { kind: { type: "string", const: "pareto" },
@@ -1156,6 +1194,18 @@ export const analysisCommandSchemas = (() => {
     additionalProperties: false,
   });
   return {
+    processScreening: {
+      analysisKind: "processScreening", supportsGraphPresentation: false, supportsReportEmbedding: false,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "processScreening" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: screeningDefinition, presentation: screeningPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "processScreening" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: screeningDefinition, presentation: screeningPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
     pareto: {
       analysisKind: "pareto", supportsGraphPresentation: false, supportsReportEmbedding: true,
       create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
@@ -1334,6 +1384,14 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  processScreening: {
+    analysisKind: "processScreening",
+    create: { analysisKind: "processScreening", sourceDatasetId: "dataset-1",
+      draft: { definition: createProcessScreeningDefinition([{ name: "DIM1", type: "continuous" }]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "processScreening",
+      draft: { definition: createProcessScreeningDefinition([{ name: "DIM2", type: "continuous" }]) } }),
+    run: (analysisId) => ({ analysisId }),
+  },
   pareto: {
     analysisKind: "pareto",
     create: { analysisKind: "pareto", sourceDatasetId: "dataset-1",

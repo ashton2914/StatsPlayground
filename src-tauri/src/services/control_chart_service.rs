@@ -124,11 +124,11 @@ impl<'a> ControlChartService<'a> {
 }
 
 #[derive(Debug)]
-struct Observation {
-    id: String,
-    value: f64,
-    subgroup: Option<String>,
-    size: f64,
+pub(crate) struct Observation {
+    pub(crate) id: String,
+    pub(crate) value: f64,
+    pub(crate) subgroup: Option<String>,
+    pub(crate) size: f64,
 }
 
 fn read_rows(
@@ -260,7 +260,7 @@ fn series(code: &str, points: Vec<ControlChartPoint>) -> ControlChartSeries {
     }
 }
 
-fn compute(
+pub(crate) fn compute(
     request: &ControlChartRequest,
     rows: &[Observation],
 ) -> Result<ControlChartResponse, AppError> {

@@ -37,12 +37,13 @@ pub enum MemoryChartSettings {
     },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ControlChartField {
     pub name: String,
     #[serde(rename = "type")]
     pub field_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column_id: Option<String>,
 }
 

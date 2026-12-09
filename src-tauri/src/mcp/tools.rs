@@ -1547,8 +1547,42 @@ pub struct HypothesisTestAnalysisCreateInput {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisCreateInput {
+    pub source_dataset_id: String,
+    pub draft: ProcessScreeningAnalysisCreateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisCreateDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: crate::models::process_screening::ProcessScreeningDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisUpdateInput {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: ProcessScreeningAnalysisUpdateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisUpdateDraft {
+    pub definition: crate::models::process_screening::ProcessScreeningDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisCreateToolInput {
+    ProcessScreening(ProcessScreeningAnalysisCreateInput),
     Distribution(DistributionAnalysisCreateInput),
     FitYByX(FitYByXAnalysisCreateInput),
     FitModel(FitModelAnalysisCreateInput),
@@ -1590,6 +1624,7 @@ pub struct HypothesisTestAnalysisUpdateInput {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisUpdateToolInput {
+    ProcessScreening(ProcessScreeningAnalysisUpdateInput),
     Distribution(DistributionAnalysisUpdateInput),
     FitYByX(FitYByXAnalysisUpdateInput),
     FitModel(FitModelAnalysisUpdateInput),
@@ -1649,6 +1684,7 @@ pub struct FitModelAnalysisDefinition {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum AnalysisDefinition {
+    ProcessScreening(crate::models::process_screening::ProcessScreeningDefinition),
     Distribution(DistributionAnalysisDefinition),
     FitYByX(FitYByXAnalysisDefinition),
     FitModel(FitModelAnalysisDefinition),
@@ -1740,6 +1776,7 @@ pub struct DatasetMeta {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum AnalysisKind {
+    ProcessScreening,
     Distribution,
     FitYByX,
     FitModel,
@@ -2911,7 +2948,7 @@ mod tests {
         let variants = entry.input_schema["oneOf"]
             .as_array()
             .expect("analysis create oneOf variants");
-        assert_eq!(variants.len(), 4);
+        assert_eq!(variants.len(), 5);
         assert!(variants.iter().any(|variant| {
             variant["properties"]["analysisKind"]["const"] == json!("distribution")
                 && variant["required"]
@@ -2927,6 +2964,28 @@ mod tests {
             invalid.is_err(),
             "analysis.create accepted a missing draft payload"
         );
+    }
+
+    #[test]
+    fn process_screening_mcp_accepts_typed_create_update_and_run_output() {
+        let definition = json!({"kind":"processScreening","responses":[{"name":"Length","type":"continuous"}],"order":null});
+        let create = json!({"analysisKind":"processScreening","sourceDatasetId":"synthetic",
+            "draft":{"name":"Screen","definition":definition}});
+        let normalized = normalize_json::<AnalysisCreateToolInput>(create.clone()).unwrap();
+        assert_eq!(normalized, create);
+        assert!(serde_json::from_value::<AnalysisCreateToolInput>(create).is_ok());
+        assert!(serde_json::from_value::<AnalysisUpdateToolInput>(json!({
+            "analysisKind":"processScreening","analysisId":"screen-1","expectedConfigRevision":1,
+            "draft":{"definition":definition}
+        })).is_ok());
+        assert!(serde_json::from_value::<AnalysisDefinition>(definition.clone()).is_ok());
+        assert!(serde_json::from_value::<AnalysisExecutionState>(json!({
+            "status":"success","analysisKind":"processScreening","analysisId":"screen-1","datasetId":"synthetic",
+            "configRevision":1,"request":{},"result":{"totalRows":2,"characteristics":[]}
+        })).is_ok());
+        let mut bad = definition;
+        bad["result"] = json!({});
+        assert!(serde_json::from_value::<AnalysisDefinition>(bad).is_err());
     }
 
     #[test]

@@ -55,6 +55,7 @@ import { HypothesisTestDialog } from "./hypothesisTest";
 import { MsaDialog } from "./msa/MsaDialog";
 import { ControlChartDialog } from "./controlChart/ControlChartDialog";
 import { ParetoDialog } from "./pareto/ParetoDialog";
+import { ProcessScreeningDialog } from "./processScreening/ProcessScreeningDialog";
 import {
   FitModelRoleDialog,
   type FitModelCreateDefinition,
@@ -506,6 +507,7 @@ export function Workspace() {
   const [showMsaDialog, setShowMsaDialog] = useState<"msa" | "variabilityGauge" | null>(null);
   const [showControlChartDialog, setShowControlChartDialog] = useState(false);
   const [showParetoDialog, setShowParetoDialog] = useState(false);
+  const [showProcessScreeningDialog, setShowProcessScreeningDialog] = useState(false);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
   const [showProcessCapabilityDialog, setShowProcessCapabilityDialog] = useState(false);
@@ -1234,7 +1236,7 @@ export function Workspace() {
     const requestedDatasetId = dataset.id;
     const requestEpoch = distributionEditRequestEpochRef.current + 1;
     distributionEditRequestEpochRef.current = requestEpoch;
-    if (analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
+    if (analysis.analysisKind === "processScreening" || analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
       setEditingAnalysisId(id);
       return;
     }
@@ -2996,6 +2998,8 @@ export function Workspace() {
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={() => setShowParetoDialog(true)}>{t("pareto.title")}</button>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
+                  onClick={() => setShowProcessScreeningDialog(true)}>{t("processScreening.title")}</button>
+                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                    onClick={() => void handleCreateDistribution(true)}>{t("processCapability.title")}</button>
                 <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
                   onClick={()=>setShowMsaDialog("variabilityGauge")}>{t("msa.variabilityGaugeTitle")}</button>
@@ -3635,6 +3639,15 @@ export function Workspace() {
         />
       )}
 
+      {showProcessScreeningDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <ProcessScreeningDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("processScreening.title")} ${analysisItems.filter((a) => a.analysisKind === "processScreening").length + 1}`}
+          onCancel={() => setShowProcessScreeningDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "processScreening",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowProcessScreeningDialog(false);
+          }} />
+      )}
       {showParetoDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
         <ParetoDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
           defaultName={`${t("pareto.title")} ${analysisItems.filter((a) => a.analysisKind === "pareto").length + 1}`}
@@ -3733,6 +3746,16 @@ export function Workspace() {
               onCreateDefinition={(submitted) => handleUpdateFitModelAnalysisInputs(editingAnalysis, submitted)}
             />
           );
+        }
+        if (editingAnalysis.analysisKind === "processScreening") {
+          return <ProcessScreeningDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "processScreening", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
         }
         if (editingAnalysis.analysisKind === "pareto") {
           return <ParetoDialog dataset={dataset} defaultName={editingAnalysis.name}

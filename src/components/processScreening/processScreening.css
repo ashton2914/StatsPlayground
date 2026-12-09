@@ -1,0 +1,6 @@
+.sp-screening-dialog { width: min(600px, 95vw); max-height: 90vh; }
+.sp-screening-dialog .sp-dialog-body { overflow-y: auto; }
+.sp-screening-fields { display: grid; gap: 8px; border: 0; padding: 0; margin: 12px 0; min-width: 0; }
+.sp-screening-fields legend { color: var(--fg-primary); margin-bottom: 8px; }
+.sp-screening-dialog p { color: var(--fg-secondary); font-size: 12px; }
+.sp-screening-dialog [role="alert"] { color: var(--fg-danger); }

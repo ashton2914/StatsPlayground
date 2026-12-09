@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "processScreening",
+      "documentSchemaVersion": 1,
+      "definitionKind": "processScreening",
+      "presentation": { "schemaVersion": 1, "layout": "process-screening-v1" }
+    },
+    {
       "analysisKind": "pareto",
       "documentSchemaVersion": 1,
       "definitionKind": "pareto",

@@ -2,6 +2,7 @@ import type { FieldRef } from "../graphCore/types";
 import type { MsaDefinition, MsaPresentation } from "./msa";
 import type { ControlChartDefinition, ControlChartPresentation } from "./controlChart";
 import type { ParetoDefinition, ParetoPresentation } from "./pareto";
+import type { ProcessScreeningDefinition, ProcessScreeningPresentation } from "./processScreening";
 
 import type { DistributionAnalysisConfig, DistributionItem } from "./distribution";
 import type { EmbeddedGraphConfig } from "./graphBuilder";
@@ -17,7 +18,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -43,6 +44,7 @@ export type AnalysisPresentation =
   | MsaPresentation
   | ControlChartPresentation
   | ParetoPresentation
+  | ProcessScreeningPresentation
   | HypothesisTestAnalysisPresentation;
 
 export interface DistributionAnalysisDefinition {
@@ -137,7 +139,15 @@ export type AnalysisDocument =
   | HypothesisTestAnalysisDocument
   | MsaAnalysisDocument
   | ControlChartAnalysisDocument
-  | ParetoAnalysisDocument;
+  | ParetoAnalysisDocument
+  | ProcessScreeningAnalysisDocument;
+
+export interface ProcessScreeningAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "processScreening";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: ProcessScreeningDefinition; presentation: ProcessScreeningPresentation;
+  createdAt: string; updatedAt: string;
+}
 
 export interface ParetoAnalysisDocument {
   schemaVersion: 1; documentType: "analysis"; analysisKind: "pareto";

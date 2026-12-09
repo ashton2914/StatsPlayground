@@ -24,10 +24,12 @@ import type { DistributionItem } from "@/types/distribution";
 import { toMsaEditor, patchMsaDocument, type MsaEditorItem } from "./adapters/msaAnalysisAdapter";
 import { toControlChartEditor, patchControlChartDocument, type ControlChartEditorItem } from "./adapters/controlChartAnalysisAdapter";
 import { toParetoEditor, patchParetoDocument, type ParetoEditorItem } from "./adapters/paretoAnalysisAdapter";
+import { toProcessScreeningEditor, patchProcessScreeningDocument, type ProcessScreeningEditorItem } from "./adapters/processScreeningAnalysisAdapter";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 export type AnalysisEditorItemByKind = {
+  processScreening: ProcessScreeningEditorItem;
   pareto: ParetoEditorItem;
   controlChart: ControlChartEditorItem;
   msa: MsaEditorItem;
@@ -52,6 +54,15 @@ interface AnalysisEditorPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisEditorRegistry = {
+  processScreening: {
+    describe: (document, _dataset, t) => [
+      { key: "responses", label: t("processScreening.responses"), value: document.definition.responses.map((f) => f.name).join(", ") },
+      { key: "order", label: t("controlChart.order"), value: document.definition.order?.name ?? t("processScreening.rowOrder") },
+      { key: "baseline", label: t("processScreening.baseline"), value: t("processScreening.phaseI") },
+    ],
+    toEditor: toProcessScreeningEditor,
+    createPatch: patchProcessScreeningDocument,
+  },
   pareto: {
     describe: (document, _dataset, t) => [
       { key: "category", label: t("pareto.category"), value: document.definition.category.name },
@@ -107,6 +118,9 @@ export const analysisEditorRegistry = {
 } satisfies { [Kind in AnalysisKind]: AnalysisEditorPolicy<Kind> | null };
 
 export function describeAnalysisDocument(
+  document: AnalysisDocumentByKind["processScreening"], dataset: DatasetMeta | null, translate: Translate,
+): AnalysisSummaryEntry[];
+export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["pareto"], dataset: DatasetMeta | null, translate: Translate,
 ): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
@@ -140,6 +154,7 @@ export function describeAnalysisDocument(
   dataset: DatasetMeta | null,
   translate: Translate,
 ): AnalysisSummaryEntry[] {
+  if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.describe(document, dataset, translate);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.describe(document, dataset, translate);
   if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.describe(document, dataset, translate);
   if (document.analysisKind === "msa") return analysisEditorRegistry.msa.describe(document, dataset, translate);
@@ -155,6 +170,7 @@ export function describeAnalysisDocument(
   return analysisEditorRegistry.hypothesisTest.describe(document, dataset, translate);
 }
 
+export function toAnalysisEditorItem(document: AnalysisDocumentByKind["processScreening"]): ProcessScreeningEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["pareto"]): ParetoEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["controlChart"]): ControlChartEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["msa"]): MsaEditorItem;
@@ -173,6 +189,7 @@ export function toAnalysisEditorItem(
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind[AnalysisKind],
 ): AnalysisEditorItemByKind[AnalysisKind] {
+  if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.toEditor(document);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.toEditor(document);
   if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.toEditor(document);
   if (document.analysisKind === "msa") return analysisEditorRegistry.msa.toEditor(document);
@@ -188,6 +205,7 @@ export function toAnalysisEditorItem(
   return analysisEditorRegistry.hypothesisTest.toEditor(document);
 }
 
+export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["processScreening"], submitted: ProcessScreeningEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["pareto"], submitted: ParetoEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["controlChart"], submitted: ControlChartEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["msa"], submitted: MsaEditorItem, updatedAt: string): AnalysisDocumentPatch;
@@ -216,6 +234,7 @@ export function createAnalysisEditorPatch(
   submitted: AnalysisEditorItemByKind[AnalysisKind],
   updatedAt: string,
 ): AnalysisDocumentPatch {
+  if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.createPatch(document, submitted as ProcessScreeningEditorItem, updatedAt);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.createPatch(document, submitted as ParetoEditorItem, updatedAt);
   if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.createPatch(document, submitted as ControlChartEditorItem, updatedAt);
   if (document.analysisKind === "msa") return analysisEditorRegistry.msa.createPatch(document, submitted as MsaEditorItem, updatedAt);

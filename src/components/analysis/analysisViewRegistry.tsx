@@ -15,6 +15,7 @@ import { HypothesisTestAnalysisResults } from "./renderers/HypothesisTestAnalysi
 import { MsaAnalysisResults } from "./renderers/MsaAnalysisResults";
 import { ControlChartAnalysisResults } from "./renderers/ControlChartAnalysisResults";
 import { ParetoAnalysisResults } from "./renderers/ParetoAnalysisResults";
+import { ProcessScreeningAnalysisResults } from "./renderers/ProcessScreeningAnalysisResults";
 import type { UseAnalysisExecutionRuntime } from "./useAnalysisExecution";
 
 export interface AnalysisViewRuntime extends UseAnalysisExecutionRuntime {
@@ -36,6 +37,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
 }
 
 export const analysisViewRegistry = {
+  processScreening: ProcessScreeningAnalysisResults,
   pareto: ParetoAnalysisResults,
   controlChart: ControlChartAnalysisResults,
   msa: MsaAnalysisResults,

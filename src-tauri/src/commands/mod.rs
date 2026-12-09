@@ -21,3 +21,4 @@ pub mod project_ui_probe_commands;
 pub mod msa_commands;
 pub mod control_chart_commands;
 pub mod pareto_commands;
+pub mod process_screening_commands;

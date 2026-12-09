@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  processScreening: {
+    identity: { analysisKind: "processScreening", definitionKind: "processScreening" },
+    schema: { document: 1, presentation: 1, layout: "process-screening-v1" },
+    locale: { title: "processScreening.title" },
+    capabilities: { graphEditing: false, reportEmbedding: false },
+  },
   pareto: {
     identity: { analysisKind: "pareto", definitionKind: "pareto" },
     schema: { document: 1, presentation: 1, layout: "pareto-v1" },

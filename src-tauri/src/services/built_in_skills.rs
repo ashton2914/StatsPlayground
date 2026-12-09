@@ -15,6 +15,10 @@ use std::{
 const MANIFEST: &str = ".github/skills/.sp-built-in.json";
 const FILES: &[(&str, &str)] = &[
     (
+        ".github/skills/sp-process-screening/SKILL.md",
+        include_str!("../../../built-in-skills/sp-process-screening/SKILL.md"),
+    ),
+    (
         ".github/skills/sp-msa-analyze/SKILL.md",
         include_str!("../../../built-in-skills/sp-msa-analyze/SKILL.md"),
     ),

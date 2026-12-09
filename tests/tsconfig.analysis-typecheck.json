@@ -14,6 +14,8 @@
     "./msaMcpParity.test.ts",
     "./controlChartAnalysis.test.ts",
     "./paretoAnalysis.test.ts",
+    "./processScreening.test.ts",
+    "./ProcessScreeningHarness.tsx",
     "./ParetoHarness.tsx",
     "./processCapability.test.ts",
     "./ProcessCapabilityHarness.tsx",

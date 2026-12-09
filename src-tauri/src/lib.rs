@@ -162,6 +162,7 @@ pub fn run() {
             commands::msa_commands::run_msa,
             commands::control_chart_commands::run_control_chart,
             commands::pareto_commands::run_pareto,
+            commands::process_screening_commands::run_process_screening,
             commands::tabulate_commands::prepare_tabulate_session,
             commands::tabulate_commands::get_tabulate_session_status,
             commands::tabulate_commands::release_tabulate_session,

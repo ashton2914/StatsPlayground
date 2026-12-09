@@ -10,6 +10,7 @@ import type { HypothesisTestRequest } from "@/types/hypothesisTest";
 import type { MsaRequest, MsaResponse } from "@/types/msa";
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
+import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
 
 import {
   analysisExecutors,
@@ -116,6 +117,7 @@ function analysisExecutionRequestIdentity(
   item: AnalysisDocument,
   request: AnalysisExecutionRequestByKind[AnalysisKind] | null,
 ): string | null {
+  if (item.analysisKind === "processScreening") return analysisExecutors.processScreening.requestIdentity(request as ProcessScreeningRequest | null);
   if (item.analysisKind === "pareto") return analysisExecutors.pareto.requestIdentity(request as ParetoRequest | null);
   if (item.analysisKind === "controlChart") return analysisExecutors.controlChart.requestIdentity(request as ControlChartRequest | null);
   if (item.analysisKind === "msa") return analysisExecutors.msa.requestIdentity(request as MsaRequest | null);
@@ -132,6 +134,7 @@ function analysisExecutionRequestIdentity(
 }
 
 function analysisDefinitionFingerprint(item: AnalysisDocument): string {
+  if (item.analysisKind === "processScreening") return analysisExecutors.processScreening.fingerprint(item);
   if (item.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(item);
   if (item.analysisKind === "controlChart") return analysisExecutors.controlChart.fingerprint(item);
   if (item.analysisKind === "msa") return analysisExecutors.msa.fingerprint(item);
@@ -307,7 +310,9 @@ export function createAnalysisExecutionController(
           request,
         } as AnalysisExecutionState, runningFence);
 
-        const result = item.analysisKind === "pareto"
+        const result = item.analysisKind === "processScreening"
+          ? await analysisExecutors.processScreening.compute(options, request as ProcessScreeningRequest)
+          : item.analysisKind === "pareto"
           ? await analysisExecutors.pareto.compute(options, request as ParetoRequest)
           : item.analysisKind === "controlChart"
           ? await analysisExecutors.controlChart.compute(options, request as ControlChartRequest)
@@ -354,7 +359,9 @@ export function createAnalysisExecutionController(
           return;
         }
 
-        const responseMatches = item.analysisKind === "pareto"
+        const responseMatches = item.analysisKind === "processScreening"
+          ? analysisExecutors.processScreening.responseMatches(result as ProcessScreeningResponse, request as ProcessScreeningRequest)
+          : item.analysisKind === "pareto"
           ? analysisExecutors.pareto.responseMatches(result as ParetoResponse, request as ParetoRequest)
           : item.analysisKind === "controlChart"
           ? analysisExecutors.controlChart.responseMatches(result as ControlChartResponse, request as ControlChartRequest)
@@ -388,7 +395,7 @@ export function createAnalysisExecutionController(
             datasetId: running.datasetId,
             configRevision: running.configRevision,
             request,
-            error: item.analysisKind === "pareto" ? analysisExecutors.pareto.responseIdentityError : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
+            error: item.analysisKind === "processScreening" ? analysisExecutors.processScreening.responseIdentityError : item.analysisKind === "pareto" ? analysisExecutors.pareto.responseIdentityError : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
               ? analysisExecutors.distribution.responseIdentityError
               : item.analysisKind === "fitYByX"
                 ? analysisExecutors.fitYByX.responseIdentityError
@@ -419,7 +426,7 @@ export function createAnalysisExecutionController(
           datasetId: pending.datasetId,
           configRevision: pending.configRevision,
           request,
-          error: item.analysisKind === "pareto" ? analysisExecutors.pareto.normalizeError(error) : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
+          error: item.analysisKind === "processScreening" ? analysisExecutors.processScreening.normalizeError(error) : item.analysisKind === "pareto" ? analysisExecutors.pareto.normalizeError(error) : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
             ? analysisExecutors.distribution.normalizeError(error)
             : item.analysisKind === "fitYByX"
               ? analysisExecutors.fitYByX.normalizeError(error)
@@ -440,6 +447,7 @@ export async function resolveAnalysisExecutionDependencies(
   item: AnalysisDocument,
   dependencies?: UseAnalysisExecutionRuntime,
 ): Promise<AnalysisExecutionDependencies> {
+  if (item.analysisKind === "processScreening") return analysisExecutors.processScreening.resolveDependencies(dependencies);
   if (item.analysisKind === "pareto") return analysisExecutors.pareto.resolveDependencies(dependencies);
   if (item.analysisKind === "controlChart") return analysisExecutors.controlChart.resolveDependencies(dependencies);
   if (item.analysisKind === "msa") return analysisExecutors.msa.resolveDependencies(dependencies);
@@ -535,6 +543,7 @@ export function useAnalysisExecution(
   const runMsa = dependencies?.runMsa;
   const runControlChart = dependencies?.runControlChart;
   const runPareto = dependencies?.runPareto;
+  const runProcessScreening = dependencies?.runProcessScreening;
   const getCurrentAnalysis = dependencies?.getCurrentAnalysis;
   const getCurrentDataset = dependencies?.getCurrentDataset;
   const getDatasetGeneration = dependencies?.getDatasetGeneration;
@@ -560,6 +569,7 @@ export function useAnalysisExecution(
           runMsa,
           runControlChart,
           runPareto,
+          runProcessScreening,
           getDatasetGeneration,
         });
         if (!mounted) return;
@@ -583,7 +593,9 @@ export function useAnalysisExecution(
             datasetId: dataset.id,
             configRevision: item.configRevision,
             request: null,
-            error: item.analysisKind === "pareto"
+            error: item.analysisKind === "processScreening"
+              ? analysisExecutors.processScreening.normalizeError(error)
+              : item.analysisKind === "pareto"
               ? analysisExecutors.pareto.normalizeError(error)
               : item.analysisKind === "controlChart"
               ? analysisExecutors.controlChart.normalizeError(error)
@@ -614,6 +626,7 @@ export function useAnalysisExecution(
     runMsa,
     runControlChart,
     runPareto,
+    runProcessScreening,
     datasetSignal,
     fingerprint,
     getCurrentAnalysis,

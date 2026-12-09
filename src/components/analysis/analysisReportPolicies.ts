@@ -24,6 +24,7 @@ export function isHypothesisTestAnalysisDocument(
 }
 
 export const analysisReportPolicies = {
+  processScreening: null,
   pareto: {
     dependencyKind: "pareto",
     accepts: (document: AnalysisDocument): document is AnalysisDocumentByKind["pareto"] => document.analysisKind === "pareto",

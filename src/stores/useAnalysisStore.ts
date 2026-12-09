@@ -51,6 +51,11 @@ function applyAnalysisPatch(analysis: AnalysisDocument, patch: AnalysisDocumentP
       ...(patch.definition?.kind === "pareto" ? { definition: patch.definition } : {}),
       ...(patch.presentation?.layout === "pareto-v1" ? { presentation: patch.presentation } : {}) };
   }
+  if (analysis.analysisKind === "processScreening") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "processScreening" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "process-screening-v1" ? { presentation: patch.presentation } : {}) };
+  }
   if (analysis.analysisKind === "controlChart") {
     return { ...analysis, ...shared,
       ...(patch.definition?.kind === "controlChart" ? { definition: patch.definition } : {}),

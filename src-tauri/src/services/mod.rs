@@ -105,5 +105,6 @@ pub(crate) mod project_group_transfer;
 pub mod msa_service;
 pub mod control_chart_service;
 pub mod pareto_service;
+pub mod process_screening_service;
 #[cfg(test)]
 mod msa_tests;

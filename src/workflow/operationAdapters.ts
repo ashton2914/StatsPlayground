@@ -239,6 +239,9 @@ export const tableTransformOperationAdapter: WorkflowOperationAdapter<BoundTable
 };
 
 function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
+  if (analysis.analysisKind === "processScreening") {
+    return tableRequirement([...analysis.definition.responses, ...(analysis.definition.order ? [analysis.definition.order] : [])].map((f) => f.name));
+  }
   if (analysis.analysisKind === "pareto") {
     return tableRequirement([analysis.definition.category, analysis.definition.frequency].flatMap((f) => f ? [f.name] : []));
   }

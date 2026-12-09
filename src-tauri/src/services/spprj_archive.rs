@@ -5698,6 +5698,15 @@ pub(crate) fn is_supported_analysis_kind(kind: &str) -> bool {
 
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
     AnalysisValidatorContract {
+        analysis_kind: "processScreening",
+        document_schema_version: 1,
+        definition_kind: "processScreening",
+        presentation_schema_version: 1,
+        presentation_layout: "process-screening-v1",
+        validate_definition: validate_process_screening_definition,
+        validate_presentation: validate_process_screening_presentation,
+    },
+    AnalysisValidatorContract {
         analysis_kind: "pareto",
         document_schema_version: 1,
         definition_kind: "pareto",
@@ -6050,6 +6059,23 @@ fn validate_fit_model_analysis_definition(
         return Err(AppError::FileIO(format!(
             "{context} analysis definition.terms is missing a main effect"
         )));
+    }
+    Ok(())
+}
+
+fn validate_process_screening_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if !definition.contains_key("order") {
+        return Err(AppError::FileIO(format!("{context} missing Process Screening order role")));
+    }
+    let typed = serde_json::from_value::<crate::models::process_screening::ProcessScreeningDefinition>(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Process Screening definition: {e}")))?;
+    crate::services::process_screening_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Process Screening definition: {e}")))
+}
+
+fn validate_process_screening_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported Process Screening presentation field")));
     }
     Ok(())
 }
@@ -10673,6 +10699,42 @@ mod tests {
             Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
         ).unwrap();
         let path = temp_project_path("process-capability-round-trip");
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+    }
+
+    #[test]
+    fn process_screening_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"processScreening","id":"screen-1","name":"Screen",
+            "configRevision":2,"source":{"datasetId":"fixture"},
+            "definition":{"kind":"processScreening","responses":[{"name":"Length","type":"continuous"}],"order":null},
+            "presentation":{"schemaVersion":1,"layout":"process-screening-v1"},
+            "createdAt":"2026-12-09T00:00:00Z","updatedAt":"2026-12-09T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "synthetic screening").unwrap();
+        for (key, value) in [
+            ("kind", json!("controlChart")), ("result", json!({})), ("responses", json!([])),
+            ("responses", json!([{"name":"Length","type":"nominal"}])),
+            ("order", json!({"name":"Length","type":"continuous"})),
+        ] {
+            let mut bad = analysis.clone();
+            bad["definition"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid screening").is_err(), "{key}");
+        }
+        let mut bad = analysis.clone();
+        bad["presentation"]["result"] = json!({});
+        assert!(validate_analysis_value(&bad, "computed screening").is_err());
+        let bundle = super::build_bundle_with_workflows(
+            "Screening".into(), "4.0.0".into(), "2026-12-09T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("screening-{}.spprj", uuid::Uuid::new_v4()));
         write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
         let reopened = read_project_file(path.to_str().unwrap()).unwrap();
         std::fs::remove_file(path).unwrap();

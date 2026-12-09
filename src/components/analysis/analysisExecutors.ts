@@ -23,6 +23,7 @@ import type { HypothesisTestRequest, HypothesisTestResponse } from "@/types/hypo
 import type { MsaRequest, MsaResponse } from "@/types/msa";
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
+import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
 import { cloneValue } from "@/utils/cloneValue";
 
 function normalizeDistributionAnalysisForFrontend(
@@ -54,9 +55,11 @@ export interface AnalysisExecutionDependencies {
   runMsa?: (request: MsaRequest) => Promise<MsaResponse>;
   runControlChart?: (request: ControlChartRequest) => Promise<ControlChartResponse>;
   runPareto?: (request: ParetoRequest) => Promise<ParetoResponse>;
+  runProcessScreening?: (request: ProcessScreeningRequest) => Promise<ProcessScreeningResponse>;
 }
 
 export type AnalysisExecutionRequestByKind = {
+  processScreening: ProcessScreeningRequest;
   pareto: ParetoRequest;
   controlChart: ControlChartRequest;
   msa: MsaRequest;
@@ -67,6 +70,7 @@ export type AnalysisExecutionRequestByKind = {
 };
 
 export type AnalysisExecutionResponseByKind = {
+  processScreening: ProcessScreeningResponse;
   pareto: ParetoResponse;
   controlChart: ControlChartResponse;
   msa: MsaResponse;
@@ -333,6 +337,41 @@ const hypothesisTestExecutor = {
 } satisfies AnalysisExecutor<"hypothesisTest">;
 
 export const analysisExecutors = {
+  processScreening: {
+    createRequest: (document, generation) => ({
+      analysisKind: "processScreening", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runProcessScreening) return {
+        getDatasetGeneration: overrides.getDatasetGeneration, runProcessScreening: overrides.runProcessScreening,
+      };
+      const [{ dataService }, { processScreeningService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/processScreeningService"),
+      ]);
+      return { getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runProcessScreening: overrides?.runProcessScreening ?? processScreeningService.run };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runProcessScreening) throw new Error("Process Screening compute dependency is unavailable.");
+      return dependencies.runProcessScreening(request);
+    },
+    responseMatches: (response, request) => response.analysisKind === request.analysisKind
+      && response.analysisId === request.analysisId && response.datasetId === request.datasetId
+      && response.generation === request.generation && response.configRevision === request.configRevision
+      && response.requestFingerprint === request.requestFingerprint,
+    responseIdentityError: "Process Screening response identity did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   pareto: {
     createRequest: (document, generation) => ({
       analysisKind: "pareto", analysisId: document.id, datasetId: document.source.datasetId,
@@ -476,6 +515,10 @@ export function hypothesisTestAnalysisDefinitionFingerprint(
 }
 
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["processScreening"],
+  generation: number,
+): AnalysisExecutionRequestByKind["processScreening"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["pareto"],
   generation: number,
 ): AnalysisExecutionRequestByKind["pareto"];
@@ -511,6 +554,7 @@ export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind[AnalysisKind],
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
+  if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.createRequest(document, generation);
   if (document.analysisKind === "pareto") return analysisExecutors.pareto.createRequest(document, generation);
   if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.createRequest(document, generation);
   if (document.analysisKind === "msa") return analysisExecutors.msa.createRequest(document, generation);
