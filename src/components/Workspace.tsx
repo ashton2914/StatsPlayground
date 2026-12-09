@@ -2375,7 +2375,7 @@ export function Workspace() {
       return;
     }
     const newBase = folderRenameValue.trim();
-    if (!newBase) {
+    if (!newBase || newBase === folderBaseName(oldPath)) {
       setRenamingFolder(null);
       return;
     }

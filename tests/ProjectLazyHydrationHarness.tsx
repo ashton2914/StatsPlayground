@@ -129,8 +129,21 @@ export function ProjectLazyHydrationHarness({failFirst=false,withTransform=false
           const expected=write.key==="lineage"?3:write.key==="transformBinding:transform"?1:null;
           if(write.expectedRevision!==expected) throw new Error("project_setting_revision_stale");
         }
-        for(const id of patch.deletedDocumentIds??[]) server.delete(id);
-        return {operationId:args.context.operationId,epoch:7,committedRevision:++revision,value:null,changedDatasetGenerations:[],changedDocumentRevisions:changed.map(item=>({id:item.id,revision:item.revision})),changedDirectoryEntries:changed,changedSettingRevisions:(patch.settings??[]).map(write=>({key:write.key,revision:(write.expectedRevision??0)+1})),deletedDirectoryIds:patch.deletedDocumentIds??[]};
+        for (const path of patch.createdFolders ?? []) {
+          const segments = path.split("/");
+          const entry: ProjectDocumentSummary = {
+            id: `folder:${path}`, kind: "folder", name: segments.pop()!,
+            folder: segments.join("/"), revision: revision + 1, dependencies: [],
+          };
+          server.set(entry.id, entry);
+          changed.push(entry);
+        }
+        const deletedIds = [
+          ...(patch.deletedDocumentIds ?? []),
+          ...(patch.deletedFolders ?? []).map(path => `folder:${path}`),
+        ];
+        for (const id of deletedIds) server.delete(id);
+        return {operationId:args.context.operationId,epoch:7,committedRevision:++revision,value:null,changedDatasetGenerations:[],changedDocumentRevisions:changed.map(item=>({id:item.id,revision:item.revision})),changedDirectoryEntries:changed,changedSettingRevisions:(patch.settings??[]).map(write=>({key:write.key,revision:(write.expectedRevision??0)+1})),deletedDirectoryIds:deletedIds};
       }
       if(command==="get_project_setting") {
         settingReads.push(args.key);
