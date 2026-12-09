@@ -528,6 +528,7 @@ impl<'a> NativeProjectService<'a> {
             version: 1, name: name.trim().into(), definition: definition.clone(),
             username: credentials.username.clone(), object: object.clone(), imported_generation: 0,
             connection_profile_id: credentials.profile_id.clone(),
+            last_successful_refresh_at: None,
         });
         use sha2::{Digest,Sha256};
         use crate::models::data_link::{ImportSummary,ImportTableSummary};

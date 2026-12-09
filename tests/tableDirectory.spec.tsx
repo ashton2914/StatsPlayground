@@ -1,5 +1,23 @@
 import {test,expect} from '@playwright/experimental-ct-react';
 import {TableDirectoryHarness} from './TableDirectoryHarness';
+test('DataLink refresh is separate from edit/reimport and respects readonly',async({mount})=>{
+ const c=await mount(<TableDirectoryHarness/>);
+ await c.getByLabel('Refresh: Cell A source').click();
+ await expect(c.getByTestId('selected')).toHaveText('X,refresh');
+ await c.update(<TableDirectoryHarness readOnly/>);
+ await expect(c.getByLabel('Refresh: Cell A source')).toBeDisabled();
+ await c.getByRole('button',{name:'Cell A source',exact:true}).click();
+ await expect(c.getByTestId('selected')).toHaveText('X,open');
+});
+test('DataLink displays persisted success time and disables competing imports during refresh',async({mount,page})=>{
+ const c=await mount(<TableDirectoryHarness/>);
+ await expect(c.getByTitle('Last successful refresh')).toHaveText('Last successful refresh: Not refreshed yet');
+ await c.update(<TableDirectoryHarness refreshed busy/>);
+ const time=await page.evaluate(()=>new Date('2026-12-09T05:00:00Z').toLocaleString());
+ await expect(c.getByTitle('Last successful refresh')).toHaveText(`Last successful refresh: ${time}`);
+ await expect(c.getByLabel('Refresh: Cell A source')).toBeDisabled();
+ await expect(c.getByLabel('Reimport: Cell A source')).toBeDisabled();
+});
 test('table owns both graphs, all analyses and tabulate; transform and literal rename remain accessible',async({mount})=>{
  const c=await mount(<TableDirectoryHarness/>);await expect(c.getByText('Experiment.sptb',{exact:true})).toBeVisible();await expect(c.getByTestId('directory-document-g')).toHaveCount(0);await c.getByLabel('Expand table').first().click();
  for(const id of ['g','gn','dist','fit','model','hyp','tab']){await c.getByTestId(`directory-document-${id}`).click();await expect(c.getByTestId('selected')).toHaveText(id);}

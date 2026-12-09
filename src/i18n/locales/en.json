@@ -1,4 +1,16 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "Refresh", "refreshAll": "Refresh all DataLinks", "lastSuccess": "Last successful refresh", "never": "Not refreshed yet",
+    "progress": "DataLink refresh progress", "stop": "Stop", "results": "Refresh results ({{count}})",
+    "status": {
+      "refreshed": "Refreshed", "local_changes": "Local edits protected; confirm replacement in DataLink",
+      "credential_required": "Enter credentials in DataLink", "profile_relink_required": "Relink a matching local connection or enter credentials",
+      "incompatible_schema": "Source schema changed; existing snapshot preserved", "revision_conflict": "Project changed; refresh stopped",
+      "cancelled": "Cancelled; existing snapshot preserved", "failed": "Refresh failed; existing snapshot preserved",
+      "not_attempted": "Not attempted", "persistence_uncertain": "Commit status could not be confirmed; refresh stopped",
+      "read_only": "Project is read-only"
+    }
+  },
   "connectionProfiles": {
     "importOdbc": "Import ODBC snapshot: {{name}}",
     "title": "Local saved connections", "saved": "Saved connection", "embedded": "Embedded settings / password reentry",

@@ -6,6 +6,8 @@ import { createDataLinkDraft, type DataLinkDraft } from "../src/utils/dataLinkDr
 import { dataLinkService } from "../src/services/dataLinkService";
 import type { ConnectionProfile } from "../src/types/dataLink";
 import { useConnectionProfileStore } from "../src/stores/useConnectionProfileStore";
+import { useProjectStore } from "../src/stores/useProjectStore";
+import { createProjectPersistenceCoordinator } from "../src/projectPersistence/coordinator";
 
 export function DataLinkHarness({ language = "en", saved, wide = false, workspace = false, localProfiles = [], initialDraft }: { language?: string; saved?: OpenSavedDataLink; wide?: boolean; workspace?: boolean; localProfiles?: ConnectionProfile[]; initialDraft?: DataLinkDraft }) {
   const [draft, setDraft] = useState(() => initialDraft ?? createDataLinkDraft("test-draft"));
@@ -25,6 +27,14 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
     const previousGetSchema = dataLinkService.getServerSchema;
     const previousPreviewObject = dataLinkService.previewServerObject;
     const previousImport = dataLinkService.importServerSnapshot;
+    const previousRefresh = dataLinkService.refreshSavedSnapshot;
+    const previousOwner = useProjectStore.getState().persistence;
+    const refreshOwner = saved ? createProjectPersistenceCoordinator({
+      projectId:"fixture",epoch:1,committedRevision:10,newOperationId:()=>crypto.randomUUID(),
+      now:Date.now,setTimer:setTimeout,clearTimer:t=>clearTimeout(t as ReturnType<typeof setTimeout>),
+      transport:async()=>{throw new Error("Unexpected native write in component fixture");},
+    }) : null;
+    if (refreshOwner) useProjectStore.setState({persistence:refreshOwner});
     const previousValidate = dataLinkService.validatePostgresQuery;
     const previousDescribe = dataLinkService.describePostgresQuery;
     const previousProfiles = dataLinkService.listConnectionProfiles;
@@ -54,6 +64,11 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       setRequest(JSON.stringify({ target, options }));
       setImportedSelection(JSON.stringify(object.selection));
       return { status: "completed", imported: [], skipped: [], failedTable: null, error: null, totalRowsWritten: 1 };
+    };
+    dataLinkService.refreshSavedSnapshot = async (request, credentials) => {
+      setCredentialFlags(JSON.stringify({profileId:credentials.profileId,useStoredPassword:Boolean(credentials.useStoredPassword),hasPassword:Boolean(credentials.password)}));
+      setRequest(JSON.stringify({command:"refresh_project_data_link",request}));
+      return {tableId:request.tableId,status:"refreshed",rowsWritten:1,lastSuccessfulRefreshAt:"2026-12-09T05:00:00Z"};
     };
 
     dataLinkService.listServerObjects = async () => {
@@ -101,6 +116,11 @@ export function DataLinkHarness({ language = "en", saved, wide = false, workspac
       dataLinkService.getServerSchema = previousGetSchema;
       dataLinkService.previewServerObject = previousPreviewObject;
       dataLinkService.importServerSnapshot = previousImport;
+      dataLinkService.refreshSavedSnapshot = previousRefresh;
+      if (refreshOwner) {
+        useProjectStore.setState({persistence:previousOwner});
+        void refreshOwner.close();
+      }
       dataLinkService.validatePostgresQuery = previousValidate;
       dataLinkService.describePostgresQuery = previousDescribe;
       dataLinkService.listConnectionProfiles = previousProfiles;

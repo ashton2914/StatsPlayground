@@ -18,6 +18,23 @@
   margin: 3px 0;
 }
 
+.sp-datalink-group > .sp-table-group-controls {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-datalink-group > .sp-table-group-controls button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.sp-datalink-rows > .ds-info {
+  display: block;
+  margin: 0 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sp-datalink-rows {
   min-width: 0;
   flex: 1;

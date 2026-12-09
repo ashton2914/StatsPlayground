@@ -175,6 +175,8 @@ mod tests {
                 "commands::data_link_commands::update_project_data_link",
                 CommandClass::NativeCommit,
             ),
+            ("commands::data_link_commands::list_project_data_links", CommandClass::ReadOnly),
+            ("commands::data_link_commands::refresh_project_data_link", CommandClass::NativeCommit),
             ("commands::data_link_commands::validate_postgres_query", CommandClass::ReadOnly),
             ("commands::data_link_commands::describe_postgres_query", CommandClass::ReadOnly),
             (

@@ -19,7 +19,7 @@ use uuid::Uuid;
 use crate::error::AppError;
 use crate::mcp::broker::{ApplicationCommandEventEmitter, McpCancellationToken, McpCommandBroker};
 use crate::models::mcp::{ApplicationCommandEnvelope, McpAuditEntry, McpCommandError};
-use crate::models::data_link::SavedDataLink;
+use crate::models::data_link::{SavedDataLink, DataLinkListResult, DataLinkRefreshOutcome};
 
 use crate::models::project_topology::{ProjectActionPreview,ProjectActionScope,ProjectGroupMoveRequest,ProjectGroupCopyResult};
 #[derive(Clone,Debug,Serialize,Deserialize,JsonSchema)]
@@ -115,6 +115,26 @@ pub struct MutationControl {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DataLinkGetToolInput {
     pub table_id: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkRefreshToolInput {
+    pub table_id: String,
+    pub expected_link_revision: u64,
+    pub expected_generation: u64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DataLinkEmptyToolInput {}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataLinkRefreshAllResult {
+    pub outcomes: Vec<DataLinkRefreshOutcome>,
+    pub refreshed: usize,
+    pub stopped: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
@@ -2028,7 +2048,7 @@ pub(crate) fn project_tool_request_to_application_command_envelope(
         .and_then(|object| object.remove("control"));
     input = validate_tool_input(entry.command, input)?;
     let control = match (entry.command, control) {
-        ("dataLink.update", control) => Some(normalize_json::<DataLinkMutationControl>(
+        ("dataLink.update" | "dataLink.refresh" | "dataLink.refreshAll", control) => Some(normalize_json::<DataLinkMutationControl>(
             control.unwrap_or(Value::Null),
         )?),
         (_, Some(control)) => Some(normalize_json::<MutationControl>(control)?),
@@ -2091,6 +2111,12 @@ pub fn tool_catalog() -> Vec<McpToolCatalogEntry> {
             true,
         ),
         data_link_update_entry(),
+        entry::<DataLinkEmptyToolInput, ToolCommandResult<DataLinkListResult>>(
+            "statsplayground_data_link_list", "dataLink.list",
+            "List saved DataLinks in the open project, revision guards, local edits and last successful refresh times", true,
+        ),
+        data_link_refresh_entry(false),
+        data_link_refresh_entry(true),
         entry::<ProjectInspectToolInput, ProjectInspectToolOutput>(
             "statsplayground_project_inspect",
             "project.inspect",
@@ -2246,6 +2272,27 @@ fn data_link_update_entry() -> McpToolCatalogEntry {
     entry
 }
 
+fn data_link_refresh_entry(all: bool) -> McpToolCatalogEntry {
+    let mut entry = if all {
+        entry::<DataLinkEmptyToolInput, ToolCommandResult<DataLinkRefreshAllResult>>(
+            "statsplayground_data_link_refresh_all", "dataLink.refreshAll",
+            "Sequentially refresh a bounded snapshot of saved DataLinks in the open project, preserving local edits; returns per-link outcomes. Missing credentials require desktop reentry.", false,
+        )
+    } else {
+        entry::<DataLinkRefreshToolInput, ToolCommandResult<DataLinkRefreshOutcome>>(
+            "statsplayground_data_link_refresh", "dataLink.refresh",
+            "Refresh one saved DataLink with project, link and table generation guards. Preserves local edits; no credentials or endpoint overrides are accepted.", false,
+        )
+    };
+    entry.input_schema["properties"]["control"] = schema_value::<DataLinkMutationControl>();
+    let required = entry.input_schema.as_object_mut()
+        .and_then(|schema| schema.entry("required").or_insert_with(|| json!([])).as_array_mut());
+    if let Some(required) = required {
+        required.push(json!("control"));
+    }
+    entry
+}
+
 fn entry<I, O>(
     name: &'static str,
     command: &'static str,
@@ -2280,6 +2327,8 @@ fn validate_tool_input(command: &str, value: Value) -> Result<Value, McpError> {
     match command {
         "dataLink.get" => normalize_json::<DataLinkGetToolInput>(value),
         "dataLink.update" => normalize_json::<DataLinkUpdateToolInput>(value),
+        "dataLink.list" | "dataLink.refreshAll" => normalize_json::<DataLinkEmptyToolInput>(value),
+        "dataLink.refresh" => normalize_json::<DataLinkRefreshToolInput>(value),
         "project.previewTableAction"=>normalize_json::<TableActionToolInput>(value),
         "project.moveTableGroup"|"project.copyTableGroup"=>normalize_json::<ProjectGroupMoveRequest>(value),
         "project.exportTableGroup"=>normalize_json::<GroupExportToolInput>(value),
@@ -2350,6 +2399,9 @@ fn serialize_tool_output(
 ) -> Result<Value, AppError> {
     match command {
         "dataLink.get" | "dataLink.update" => serialize_output::<DataLinkResultData>(command, response),
+        "dataLink.list" => serialize_output::<DataLinkListResult>(command, response),
+        "dataLink.refresh" => serialize_output::<DataLinkRefreshOutcome>(command, response),
+        "dataLink.refreshAll" => serialize_output::<DataLinkRefreshAllResult>(command, response),
         "project.previewTableAction"=>serialize_output::<ProjectActionPreview>(command,response),
         "project.moveTableGroup"|"table.delete"=>serialize_output::<()>(command,response),
         "project.copyTableGroup"|"project.importTableGroup"=>serialize_output::<ProjectGroupCopyResult>(command,response),
@@ -2525,6 +2577,7 @@ fn command_error_from_app_error(error: AppError) -> McpCommandError {
             details: None,
         },
         AppError::GraphData(_)
+        | AppError::DataLinkRefresh(_)
         | AppError::Database(_)
         | AppError::DataLinkDatabase(_)
         | AppError::FileIO(_)
@@ -2880,6 +2933,7 @@ mod tests {
                         "version": 1, "sql": "SELECT * FROM measurements WHERE id = $1",
                         "parameters": [{"type": "int8", "value": "9007199254740993"}]
                     }
+
                 }
             }
         });
@@ -2930,6 +2984,41 @@ mod tests {
         let catalog = tool_catalog();
         assert!(catalog.iter().find(|entry| entry.command == "dataLink.get").unwrap().read_only);
         assert!(!catalog.iter().find(|entry| entry.command == "dataLink.update").unwrap().read_only);
+    }
+
+    #[test]
+    fn data_link_refresh_tools_require_guards_and_reject_secrets_or_replacement_authority() {
+        let valid = json!({"tableId":"stable","expectedLinkRevision":2,"expectedGeneration":3,
+            "control":{"expectedProjectRevision":8}});
+        let envelope = project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_refresh", Some(valid.as_object().unwrap().clone())).unwrap();
+        assert_eq!(envelope.command_type, "dataLink.refresh");
+        for field in ["credentials", "password", "replaceModified", "definition", "sql", "confirmationGranted"] {
+            let mut input = valid.clone();
+            input[field] = json!(true);
+            assert!(project_tool_request_to_application_command_envelope(
+                "statsplayground_data_link_refresh", Some(input.as_object().unwrap().clone())).is_err());
+        }
+        let mut missing = valid.clone();
+        missing.as_object_mut().unwrap().remove("control");
+        assert!(project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_refresh", Some(missing.as_object().unwrap().clone())).is_err());
+        assert!(project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_refresh_all", Some(serde_json::Map::new())).is_err());
+        let all = project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_refresh_all", Some(json!({"control":{"expectedProjectRevision":8}}).as_object().unwrap().clone())).unwrap();
+        assert_eq!(all.command_type, "dataLink.refreshAll");
+        assert_eq!(all.control.unwrap()["expectedProjectRevision"], 8);
+        assert!(project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_refresh_all", Some(json!({"tableIds":["stable"],"control":{"expectedProjectRevision":8}}).as_object().unwrap().clone())).is_err());
+        assert!(project_tool_request_to_application_command_envelope(
+            "statsplayground_data_link_list", Some(serde_json::Map::new())).is_ok());
+        assert!(!tool_catalog().iter().find(|t|t.command=="dataLink.refreshAll").unwrap().read_only);
+        for command in ["dataLink.refresh", "dataLink.refreshAll"] {
+            let tool = tool_catalog().into_iter().find(|tool| tool.command == command).unwrap();
+            assert!(tool.input_schema["required"].as_array().unwrap().contains(&json!("control")));
+            assert_eq!(tool.input_schema["additionalProperties"], false);
+        }
     }
 
     #[test]

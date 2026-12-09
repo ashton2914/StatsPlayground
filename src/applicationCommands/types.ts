@@ -495,6 +495,9 @@ export interface CommandExecutionContext {
 }
 
 export type ApplicationCommandRegistry = {
+  "dataLink.list": { input: Record<string, never>; data: import("@/types/dataLink").DataLinkListResult };
+  "dataLink.refresh": { input: import("@/types/dataLink").DataLinkRefreshInput; data: import("@/types/dataLink").DataLinkRefreshOutcome };
+  "dataLink.refreshAll": { input: Record<string, never>; data: import("@/types/dataLink").DataLinkRefreshAllResult };
   "dataLink.get": { input: DataLinkGetInput; data: DataLinkResult };
   "dataLink.update": { input: DataLinkUpdateInput; data: DataLinkResult };
   "project.inspect": { input: ProjectInspectInput; data: ProjectInspectResult };

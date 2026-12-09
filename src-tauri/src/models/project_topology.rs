@@ -6,7 +6,11 @@ use super::project_persistence::ProjectDocumentKind;
 pub struct ProjectTableNode { pub id:String, pub name:String, pub folder:String, pub revision:u64 }
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct ProjectDataLinkNode { pub table_id: String, pub name: String }
+pub struct ProjectDataLinkNode {
+    pub table_id: String, pub name: String,
+    #[serde(default)]
+    pub last_successful_refresh_at: Option<String>,
+}
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all="camelCase")]
 pub struct ProjectTransformInput { pub role:String, pub table_id:String }

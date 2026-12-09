@@ -22,6 +22,46 @@ use crate::services::{
 };
 
 #[tauri::command(async)]
+pub async fn list_project_data_links(
+    app: AppHandle, epoch: u64,
+) -> Result<crate::models::data_link::DataLinkListResult, AppError> {
+    tokio::task::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        crate::services::project_native_service::NativeProjectService::new(state.inner())
+            .database(epoch)?.list_data_links(epoch)
+    }).await.map_err(|_| AppError::Database("datalink_list_worker_failed".into()))?
+}
+
+#[tauri::command(async)]
+pub async fn refresh_project_data_link(
+    app: AppHandle,
+    context: crate::models::project_persistence::ProjectWriteContext,
+    request: crate::models::data_link::DataLinkRefreshRequest,
+    credentials: Option<ConnectionCredentials>,
+    transfer_id: Option<String>,
+) -> Result<crate::models::project_persistence::ProjectCommit<crate::models::data_link::DataLinkRefreshOutcome>, AppError> {
+    let table_id = request.table_id.clone();
+    let log = OperationLog::start("datalink", "refresh_saved", "saved");
+    let result = tokio::task::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let token = transfer_id.as_deref().map(|id| state.project_group_requests.register(id)).transpose()?;
+        if let Some(id) = &transfer_id {
+            app.emit("project-group-started", serde_json::json!({"transferId":id}))
+                .map_err(|_| AppError::Database("datalink_cancellation_registration_failed".into()))?;
+        }
+        let database = crate::services::project_native_service::NativeProjectService::new(state.inner()).database(context.expected_epoch)?;
+        let commit = crate::services::data_link_refresh::refresh_saved(&database, &context, &request, credentials,
+            ||token.as_ref().is_some_and(|token|token.cancelled()),
+            ||token.as_ref().map(|token|token.begin_publication()).transpose())?;
+        if app.emit("project-committed", &commit).is_err() { eprintln!("project_commit_event_delivery_failed"); }
+        Ok(commit)
+    }).await.map_err(|_| AppError::Database("datalink_refresh_worker_failed".into()))
+        .and_then(|result: Result<_, AppError>| result);
+    log.finish(result.as_ref().err().map(app_error_category));
+    result.map_err(|error| AppError::DataLinkRefresh(crate::services::data_link_refresh::failure(table_id, &error)))
+}
+
+#[tauri::command(async)]
 pub async fn list_connection_profiles() -> Result<Vec<ConnectionProfile>, DataLinkError> {
     tokio::task::spawn_blocking(|| ConnectionProfileService::for_current_user()?.list())
         .await.map_err(|_| server_worker_error())?

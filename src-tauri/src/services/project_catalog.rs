@@ -199,6 +199,14 @@ impl<'a> ProjectCatalog<'a> {
 
     /// Caller owns the encompassing project transaction; never commits independently.
     pub fn apply_patch(&self, patch: &ProjectRecordPatch) -> Result<(), AppError> {
+        self.apply_patch_with_import_metadata(patch, false)
+    }
+
+    pub(crate) fn apply_import_patch(&self, patch: &ProjectRecordPatch) -> Result<(), AppError> {
+        self.apply_patch_with_import_metadata(patch, true)
+    }
+
+    fn apply_patch_with_import_metadata(&self, patch: &ProjectRecordPatch, import_metadata: bool) -> Result<(), AppError> {
         let conn = self.engine.conn();
         for write in &patch.documents { validate_document(&write.document)?; }
         // Older opt-in files remain readable without any upgrade on open. Their
@@ -269,7 +277,7 @@ impl<'a> ProjectCatalog<'a> {
             let old: Option<u64> = conn.query_row("SELECT revision FROM _project_settings WHERE key=?", [&write.key], |r| r.get(0)).optional()?;
             if old != write.expected_revision { return Err(invalid("project_setting_revision_stale")); }
             let value = if let Some(id) = write.key.strip_prefix("datalink:").filter(|_| !write.value.is_null()) {
-                let link: crate::models::data_link::SavedDataLink = serde_json::from_value(write.value.clone())
+                let mut link: crate::models::data_link::SavedDataLink = serde_json::from_value(write.value.clone())
                     .map_err(|_| invalid("project_datalink_invalid"))?;
                 if link.version != 1 || link.name.trim().is_empty()
                     || !matches!(link.definition.connector, crate::models::data_link::ConnectorKind::PostgreSql | crate::models::data_link::ConnectorKind::Odbc)
@@ -283,6 +291,16 @@ impl<'a> ProjectCatalog<'a> {
                         .map_err(|error| invalid(&error.message))?;
                 }
                 self.engine.get_dataset_meta(id)?;
+                if !import_metadata {
+                    if let Some((_, value)) = self.get_setting(&write.key)? {
+                        let previous: crate::models::data_link::SavedDataLink = serde_json::from_value(value)
+                            .map_err(|_| invalid("project_datalink_invalid"))?;
+                        link.imported_generation = previous.imported_generation;
+                        link.last_successful_refresh_at = previous.last_successful_refresh_at;
+                    } else if link.last_successful_refresh_at.is_some() {
+                        return Err(invalid("project_datalink_success_metadata_owned"));
+                    }
+                }
                 encode(&link)?
             } else if write.key == "dataLinkDrafts" {
                 let drafts: Vec<DataLinkDraft> = serde_json::from_value(write.value.clone())
