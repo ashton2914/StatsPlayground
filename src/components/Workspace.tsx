@@ -1,7 +1,6 @@
 import { emitProjectRecordMutation } from "@/projectPersistence/recordMutations";
 import { createDataLinkDraft, DATA_LINK_DRAFTS_SETTING, type DataLinkDraft } from "@/utils/dataLinkDrafts";
 import {TableDirectory} from "./directory/TableDirectory";
-import {planContentRefresh, runContentRefresh} from "./directory/contentRefresh";
 import {buildTableDirectory,groupDragPayload} from "./directory/tableDirectoryModel";
 import {readProjectTopology,moveTableGroup,copyTableGroup,exportTableGroup,importTableGroup,previewTableAction} from "@/projectPersistence/tableGroups";
 import {mutateGroupFolder} from "@/projectPersistence/groupFolders";
@@ -476,6 +475,8 @@ export function Workspace() {
     id, name: t("postgresDataLink.draftTitle", { number: index + 1 }),
   })), [dataLinkDrafts, t]);
   const [contentCollapseVersion, setContentCollapseVersion] = useState(0);
+  const [refreshingContentTransform, setRefreshingContentTransform] = useState<string | null>(null);
+  const contentRefreshLock = useRef(false);
   const hasActiveDocument = Boolean(activeGraphBuilderNewId || Object.values(workspaceSelection).some(Boolean));
   const activeDataLinkDraft = hasActiveDocument ? undefined : dataLinkDrafts.find(({ id }) => id === activeDataLinkId);
   useEffect(() => {
@@ -2656,21 +2657,24 @@ export function Workspace() {
       );
     }
     if(persistence&&tableDirectory)out.push(<TableDirectory key={`native-groups:${key}`} model={tableDirectory} folder={parent??''} tableInfo={Object.fromEntries(datasets.map(d=>[d.id,`${d.rowCount}×${d.colCount}`]))}
-      selectedIds={[activeDatasetId,activeGraphBuilderId,activeGraphBuilderNewId,activeAnalysisId,activeTabulateId]} readOnly={readOnly||Boolean(topologyError)||Boolean(persistenceSnapshot&&persistenceSnapshot.pendingSequence!==persistenceSnapshot.acknowledgedSequence)}
+      selectedIds={[activeDatasetId,activeTableTransformId,activeGraphBuilderId,activeGraphBuilderNewId,activeAnalysisId,activeTabulateId]} readOnly={readOnly||Boolean(topologyError)||Boolean(persistenceSnapshot&&persistenceSnapshot.pendingSequence!==persistenceSnapshot.acknowledgedSequence)}
       labels={{expand:t('directory.expand'),collapse:t('directory.collapse'),more:t('directory.more'),transform:t('directory.transform'),normalize:t('directory.normalize')}}
       onActivate={(kind,id)=>{if(kind==='graphNew')handleOpenGraphBuilderNew(id);else activateWorkspaceDocument(kind==='table'?'dataset':kind==='transform'?'tableTransform':kind as WorkspaceDocumentKind,id);}}
       onContextMenu={(kind,id,event)=>{event.preventDefault();event.stopPropagation();void readNativeProjectDirectory().catch(error=>alert(String(error)));setCtxMenu({kind:kind==='transform'?'tableTransform':kind as 'table',id,x:event.clientX,y:event.clientY});}}
       onOpenDataLink={(id,refresh)=>void openSavedDataLink(id,refresh)}
+      onRefreshTransform={(id, outputId)=>void refreshContentTransform(id, outputId)}
+      refreshingTransformId={refreshingContentTransform}
       dataLinkSources={dataLinkSources} renderDataLinkSource={renderDataLinkSource}
       collapseVersion={contentCollapseVersion}
       onActivateDataLink={(id)=>void selectDataLinkDraft(id).catch((error)=>alert(String(error)))}
-      dataLinkLabels={{import:t('workspace.contentRefreshBranch')}}
+      dataLinkLabels={{import:t('workspace.contentRefreshTable')}}
       onRename={async(id,name)=>{const error=validateNativeGraphBasename(name);if(error)throw new Error(invalidProjectNameMessage(error));await readNativeProjectDirectory();await renameProjectDirectoryDocument(id,name,tableDirectory.epoch);}}
       renameRequest={renamingId?{id:renamingId,name:renameValue}:null} onRenameEnd={()=>setRenamingId(null)}
       onDragStart={handleDragStart}/>);
     if(persistence&&parent===null&&topologyError)out.push(<button key="topology-error" onClick={()=>setTopologyRetry(n=>n+1)}>{t('directory.retry')}</button>);
     if(persistence&&parent===null&&tableDirectory?.diagnostics.length)out.push(<div role="alert" key="topology-invalid">{t('directory.invalid')}</div>);
     for (const ds of tableChildren) {
+      const producer = tableTransforms.find((definition) => definition.output.tableDocumentId === ds.id);
       out.push(
         <div
           key={`table:${ds.id}`}
@@ -2714,10 +2718,12 @@ export function Workspace() {
             <span className="ds-name">{withProjectExtension(ds.name, "table")}</span>
           )}
           <span className="ds-info">{ds.rowCount===undefined?"":`${ds.rowCount}×${ds.colCount}`}</span>
+          {producer && legacyTransformRefresh(producer.id, ds.id, `${t("workspace.contentRefreshTable")}: ${ds.name}`)}
         </div>,
       );
     }
     for (const transform of transformChildren) {
+      const definition = tableTransforms.find((item) => item.id === transform.id);
       const binding = tableTransformBindings.find((item) => item.definitionId === transform.id);
       out.push(
         <div
@@ -2734,6 +2740,7 @@ export function Workspace() {
           <i className="ds-icon fa-solid fa-shuffle" aria-hidden="true" />
           <span className="ds-name">{withProjectExtension(transform.name, "tableTransform")}</span>
           <span className="ds-info gb-source-tag">{binding?.lastRun?.status ?? transform.operationKind}</span>
+          {definition && legacyTransformRefresh(transform.id, definition.output.tableDocumentId, `${t("workspace.contentRunTransform")}: ${transform.name}`)}
         </div>,
       );
     }
@@ -2987,53 +2994,56 @@ export function Workspace() {
     return out;
   };
 
-  const refreshContentDownstream = async (tableId: string) => {
-    const owner = useProjectStore.getState().persistence;
-    const isCurrent = () => Boolean(owner && useProjectStore.getState().persistence === owner
-      && !useProjectStore.getState().readOnly);
-    if (!owner || !isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
-    const topology = await readProjectTopology();
-    if (!isCurrent() || topology.epoch !== owner.snapshot().epoch || !topology.tables.some(({ id }) => id === tableId)) {
-      throw new Error(t("workspace.contentRefreshChanged"));
-    }
-    const plan = planContentRefresh(topology, tableId);
-    if (!plan.isValid) throw new Error(t("workspace.contentRefreshInvalid"));
-    const result = await runContentRefresh(plan, async (step) => {
-      if (owner.snapshot().status === "error") throw new Error(t("workspace.contentRefreshSaveBlocked"));
-      const catalog = useProjectCatalogStore.getState();
-      await Promise.all([
-        prepareNativeDocumentAccess({ documentIds: [step.id] }),
-        catalog.ensureSetting(`transformBinding:${step.id}`, true),
-        catalog.ensureSetting("lineage", true),
-      ]);
-      if (!isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
-      const store = useTableTransformStore.getState();
-      const definition = store.definitions.find(({ id }) => id === step.id);
-      const binding = store.bindings.find(({ definitionId }) => definitionId === step.id);
-      if (definition?.output.tableDocumentId !== step.outputTableId
-        || binding?.inputs.length !== step.inputs.length
-        || !step.inputs.every(({ role, tableId: inputId }) => binding.inputs.some((input) =>
-          input.role === role && input.tableDocumentId === inputId))) {
+  const refreshContentTransform = async (transformId: string, outputId: string) => {
+    const initial = useProjectStore.getState();
+    if (initial.readOnly || contentRefreshLock.current) return;
+    const owner = initial.persistence;
+    const isCurrent = () => {
+      const current = useProjectStore.getState();
+      return current.persistence === owner && (owner !== null || current.project === initial.project) && !current.readOnly;
+    };
+    contentRefreshLock.current = true;
+    setRefreshingContentTransform(transformId);
+    try {
+      if (owner) {
+        if (owner.snapshot().status === "error") throw new Error(t("workspace.contentRefreshSaveBlocked"));
+        const catalog = useProjectCatalogStore.getState();
+        await Promise.all([
+          prepareNativeDocumentAccess({ documentIds: [transformId] }),
+          catalog.ensureSetting(`transformBinding:${transformId}`, true),
+          catalog.ensureSetting("lineage", true),
+        ]);
+      }
+      const definition = useTableTransformStore.getState().definitions.find(({ id }) => id === transformId);
+      if (!isCurrent() || definition?.output.tableDocumentId !== outputId) {
         throw new Error(t("workspace.contentRefreshChanged"));
       }
       const { data } = await applicationRuntime.execute({
-        type: "tableTransform.run", input: { transformId: step.id, preserveOutputEdits: true },
+        type: "tableTransform.run", input: { transformId, preserveOutputEdits: true },
       }, { kind: "ui" });
-      if (data.execution.status !== "succeeded" || !data.execution.output) {
+      if (!isCurrent()) return;
+      if (data.execution.status !== "succeeded" || data.execution.output?.id !== outputId) {
         throw new Error(data.execution.error ?? t("workspace.contentRefreshFailed"));
       }
-    }, isCurrent);
-    if (!isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
-    await refreshDatasets();
-    if (!isCurrent()) throw new Error(t("workspace.contentRefreshChanged"));
-    invalidateData();
-    if (result.issues.length === 0 && result.completed > 0) {
-      showToast(t("workspace.contentRefreshComplete", { count: result.completed }), 3600);
+      invalidateData();
+      showToast(t("workspace.contentTableRefreshed", { name: data.execution.output.name }), 3600);
+    } catch (failure) {
+      if (isCurrent()) showToast(failure instanceof Error ? failure.message : String(failure), 6500);
+    } finally {
+      contentRefreshLock.current = false;
+      setRefreshingContentTransform(null);
     }
-    return result.issues.map(({ name, error }) => error
-      ? `${name} · ${error instanceof Error ? error.message : String(error)}`
-      : t("workspace.contentRefreshSkipped", { name }));
   };
+
+  const legacyTransformRefresh = (transformId: string, outputId: string, label: string) => (
+    <button type="button" className="sp-content-action" title={label} aria-label={label}
+      disabled={readOnly || Boolean(refreshingContentTransform)}
+      aria-busy={refreshingContentTransform === transformId}
+      onClick={(event) => { event.stopPropagation(); void refreshContentTransform(transformId, outputId); }}
+      onDoubleClick={(event) => event.stopPropagation()}>
+      <i className={`fa-solid fa-arrows-rotate${refreshingContentTransform === transformId ? " fa-spin" : ""}`} aria-hidden="true" />
+    </button>
+  );
 
   const renderPostgresDataLink = (draft?: DataLinkDraft) => (
     <PostgresDataLinkDialog
@@ -3058,19 +3068,16 @@ export function Workspace() {
         } });
         setTopologyRetry((value) => value + 1);
       }}
-      onRefreshDownstream={persistence ? async (tableId) => {
-        if (useProjectStore.getState().persistence !== persistence) throw new Error(t("workspace.contentRefreshChanged"));
-        return refreshContentDownstream(tableId);
-      } : undefined}
       onImported={async (targetName, connector) => {
-        if (draft && useProjectStore.getState().persistence !== persistence) return;
+        if (useProjectStore.getState().persistence !== persistence) return;
         markDirty();
         await refreshDatasets();
+        if (useProjectStore.getState().persistence !== persistence) return;
         setTopologyRetry((value) => value + 1);
         const imported = useDataStore
           .getState()
           .datasets.find((dataset) => dataset.name.toLowerCase() === targetName.toLowerCase());
-        if (imported && !draft) setActiveDataset(imported.id);
+        if (imported && !draft && !savedDataLink?.refresh) setActiveDataset(imported.id);
         recordAction(connector === "mysql"
           ? t("history.importMysql", { name: targetName, defaultValue: "Import MySQL snapshot: {{name}}" })
           : t("history.importPostgres", { name: targetName }));
@@ -3559,17 +3566,6 @@ export function Workspace() {
                     setTableKey((key) => key + 1);
                     invalidateData();
                     markDirty();
-                  }}
-                  onRerun={async () => {
-                    await applicationRuntime.execute(
-                      {
-                        type: "tableTransform.run",
-                        input: { transformId: definition.id },
-                      },
-                      { kind: "ui" },
-                    );
-                    setTableKey((key) => key + 1);
-                    invalidateData();
                   }}
                   onOpenOutput={(tableDocumentId) => activateWorkspaceDocument("dataset", tableDocumentId)}
                 />
@@ -4142,7 +4138,7 @@ export function Workspace() {
       )}
 
       {toastMessage && (
-        <div className="save-toast">{toastMessage}</div>
+        <div className="save-toast" role="status">{toastMessage}</div>
       )}
 
     </div>

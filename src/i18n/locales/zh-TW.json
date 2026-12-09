@@ -313,9 +313,7 @@
     }
   },
   "postgresDataLink": {
-    "refreshDownstreamNote": "更新現有資料表後會依序執行下游轉換，即時檢視會讀取更新後的資料表。",
-    "refreshPartial": "資料表已更新，部分下游尚未完成。",
-    "refreshingDownstream": "正在更新下游…",
+    "refreshDisplayFailed": "資料表已重新整理，但工作區無法重新載入。",
     "draftTitle": "DataLink {{number}}",
     "draftCredentialsNote": "密碼僅在此 DataLink 開啟期間保留。",
     "title": "PostgreSQL 資料連結",
@@ -482,16 +480,15 @@
     "noLineage": "目前沒有可用的工作流程譜系。"
   },
   "workspace": {
+    "contentRefreshTable": "重新整理資料表",
+    "contentRunTransform": "執行轉換",
+    "contentTableRefreshed": "已重新整理 {{name}}。",
+    "contentRefreshSaveBlocked": "請先處理專案儲存錯誤，再重新整理。",
     "contentOutputEdited": "轉換輸出在上次執行後有變更，已保留這些變更。",
-    "contentRefreshSaveBlocked": "請先處理專案儲存錯誤，再繼續更新。",
-    "contentRefreshBranch": "重新整理資料表與下游",
     "contentSource": "來源：{{name}}",
     "contentOtherInputs": "也使用",
     "contentRefreshChanged": "專案或相依關係已變更。請重新開啟資料表後再試。",
-    "contentRefreshInvalid": "下游相依關係無效。",
     "contentRefreshFailed": "轉換未完成。",
-    "contentRefreshComplete": "已更新 {{count}} 個下游轉換。",
-    "contentRefreshSkipped": "{{name}} 的上游更新失敗，已略過。",
     "destinationPublished": "副本已寫入目標位置。",
     "content": "內容",
     "datasourceLabel": "資料來源：{{name}}",

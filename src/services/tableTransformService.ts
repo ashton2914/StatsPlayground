@@ -50,7 +50,12 @@ async function createTransform(args: Record<string,unknown>,inputs:TableTransfor
 
 async function runTransform(command:"run_table_transform"|"rebind_table_transform",args:{definition:TableTransformDefinition;binding:TableTransformProjectBinding;inputBindings?:TableTransformInputBinding[];lineageGraph:ProjectLineageGraph},preserveOutputEdits=false):Promise<TableTransformCommandResult> {
   const persistence=useProjectStore.getState().persistence;
-  if(!persistence) return invoke<TableTransformCommandResult>(command,args);
+  if (!persistence) {
+    if (preserveOutputEdits && await invoke<number>("get_dataset_generation", { datasetId: args.definition.output.tableDocumentId }) !== args.binding.outputGeneration) {
+      throw new Error(`Invalid parameter: ${i18n.t("workspace.contentOutputEdited")}`);
+    }
+    return invoke<TableTransformCommandResult>(command, args);
+  }
   const {getProjectDirectorySummaries}=await import("@/projectPersistence/documentAdapters");
   const summary=getProjectDirectorySummaries(persistence.snapshot().epoch)?.find(item=>item.id===args.definition.id&&item.kind==="transform");
   if(!summary) throw new Error("project_document_metadata_required");

@@ -40,7 +40,6 @@ interface PostgresDataLinkDialogProps {
   onSaveLink?: (link: SavedDataLink) => Promise<void>;
   existingDatasetNames: string[];
   onClose: () => void;
-  onRefreshDownstream?: (tableId: string) => Promise<string[]>;
   onImported: (targetName: string, connector: "postgresql" | "mysql") => Promise<void>;
 }
 
@@ -105,7 +104,7 @@ function AutomaticPreview({ connection, objectKey, object, selection, setPreview
   return null;
 }
 
-export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImported, persistLinks, saved, readOnly, onSaveLink, draft, draftName, onDraftChange, onRefreshDownstream }: PostgresDataLinkDialogProps) {
+export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImported, persistLinks, saved, readOnly, onSaveLink, draft, draftName, onDraftChange }: PostgresDataLinkDialogProps) {
   const { t } = useTranslation();
   const [sessionDefinition, setDefinition] = useState<ConnectionDefinition>(() => saved?.link.definition ?? createServerConnectionDefinition("postgresql", false));
   const [sessionCredentials, setCredentials] = useState<ConnectionCredentials>({
@@ -169,7 +168,6 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const isBusy = busy !== null;
   const [error, setError] = useState<DataLinkError | null>(null);
   const [refreshCommitted, setRefreshCommitted] = useState(false);
-  const [refreshProblems, setRefreshProblems] = useState<string[]>([]);
   const formId = useId();
   const fieldErrors = validateServerConnection(definition, credentials);
   const hasFieldErrors = Object.keys(fieldErrors).length > 0;
@@ -336,10 +334,8 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     setBusy("import");
     setError(null);
     try {
-      if (onRefreshDownstream) {
-        // Check credentials before submitting a durable project operation.
-        await dataLinkService.testServerConnection(definition, credentials);
-      }
+      // Check credentials before submitting a durable project operation.
+      await dataLinkService.testServerConnection(definition, credentials);
       const result = await dataLinkService.importServerSnapshot(definition, credentials, saved.link.object, targetName, {
         linkName: newTable ? targetName : saved.link.name,
         sourceDraftId: saved.link.sourceDraftId,
@@ -348,11 +344,6 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
       if (result.status !== "completed") throw result.error ?? result.status;
       setRefreshCommitted(true);
       await onImported(result.imported[0]?.targetName ?? targetName, "postgresql");
-      if (refresh && onRefreshDownstream) {
-        const problems = await onRefreshDownstream(saved.tableId);
-        setRefreshProblems(problems);
-        if (problems.length) return;
-      }
       onClose();
     } catch (failure) {
       setError(normalizeError(failure));
@@ -400,13 +391,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
         {modified && <p role="alert">{t("postgresDataLink.modified", {
           defaultValue: "This table has changed since the last import. Replace it or keep it and import into a new table.",
         })}</p>}
-        {onRefreshDownstream && !refreshCommitted && <p>{t("postgresDataLink.refreshDownstreamNote")}</p>}
-        {refreshCommitted && (error || refreshProblems.length > 0) && (
-          <div role="alert">
-            <p>{t("postgresDataLink.refreshPartial")}</p>
-            {refreshProblems.length > 0 && <ul>{refreshProblems.map((problem, index) => <li key={index}>{problem}</li>)}</ul>}
-          </div>
-        )}
+        {refreshCommitted && error && <p role="status">{t("postgresDataLink.refreshDisplayFailed")}</p>}
         {!refreshCommitted && <label>
           <span id={`${formId}-password-label`}>{t("postgresDataLink.password")}</span>
           <input {...fieldProps("password")} type="password" placeholder={fieldErrorText("password")}
@@ -421,7 +406,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
             {t("postgresDataLink.importNewTable", { defaultValue: "Import into a new table" })}
           </button>}
           {(!refreshCommitted || isBusy) && <button className="btn-primary" disabled={isBusy || hasFieldErrors} onClick={() => void refreshLink(false)}>
-            {isBusy ? t(refreshCommitted ? "postgresDataLink.refreshingDownstream" : "postgresDataLink.importing") : modified
+            {isBusy ? t("postgresDataLink.importing") : modified
               ? t("postgresDataLink.replaceTable", { defaultValue: "Replace current table" })
               : t("postgresDataLink.reimport", { defaultValue: "Reimport DataLink" })}
           </button>}

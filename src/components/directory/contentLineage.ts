@@ -17,7 +17,7 @@ export interface ContentNode {
   additionalInputs?: Pick<DirectoryTable, "id" | "name">[];
   children: ContentNode[];
   needsNormalization?: boolean;
-  derived?: boolean;
+  producerId?: string;
 }
 
 export function buildContentLineage(model: TableDirectoryModel, sources: ContentSource[]) {
@@ -64,7 +64,7 @@ export function buildContentLineage(model: TableDirectoryModel, sources: Content
         continue;
       }
       attach(input, node);
-      output.derived = true;
+      output.producerId = transform.id;
       attach(node, output);
     }
 

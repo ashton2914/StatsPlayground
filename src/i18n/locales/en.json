@@ -355,9 +355,7 @@
     }
   },
   "postgresDataLink": {
-    "refreshDownstreamNote": "Updating the existing table also runs its downstream Transforms. Live views use the updated tables.",
-    "refreshPartial": "The table was updated. Some downstream work did not complete.",
-    "refreshingDownstream": "Updating downstream…",
+    "refreshDisplayFailed": "The table was refreshed. The workspace could not reload it.",
     "draftTitle": "DataLink {{number}}",
     "draftCredentialsNote": "The password is kept only while this DataLink is open.",
     "validation": {
@@ -532,17 +530,15 @@
     "noLineage": "No workflow lineage is available yet."
   },
   "workspace": {
+    "contentRefreshTable": "Refresh table",
+    "contentRunTransform": "Run Transform",
+    "contentTableRefreshed": "Refreshed {{name}}.",
+    "contentRefreshSaveBlocked": "Resolve the project save error before refreshing.",
     "contentOutputEdited": "The Transform output changed after its last run. Its edits were kept.",
-    "contentRefreshSaveBlocked": "Project saving needs attention before more steps can run.",
-    "contentRefreshBranch": "Refresh table and downstream",
     "contentSource": "Source: {{name}}",
     "contentOtherInputs": "Also uses",
     "contentRefreshChanged": "The project or its dependencies changed. Reopen the table and try again.",
-    "contentRefreshInvalid": "The downstream relationships are invalid.",
     "contentRefreshFailed": "The Transform did not complete.",
-    "contentRefreshComplete_one": "Updated {{count}} downstream Transform.",
-    "contentRefreshComplete_other": "Updated {{count}} downstream Transforms.",
-    "contentRefreshSkipped": "{{name}} was skipped because an input failed.",
     "destinationPublished": "The copy was written to the destination.",
     "discardUnsavedChanges": "Discard unsaved changes to this project?",
     "content": "Content",

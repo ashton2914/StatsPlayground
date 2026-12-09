@@ -351,9 +351,7 @@
     }
   },
   "postgresDataLink": {
-    "refreshDownstreamNote": "更新现有表后会依次运行下游转换，实时视图会读取更新后的表。",
-    "refreshPartial": "表已更新，部分下游未完成。",
-    "refreshingDownstream": "正在更新下游…",
+    "refreshDisplayFailed": "表已刷新，但工作区未能重新加载。",
     "draftTitle": "DataLink {{number}}",
     "draftCredentialsNote": "密码仅在此 DataLink 打开期间保留。",
     "reimport": "重新导入 DataLink",
@@ -538,16 +536,15 @@
     "noLineage": "当前暂无可用的工作流谱系。"
   },
   "workspace": {
+    "contentRefreshTable": "刷新表",
+    "contentRunTransform": "运行转换",
+    "contentTableRefreshed": "已刷新 {{name}}。",
+    "contentRefreshSaveBlocked": "请先处理项目保存错误，再刷新。",
     "contentOutputEdited": "转换输出在上次运行后有改动，已保留这些改动。",
-    "contentRefreshSaveBlocked": "请先处理项目保存错误，再继续更新。",
-    "contentRefreshBranch": "刷新表及下游",
     "contentSource": "来源：{{name}}",
     "contentOtherInputs": "还使用",
     "contentRefreshChanged": "项目或依赖已更改。请重新打开表后再试。",
-    "contentRefreshInvalid": "下游依赖关系无效。",
     "contentRefreshFailed": "转换未完成。",
-    "contentRefreshComplete": "已更新 {{count}} 个下游转换。",
-    "contentRefreshSkipped": "{{name}} 的上游更新失败，已跳过。",
     "destinationPublished": "副本已写入目标位置。",
     "discardUnsavedChanges": "放弃当前项目未保存的更改？",
     "content": "内容",

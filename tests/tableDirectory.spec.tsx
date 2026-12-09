@@ -56,3 +56,16 @@ test("sources, Transform outputs, and Join inputs are visible without duplicatin
   await first.getByLabel("Reimport: X").click();
   await expect(c.getByTestId("selected")).toHaveText("X,reimport");
 });
+
+test("refreshing a source, a Transform, and an output addresses one node at a time", async ({ mount }) => {
+  const content = await mount(<TableDirectoryHarness withDataLinkSources />);
+  const refreshes = content.getByTestId("refreshes");
+  await content.getByTestId("directory-document-X").getByRole("button", { name: "Reimport: X" }).click();
+  await expect(refreshes).toHaveText("source:X");
+  await content.getByTestId("directory-document-ab").getByRole("button", { name: "Run Transform: Subset" }).click();
+  await expect(refreshes).toHaveText("source:X,ab:B");
+  await content.getByTestId("directory-document-B").getByRole("button", { name: "Refresh table: B" }).click();
+  await expect(refreshes).toHaveText("source:X,ab:B,ab:B");
+  await content.getByTestId("directory-document-J").getByRole("button", { name: "Refresh table: J" }).click();
+  await expect(refreshes).toHaveText("source:X,ab:B,ab:B,xb:J");
+});
