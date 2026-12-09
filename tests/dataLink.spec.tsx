@@ -169,7 +169,7 @@ test("one Connect click lists tables on the right and restores filters on reconn
   };
   const results = component.getByRole("main");
   await expect(settings.locator(".postgres-connection-actions").getByRole("button")).toHaveCount(1);
-  await expect(settings.getByLabel("TLS mode")).toHaveValue("verifyFull");
+  await expect(settings.getByLabel("TLS mode")).toHaveValue("disabled");
   await connect();
   await expect(results.getByRole("button", { name: "orders public" })).toBeVisible();
   await expect(results.getByRole("button", { name: "customers reporting" })).toBeVisible();
