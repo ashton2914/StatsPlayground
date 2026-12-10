@@ -1998,6 +1998,15 @@
   align-items: center;
   gap: 6px;
 }
+.sp-extras-export-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sp-extras-export-form .sp-dialog-input {
+  flex: 1 1 180px;
+}
 .sp-extras-batch-select {
   background: var(--bg-input);
   color: var(--fg-primary);
