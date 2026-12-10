@@ -618,3 +618,98 @@ models, composite identities/facets, histogram endpoints, categorical counts,
 excluded-row stability and native archive round-trips. Frontend tests exercise
 presentation persistence and chart geometry/series composition, not statistical
 reconstruction. No full JMP parity is claimed.
+
+## Advanced EMP acceptance
+
+The advanced EMP workflow in [#325](https://github.com/ashton2914/StatsPlayground/issues/325)
+adds the following within the existing MSA Analysis, not a separate study kind:
+
+| Capability | Delivered behavior |
+| --- | --- |
+| Average/Range/SD controls | Centers, limits, labels, connections, shading, factor separators and Average-chart raw observations |
+| ANOM bias comparison | Simultaneous decisions, error-stratum explanation and configurable display |
+| ANOM test-retest comparison | Range/variance comparisons with simultaneous decision limits |
+| Shift Detection Profiler | Eight configurable rules, separate false alarms, probability curves, cancellation and saved settings |
+| Effective Resolution | Measurement-increment guidance with explicit missing-input reasons |
+| EMP Gauge R&R | Separate interaction treatment and EMP variance summaries |
+| AIAG Gauge R&R | Separate full-model summaries, optional labels and discrimination ratios |
+| Misclassification | Joint/conditional probabilities using explicit absolute tolerance endpoints |
+| Integrated Linearity/Bias | Auxiliary Standard role without changing the core retained measurements |
+
+These are published-method implementations with explicit eligibility and
+approximation limits, not a claim of identical proprietary output for every
+design. Undefined ratios and unsupported comparisons remain unavailable.
+
+### Automated evidence
+
+Recorded against the completed implementation on Windows:
+
+| Command | Outcome |
+| --- | --- |
+| `npm run test:msa` | Passed, including actual queued chart/profiler-save preservation and rendered narrow-chart label bounds |
+| `npm run test:analysis:typecheck` | Passed |
+| `npm run test:analysis:contracts` | Passed |
+| `npm run test:analysis:kinds` | Passed |
+| `npm run test:analysis:ui -- --workers=1` | Controlled full run: 160 passed; see test-host limitation below |
+| `npm run test:analysis` | Equivalent full gate passed with the same controlled test host |
+| `npx playwright test -c playwright-ct.config.ts msa.spec.tsx --workers=1` | Final affected UI run: 50 passed, with the original test host |
+| `cargo test --manifest-path src-tauri\Cargo.toml --lib msa_ -- --nocapture` | 73 passed |
+| `cargo test --manifest-path src-tauri\Cargo.toml analysis_kind_manifest_matches_validator_contracts` | 1 matching test passed |
+| `npm run build` | Passed; large-bundle warning remains |
+| `cargo build --manifest-path src-tauri\Cargo.toml` | Passed; existing compiler warnings remain |
+| `git diff --check` | Passed |
+
+The full UI gate initially had 159 passes and one failure: the Distribution
+painted-graph test observed a 404 for the test host's missing `/favicon.ico`.
+An explicit temporary data favicon isolated that resource failure; all 160
+then passed. The host change and diagnostic instrumentation were removed,
+not committed. The final ANOM label placement change was followed by the
+Analysis kind/typecheck gates, all 50 MSA UI cases and the frontend build.
+
+The independent profiler grid contains 21 cases with 1,048,576 independent
+reference paths per case. The largest observed absolute probability error was
+about .001759, within the .003 target. This is grid evidence, not a uniform
+guarantee over all settings. Regression tests also reproduce and prevent loss
+of a small atomic bias component beside an interaction variance of 1e16.
+
+The unrelated native mutation-guard suite remains 16 passed / 2 failed:
+`command_classification_covers_every_registered_handler` and
+`mutating_commands_in_guarded_families_require_permit_acquisition`.
+Baseline source checks reproduced missing classifications for unrelated
+commands and the existing `delete_dataset` permit assertion. Those contracts
+were not repaired as part of EMP.
+
+### Native desktop evidence
+
+The worktree's rebuilt Tauri executable opened an older reference project,
+saved the integrated acceptance project, closed and reopened it. Saved
+profiler inputs, rules and curve survived the real process restart.
+The integrated fixture has 30 measurements and synthetic per-part Standards;
+the Standards are illustrative, not certified references.
+
+- Rule 1, unit sigma, mean shift 1, ten subgroups: detection .205826,
+  false alarm .0266723.
+- Rules 1+2 with a nine-point curve: detection .392776, false alarm .0318146,
+  65,536 paths and 7,208,960 work units. The read-only Report embed displayed
+  the same values with disabled inputs and no profiler-save action.
+- Absolute endpoints 40/110 persisted with derived width 70. The native
+  misclassification and Linearity/Bias reports rendered positive results;
+  omitting Standard showed the explicit unavailable state.
+- Range/Crossed, SD/Main and SD/Crossed edits reran natively. Main used REML
+  and explicitly withheld unavailable error degrees of freedom. Changing
+  comparison alpha to .1 updated both ANOM reports.
+- Native chart preferences saved, including raw-observation display.
+  Light/English and experimental Dark/Simplified Chinese were inspected.
+  Keyboard navigation reached the endpoint controls.
+
+Native narrow-content acceptance used the existing summary splitter to
+constrain the report area to 814 physical pixels; profiler inputs wrapped and
+wide decision tables retained their shared horizontal scrolling. This exposed
+ANOM reference labels outside the chart, corrected to use the established
+inside-end placement and rechecked visually plus actual ECharts geometry.
+OS-level outer-window resizing could not be verified through desktop
+automation; this is not represented as a successful resize. The splitter and
+English/light preferences were restored afterward.
+
+Contributor UAT and validation with certified engineering reference data remain
+separate from these automated and executor-owned native checks.
