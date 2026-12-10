@@ -2540,6 +2540,7 @@ fn contains_trusted_confirmation(value: &Value) -> bool {
 fn command_error_from_app_error(error: AppError) -> McpCommandError {
     match error {
         AppError::ApplicationCommand(command_error) => sanitize_command_error(command_error),
+        AppError::DataLinkDiagnostic { source, .. } => command_error_from_app_error(*source),
         AppError::Busy(message) if message.contains("queue") => McpCommandError {
             code: "queue_full".to_string(),
             message: sanitize_text(&message),

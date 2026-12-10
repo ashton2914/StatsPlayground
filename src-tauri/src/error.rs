@@ -25,6 +25,12 @@ pub enum AppError {
     #[error("Database error: {0}")]
     DataLinkDatabase(#[from] DataLinkError),
 
+    #[error("{source}")]
+    DataLinkDiagnostic {
+        source: Box<AppError>,
+        detail: crate::diagnostic_log::FailureDetail,
+    },
+
     #[error("File I/O error: {0}")]
     FileIO(String),
 
@@ -55,6 +61,7 @@ impl Serialize for AppError {
     {
         match self {
             Self::DataLinkRefresh(outcome) => outcome.serialize(serializer),
+            Self::DataLinkDiagnostic { source, .. } => source.serialize(serializer),
             Self::GraphData(error) => error.serialize(serializer),
             _ => serializer.serialize_str(&self.to_string()),
         }
@@ -80,6 +87,23 @@ impl From<std::io::Error> for AppError {
 }
 
 impl AppError {
+    pub(crate) fn with_data_link_diagnostic(
+        self,
+        detail: crate::diagnostic_log::FailureDetail,
+    ) -> Self {
+        Self::DataLinkDiagnostic {
+            source: Box::new(self),
+            detail,
+        }
+    }
+
+    pub(crate) fn without_data_link_diagnostic(&self) -> &Self {
+        match self {
+            Self::DataLinkDiagnostic { source, .. } => source.without_data_link_diagnostic(),
+            _ => self,
+        }
+    }
+
     pub(crate) fn graph_numeric_column(column: &str, role: &str) -> Self {
         Self::GraphData(GraphDataError {
             code: "graphNumericColumnRequired",

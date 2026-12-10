@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::diagnostic_log::OperationLog;
+use crate::diagnostic_log::{Failure, FailureDetail, OperationLog};
 use crate::error::AppError;
 use crate::models::data_link::{
     ConnectionCredentials, ConnectionDefinition, ConnectorKind, DataLinkError,
@@ -25,11 +25,18 @@ use crate::services::{
 pub async fn list_project_data_links(
     app: AppHandle, epoch: u64,
 ) -> Result<crate::models::data_link::DataLinkListResult, AppError> {
-    tokio::task::spawn_blocking(move || {
+    let log = OperationLog::start("datalink", "list_saved", "saved");
+    let result = tokio::task::spawn_blocking(move || {
         let state = app.state::<AppState>();
         crate::services::project_native_service::NativeProjectService::new(state.inner())
-            .database(epoch)?.list_data_links(epoch)
-    }).await.map_err(|_| AppError::Database("datalink_list_worker_failed".into()))?
+            .database(epoch)?
+            .list_data_links(epoch)
+    })
+    .await
+    .map_err(|_| AppError::Database("datalink_list_worker_failed".into()))
+    .and_then(|result| result);
+    log.finish(result.as_ref().err().map(app_failure));
+    result
 }
 
 #[tauri::command(async)]
@@ -41,23 +48,44 @@ pub async fn refresh_project_data_link(
     transfer_id: Option<String>,
 ) -> Result<crate::models::project_persistence::ProjectCommit<crate::models::data_link::DataLinkRefreshOutcome>, AppError> {
     let table_id = request.table_id.clone();
-    let log = OperationLog::start("datalink", "refresh_saved", "saved");
-    let result = tokio::task::spawn_blocking(move || {
-        let state = app.state::<AppState>();
-        let token = transfer_id.as_deref().map(|id| state.project_group_requests.register(id)).transpose()?;
-        if let Some(id) = &transfer_id {
-            app.emit("project-group-started", serde_json::json!({"transferId":id}))
-                .map_err(|_| AppError::Database("datalink_cancellation_registration_failed".into()))?;
+    let mut log = OperationLog::start("datalink", "refresh_saved", "saved");
+    let worker = tokio::task::spawn_blocking(move || {
+        let mut connector = "saved";
+        let result = (|| -> Result<_, AppError> {
+            let state = app.state::<AppState>();
+            let token = transfer_id.as_deref()
+                .map(|id| state.project_group_requests.register(id))
+                .transpose()?;
+            if let Some(id) = &transfer_id {
+                app.emit("project-group-started", serde_json::json!({"transferId": id}))
+                    .map_err(|_| AppError::Database("datalink_cancellation_registration_failed".into()))?;
+            }
+            let database = crate::services::project_native_service::NativeProjectService::new(state.inner())
+                .database(context.expected_epoch)?;
+            let commit = crate::services::data_link_refresh::refresh_saved(
+                &database,
+                &context,
+                &request,
+                credentials,
+                |kind| connector = connector_name(kind),
+                || token.as_ref().is_some_and(|token| token.cancelled()),
+                || token.as_ref().map(|token| token.begin_publication()).transpose(),
+            )?;
+            if app.emit("project-committed", &commit).is_err() {
+                eprintln!("project_commit_event_delivery_failed");
+            }
+            Ok(commit)
+        })();
+        (connector, result)
+    }).await;
+    let result = match worker {
+        Ok((connector, result)) => {
+            log.set_connector(connector);
+            result
         }
-        let database = crate::services::project_native_service::NativeProjectService::new(state.inner()).database(context.expected_epoch)?;
-        let commit = crate::services::data_link_refresh::refresh_saved(&database, &context, &request, credentials,
-            ||token.as_ref().is_some_and(|token|token.cancelled()),
-            ||token.as_ref().map(|token|token.begin_publication()).transpose())?;
-        if app.emit("project-committed", &commit).is_err() { eprintln!("project_commit_event_delivery_failed"); }
-        Ok(commit)
-    }).await.map_err(|_| AppError::Database("datalink_refresh_worker_failed".into()))
-        .and_then(|result: Result<_, AppError>| result);
-    log.finish(result.as_ref().err().map(app_error_category));
+        Err(_) => Err(AppError::Database("datalink_refresh_worker_failed".into())),
+    };
+    log.finish(result.as_ref().err().map(app_failure));
     result.map_err(|error| AppError::DataLinkRefresh(crate::services::data_link_refresh::failure(table_id, &error)))
 }
 
@@ -152,17 +180,123 @@ fn app_error_category(error: &AppError) -> &'static str {
     }
 }
 
-fn import_error_category(
+fn data_link_failure(error: &DataLinkError) -> Failure {
+    let detail = error
+        .diagnostic
+        .as_deref()
+        .cloned()
+        .or_else(|| match error.code.as_deref()? {
+            "profileMissing" => Some(FailureDetail::at("credentials", "profile_missing")),
+            "profileMismatch" => Some(FailureDetail::at("credentials", "profile_mismatch")),
+            "profileInvalid" => Some(FailureDetail::at("credentials", "profile_invalid")),
+            "credentialMissing" => Some(FailureDetail::at("credentials", "credential_missing")),
+            "credentialUnavailable" => {
+                Some(FailureDetail::at("credentials", "credential_unavailable"))
+            }
+            "unsupportedPlatform" => Some(FailureDetail::at("setup", "unsupported_platform")),
+            "dsnMissing" => Some(FailureDetail::at("setup", "dsn_missing")),
+            "driverMissing" => Some(FailureDetail::at("setup", "driver_missing")),
+            "dsnShadowed" => Some(FailureDetail::at("setup", "dsn_shadowed")),
+            "unsupportedDriver" => Some(FailureDetail::at("setup", "unsupported_driver")),
+            "unsupportedSettings" => Some(FailureDetail::at("setup", "unsupported_settings")),
+            "unsupportedQuery" => Some(FailureDetail::at("validate_query", "unsupported_query")),
+            _ => None,
+        });
+    Failure {
+        category: data_link_error_category(error),
+        detail,
+    }
+}
+
+fn app_failure(error: &AppError) -> Failure {
+    let detail = match error {
+        AppError::DataLinkDatabase(error) => return data_link_failure(error),
+        AppError::DataLinkDiagnostic { source, detail } => {
+            let mut failure = app_failure(source);
+            if failure.detail.is_none() {
+                failure.detail = Some(detail.clone());
+            }
+            return failure;
+        }
+        AppError::InvalidParam(message) => match message.as_str() {
+            "project_revision_stale" => Some(FailureDetail::at(
+                "check_revision",
+                "project_revision_stale",
+            )),
+            "project_setting_revision_stale" => Some(FailureDetail::at(
+                "check_revision",
+                "link_or_table_revision_stale",
+            )),
+            "datalink_local_changes" => Some(FailureDetail::at(
+                "check_destination",
+                "table_has_local_changes",
+            )),
+            "datalink_incompatible_schema" => Some(FailureDetail::at(
+                "check_destination",
+                "source_schema_changed",
+            )),
+            "datalink_profile_relink_required" => {
+                Some(FailureDetail::at("credentials", "profile_relink_required"))
+            }
+            "datalink_not_found" => {
+                Some(FailureDetail::at("load_saved_link", "saved_link_missing"))
+            }
+            "project_datalink_invalid" => {
+                Some(FailureDetail::at("load_saved_link", "saved_link_invalid"))
+            }
+            "datalink_refresh_limit_exceeded" => Some(FailureDetail::at(
+                "load_saved_link",
+                "saved_link_limit_exceeded",
+            )),
+            "Target dataset name is required" => Some(FailureDetail::at(
+                "validate_request",
+                "destination_name_required",
+            )),
+            "Saved DataLinks require a native project" => Some(FailureDetail::at(
+                "validate_request",
+                "native_project_required",
+            )),
+            _ => None,
+        },
+        AppError::Database(message) => match message.as_str() {
+            "datalink_list_worker_failed"
+            | "datalink_refresh_worker_failed"
+            | "DataLink update worker failed"
+            | "Database import worker failed"
+            | "PostgreSQL import worker failed" => {
+                Some(FailureDetail::at("worker", "worker_failed"))
+            }
+            "datalink_cancellation_registration_failed" => Some(FailureDetail::at(
+                "setup",
+                "cancellation_registration_failed",
+            )),
+            _ => None,
+        },
+        _ => None,
+    };
+    Failure {
+        category: app_error_category(error),
+        detail,
+    }
+}
+
+fn import_failure(
     result: &Result<ProjectMutationResult<ImportSummary>, AppError>,
-) -> Option<&'static str> {
+) -> Option<Failure> {
     let summary = match result {
         Ok(ProjectMutationResult::Legacy(summary)) => summary,
         Ok(ProjectMutationResult::Committed(commit)) => &commit.value,
-        Err(error) => return Some(app_error_category(error)),
+        Err(error) => return Some(app_failure(error)),
     };
     match summary.status.as_str() {
-        "cancelled" => Some("cancelled"),
-        "failed" => Some("import_failed"),
+        "cancelled" => Some(Failure {
+            category: "cancelled",
+            detail: None,
+        }),
+        "failed" => Some(Failure {
+            category: "import_failed",
+            detail: None,
+        }),
         _ => None,
     }
 }
@@ -268,7 +402,7 @@ pub async fn test_server_connection(
     })
     .await
     .unwrap_or_else(|_| Err(server_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -287,7 +421,7 @@ pub async fn list_server_source_objects(
     })
     .await
     .unwrap_or_else(|_| Err(server_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -307,7 +441,7 @@ pub async fn get_server_source_schema(
     })
     .await
     .unwrap_or_else(|_| Err(server_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -324,7 +458,7 @@ pub async fn preview_server_source_object(
     })
     .await
     .unwrap_or_else(|_| Err(server_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -398,7 +532,7 @@ pub async fn import_server_snapshot(
         .map_err(|_| AppError::Database("Database import worker failed".into()))?
     }
     .await;
-    log.finish(import_error_category(&result));
+    log.finish(import_failure(&result));
     result
 }
 
@@ -440,7 +574,7 @@ pub async fn update_project_data_link(
         .map_err(|_| AppError::Database("DataLink update worker failed".into()))?
     }
     .await;
-    log.finish(result.as_ref().err().map(app_error_category));
+    log.finish(result.as_ref().err().map(app_failure));
     result
 }
 
@@ -449,6 +583,7 @@ fn server_worker_error() -> DataLinkError {
         DataLinkErrorCategory::Query,
         "Database operation could not be completed",
     )
+    .with_diagnostic(FailureDetail::at("worker", "worker_failed"))
 }
 
 #[tauri::command]
@@ -457,7 +592,7 @@ pub fn validate_postgres_query(
 ) -> Result<crate::models::data_link::PostgresQueryDefinition, DataLinkError> {
     let log = OperationLog::start("datalink", "validate_query", "postgresql");
     let result = DataLinkService::validate_postgres_query(query);
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -472,7 +607,7 @@ pub async fn describe_postgres_query(
     let result = tokio::task::spawn_blocking(move || {
         DataLinkService::describe_postgres_query(definition, credentials, object, limit)
     }).await.unwrap_or_else(|_| Err(server_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -491,7 +626,7 @@ pub async fn test_postgres_connection(
     })
     .await
     .unwrap_or_else(|_| Err(postgres_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -510,7 +645,7 @@ pub async fn list_postgres_source_objects(
     })
     .await
     .unwrap_or_else(|_| Err(postgres_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -530,7 +665,7 @@ pub async fn get_postgres_source_schema(
     })
     .await
     .unwrap_or_else(|_| Err(postgres_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -547,7 +682,7 @@ pub async fn preview_postgres_source_object(
     })
     .await
     .unwrap_or_else(|_| Err(postgres_worker_error()));
-    log.finish(result.as_ref().err().map(data_link_error_category));
+    log.finish(result.as_ref().err().map(data_link_failure));
     result
 }
 
@@ -605,7 +740,7 @@ pub async fn import_postgres_snapshot(
         .map_err(|_| AppError::Database("PostgreSQL import worker failed".to_string()))?
     }
     .await;
-    log.finish(import_error_category(&result));
+    log.finish(import_failure(&result));
     result
 }
 
@@ -614,6 +749,7 @@ fn postgres_worker_error() -> DataLinkError {
         DataLinkErrorCategory::Query,
         "PostgreSQL operation could not be completed",
     )
+    .with_diagnostic(FailureDetail::at("worker", "worker_failed"))
 }
 
 #[tauri::command(async)]
@@ -623,11 +759,12 @@ pub async fn list_sqlite_source_objects(file_path: String) -> Result<Vec<SourceO
         tokio::task::spawn_blocking(move || DataLinkService::list_sqlite_objects(&file_path))
             .await
             .unwrap_or_else(|error| {
-                Err(AppError::Database(format!(
-                    "DataLink worker failed: {error}"
-                )))
+                Err(
+                    AppError::Database(format!("DataLink worker failed: {error}"))
+                        .with_data_link_diagnostic(FailureDetail::at("worker", "worker_failed")),
+                )
             });
-    log.finish(result.as_ref().err().map(app_error_category));
+    log.finish(result.as_ref().err().map(app_failure));
     result
 }
 
@@ -643,11 +780,12 @@ pub async fn preview_sqlite_source_object(
     })
     .await
     .unwrap_or_else(|error| {
-        Err(AppError::Database(format!(
-            "DataLink worker failed: {error}"
-        )))
+        Err(
+            AppError::Database(format!("DataLink worker failed: {error}"))
+                .with_data_link_diagnostic(FailureDetail::at("worker", "worker_failed")),
+        )
     });
-    log.finish(result.as_ref().err().map(app_error_category));
+    log.finish(result.as_ref().err().map(app_failure));
     result
 }
 
@@ -661,7 +799,7 @@ pub fn import_selected_sqlite(
     context: Option<crate::models::project_persistence::ProjectWriteContext>,
 ) -> Result<crate::models::project_persistence::ProjectMutationResult<ImportSummary>, AppError> {
     let log = OperationLog::start("datalink", "import", "sqlite");
-    let mut legacy_error_category = None;
+    let mut legacy_failure = None;
     let result = (|| {
         if let Some(context) = context {
             validate_selections(&selections)?;
@@ -748,7 +886,7 @@ pub fn import_selected_sqlite(
         if let Ok(mut imports) = active_imports().lock() {
             imports.remove(&request_id);
         }
-        legacy_error_category = result.as_ref().err().map(app_error_category);
+        legacy_failure = result.as_ref().err().map(app_failure);
         let summary = match result {
             Ok(summary) => Ok(summary),
             Err(AppError::Cancelled(error)) => Ok(ImportSummary {
@@ -770,7 +908,7 @@ pub fn import_selected_sqlite(
         };
         summary.map(crate::models::project_persistence::ProjectMutationResult::Legacy)
     })();
-    log.finish(legacy_error_category.or_else(|| import_error_category(&result)));
+    log.finish(legacy_failure.or_else(|| import_failure(&result)));
     result
 }
 
@@ -844,9 +982,13 @@ mod logging_tests {
         let error = DataLinkError::new(
             DataLinkErrorCategory::Authentication,
             "password=private-token\nforged log line",
+        )
+        .with_diagnostic(
+            crate::diagnostic_log::FailureDetail::at("connect", "server_rejected_connection")
+                .with_sqlstate("28P01"),
         );
         let result: Result<(), _> = Err(error.clone());
-        log.finish(result.as_ref().err().map(data_link_error_category));
+        log.finish(result.as_ref().err().map(data_link_failure));
         assert_eq!(result, Err(error.clone()));
         let import_error = AppError::from(error);
         assert_eq!(app_error_category(&import_error), "authentication");
@@ -865,9 +1007,88 @@ mod logging_tests {
         assert_eq!(entries[0]["status"], "started");
         assert_eq!(entries[1]["status"], "failed");
         assert_eq!(entries[1]["error_category"], "authentication");
+        assert_eq!(entries[1]["failure"]["stage"], "connect");
+        assert_eq!(
+            entries[1]["failure"]["reason"],
+            "server_rejected_connection"
+        );
+        assert_eq!(entries[1]["failure"]["sqlstate"], "28P01");
+        assert!(entries[1]["app_version"].is_string());
         assert_eq!(entries[0]["operation_id"], entries[1]["operation_id"]);
         assert!(entries[1]["elapsed_ms"].is_number());
         assert!(!contents.contains("private-token"));
         assert!(!contents.contains("forged log line"));
+    }
+    #[test]
+    fn sqlite_file_and_database_failures_have_distinct_safe_causes() {
+        let home = tempfile::tempdir().expect("temporary home");
+        let source = home.path().join("confidential-source.sqlite");
+        let source_name = source.to_str().expect("path");
+        let log = OperationLog::start_in(home.path(), "datalink", "list_objects", "sqlite");
+        let error = DataLinkService::list_sqlite_objects(source_name).expect_err("missing file");
+        log.finish(Some(app_failure(&error)));
+
+        std::fs::write(&source, "confidential invalid database contents")
+            .expect("invalid database");
+        let log = OperationLog::start_in(home.path(), "datalink", "list_objects", "sqlite");
+        let error =
+            DataLinkService::list_sqlite_objects(source_name).expect_err("invalid database");
+        log.finish(Some(app_failure(&error)));
+
+        let contents = std::fs::read_to_string(home.path().join(".statsplayground/datalink.log"))
+            .expect("read diagnostic log");
+        let entries: Vec<serde_json::Value> = contents
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("JSON entry"))
+            .collect();
+        assert_eq!(entries[1]["failure"]["reason"], "resolve_path_failed");
+        assert_eq!(entries[1]["failure"]["io_kind"], "NotFound");
+        assert_eq!(entries[3]["failure"]["reason"], "sqlite_error");
+        assert_eq!(entries[3]["failure"]["driver_code"], 26);
+        assert!(!contents.contains("confidential"));
+    }
+
+    #[test]
+    #[ignore = "requires the local DataLink PostgreSQL review database on port 55432"]
+    fn postgres_review_fixture_logs_authentication_and_transport_causes() {
+        let home = tempfile::tempdir().expect("temporary home");
+        let mut definition: ConnectionDefinition = serde_json::from_value(serde_json::json!({
+            "connector": "postgresql", "host": "127.0.0.1", "port": 55432,
+            "database": "statspg_review", "authenticationType": "usernamePassword",
+            "tlsMode": "disabled", "connectTimeoutSeconds": 1
+        }))
+        .expect("fixture definition");
+        let credentials = || ConnectionCredentials {
+            username: "stats_reader".into(),
+            password: "diagnostic-regression-incorrect-password".into(),
+            ..Default::default()
+        };
+
+        let log = OperationLog::start_in(home.path(), "datalink", "test_connection", "postgresql");
+        let error = DataLinkService::test_server_connection(definition.clone(), credentials())
+            .expect_err("wrong fixture password");
+        log.finish(Some(data_link_failure(&error)));
+
+        // Use an ephemeral port after closing its listener.
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("allocate port");
+        definition.port = port.local_addr().expect("local address").port();
+        drop(port);
+        let log = OperationLog::start_in(home.path(), "datalink", "test_connection", "postgresql");
+        let error = DataLinkService::test_server_connection(definition, credentials())
+            .expect_err("closed port");
+        log.finish(Some(data_link_failure(&error)));
+
+        let contents = std::fs::read_to_string(home.path().join(".statsplayground/datalink.log"))
+            .expect("read diagnostic log");
+        let entries: Vec<serde_json::Value> = contents
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("JSON entry"))
+            .collect();
+        assert_eq!(entries[1]["failure"]["sqlstate"], "28P01");
+        assert_eq!(entries[3]["failure"]["io_kind"], "ConnectionRefused");
+        assert!(entries[3]["failure"]["os_error"].is_number());
+        assert!(!contents.contains("stats_reader"));
+        assert!(!contents.contains("diagnostic-regression"));
+        assert!(!contents.contains("127.0.0.1"));
     }
 }

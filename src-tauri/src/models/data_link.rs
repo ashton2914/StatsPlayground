@@ -297,6 +297,8 @@ pub struct DataLinkError {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    #[serde(skip)]
+    pub(crate) diagnostic: Option<Box<crate::diagnostic_log::FailureDetail>>,
 }
 
 impl DataLinkError {
@@ -305,6 +307,7 @@ impl DataLinkError {
             category,
             message: message.into(),
             code: None,
+            diagnostic: None,
         }
     }
 
@@ -312,8 +315,16 @@ impl DataLinkError {
         Self {
             category,
             code: Some(code.into()),
+            diagnostic: None,
             message: message.into(),
         }
+    }
+    pub(crate) fn with_diagnostic(
+        mut self,
+        diagnostic: crate::diagnostic_log::FailureDetail,
+    ) -> Self {
+        self.diagnostic = Some(Box::new(diagnostic));
+        self
     }
 }
 

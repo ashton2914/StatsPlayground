@@ -6109,6 +6109,15 @@ impl DuckDbEngine {
         F: Fn(&str, usize, usize, usize, usize),
         C: Fn() -> bool,
     {
+        use crate::diagnostic_log::FailureDetail;
+
+        let destination_error = |error: duckdb::Error| {
+            AppError::from(error).with_data_link_diagnostic(FailureDetail::at(
+                "write_destination",
+                "destination_write_failed",
+            ))
+        };
+
         let connector = SqliteConnector::new(file_path);
         connector.test_connection()?;
         let source_description = std::path::Path::new(file_path)
@@ -6135,6 +6144,10 @@ impl DuckDbEngine {
             if !table_names.iter().any(|name| name == source_name) {
                 return Err(AppError::InvalidParam(format!(
                     "SQLite table not found: {source_name}"
+                ))
+                .with_data_link_diagnostic(FailureDetail::at(
+                    "check_source_object",
+                    "source_table_missing",
                 )));
             }
             let columns = source_objects
@@ -6159,6 +6172,10 @@ impl DuckDbEngine {
                         AppError::InvalidParam(format!(
                             "Append target dataset not found: {target_name}"
                         ))
+                        .with_data_link_diagnostic(FailureDetail::at(
+                            "check_destination",
+                            "append_target_missing",
+                        ))
                     })?
                     .get(0)?;
                 drop(rows);
@@ -6179,6 +6196,10 @@ impl DuckDbEngine {
                 if source_columns != target_columns {
                     return Err(AppError::InvalidParam(format!(
                         "Cannot append {source_name} to {target_name}: column names, order, and types must match"
+                    ))
+                    .with_data_link_diagnostic(FailureDetail::at(
+                        "check_destination",
+                        "append_schema_mismatch",
                     )));
                 }
                 plans.push((
@@ -6254,7 +6275,7 @@ impl DuckDbEngine {
                     |row| row.get(0),
                 )?;
                 {
-                    let mut appender = self.conn.appender(&table_name)?;
+                    let mut appender = self.conn.appender(&table_name).map_err(destination_error)?;
                     connector.read_batches(src_table, BATCH_SIZE, &mut |batch| {
                         for row in batch.rows {
                             if is_cancelled() {
@@ -6277,18 +6298,24 @@ impl DuckDbEngine {
                                     src_table,
                                     &columns[column_index].0,
                                     row.source_index,
-                                )?;
+                                )
+                                .map_err(|error| {
+                                    error.with_data_link_diagnostic(FailureDetail::at(
+                                        "convert_source_value",
+                                        "conversion_failed",
+                                    ))
+                                })?;
                                 values.push(value);
                             }
                             values.push(Value::Null);
-                            appender.append_row(appender_params_from_iter(values))?;
+                            appender.append_row(appender_params_from_iter(values)).map_err(destination_error)?;
                             rows_done += 1;
                         }
-                        appender.flush()?;
+                        appender.flush().map_err(destination_error)?;
                         on_progress(src_table, table_index, table_total, rows_done, total_rows);
                         Ok(())
                     })?;
-                    appender.flush()?;
+                    appender.flush().map_err(destination_error)?;
                 }
 
                 // Get row count
@@ -6363,8 +6390,23 @@ impl DuckDbEngine {
         F: Fn(usize, usize),
         C: Fn() -> bool,
     {
-        self.validate_dataset_name(target_name, None)?;
-        let columns = connector.schema(object)?;
+        use crate::diagnostic_log::FailureDetail;
+
+        let stage = |stage, reason| {
+            move |error: AppError| {
+                if matches!(error.without_data_link_diagnostic(), AppError::Cancelled(_)) {
+                    error
+                } else {
+                    error.with_data_link_diagnostic(FailureDetail::at(stage, reason))
+                }
+            }
+        };
+
+        self.validate_dataset_name(target_name, None)
+            .map_err(stage("validate_destination", "invalid_dataset_name"))?;
+        let columns = connector
+            .schema(object)
+            .map_err(|error| stage("read_source_schema", "source_schema_failed")(error.into()))?;
         if columns.is_empty() {
             return Err(AppError::InvalidParam(
                 "Database object must contain at least one column".to_string(),
@@ -6373,7 +6415,9 @@ impl DuckDbEngine {
         let total_rows = if object.selection.is_some() {
             0
         } else {
-            connector.row_count(object)?
+            connector
+                .row_count(object)
+                .map_err(|error| stage("count_source_rows", "source_count_failed")(error.into()))?
         };
         let id = uuid::Uuid::new_v4().to_string();
         let table_name = format!("dataset_{}", id.replace('-', "_"));
@@ -6410,38 +6454,53 @@ impl DuckDbEngine {
             on_progress(0, total_rows);
             {
                 let mut appender = self.conn.appender(&table_name)?;
-                connector.read_batches(object, 1000, &mut |batch| {
-                    for row in batch.rows {
-                        if is_cancelled() {
-                            return Err(AppError::Cancelled(
-                                "Database import cancelled".to_string(),
-                            ));
+                connector
+                    .read_batches(object, 1000, &mut |batch| {
+                        for row in batch.rows {
+                            if is_cancelled() {
+                                return Err(AppError::Cancelled(
+                                    "Database import cancelled".to_string(),
+                                ));
+                            }
+                            let row_id = i64::try_from(row.source_index).map_err(|_| {
+                                AppError::InvalidParam(
+                                    "Database row index is out of range".to_string(),
+                                )
+                            })?;
+                            let mut values = Vec::with_capacity(columns.len() + 1);
+                            values.push(Value::BigInt(row_id));
+                            for (column_index, (target_type, source_value)) in
+                                column_types.iter().zip(row.values).enumerate()
+                            {
+                                values.push(
+                                    Self::convert_postgres_value(
+                                        source_value,
+                                        target_type,
+                                        &object.name,
+                                        &columns[column_index].name,
+                                        row.source_index,
+                                    )
+                                    .map_err(stage("convert_source_value", "conversion_failed"))?,
+                                );
+                            }
+                            values.push(Value::Null);
+                            appender
+                                .append_row(appender_params_from_iter(values))
+                                .map_err(|error| {
+                                    stage("write_destination", "append_row_failed")(error.into())
+                                })?;
+                            rows_done += 1;
                         }
-                        let row_id = i64::try_from(row.source_index).map_err(|_| {
-                            AppError::InvalidParam("Database row index is out of range".to_string())
+                        appender.flush().map_err(|error| {
+                            stage("write_destination", "flush_failed")(error.into())
                         })?;
-                        let mut values = Vec::with_capacity(columns.len() + 1);
-                        values.push(Value::BigInt(row_id));
-                        for (column_index, (target_type, source_value)) in
-                            column_types.iter().zip(row.values).enumerate()
-                        {
-                            values.push(Self::convert_postgres_value(
-                                source_value,
-                                target_type,
-                                &object.name,
-                                &columns[column_index].name,
-                                row.source_index,
-                            )?);
-                        }
-                        values.push(Value::Null);
-                        appender.append_row(appender_params_from_iter(values))?;
-                        rows_done += 1;
-                    }
-                    appender.flush()?;
-                    on_progress(rows_done, total_rows);
-                    Ok(())
-                })?;
-                appender.flush()?;
+                        on_progress(rows_done, total_rows);
+                        Ok(())
+                    })
+                    .map_err(stage("read_source_rows", "source_read_failed"))?;
+                appender
+                    .flush()
+                    .map_err(|error| stage("write_destination", "flush_failed")(error.into()))?;
             }
 
             let row_count = i64::try_from(rows_done).map_err(|_| {
@@ -6467,7 +6526,8 @@ impl DuckDbEngine {
             )?;
             self.promote_imported_temporal_columns(
                 &id,
-                &columns.iter()
+                &columns
+                    .iter()
                     .map(|column| (column.name.clone(), column.source_type.clone()))
                     .collect::<Vec<_>>(),
             )?;

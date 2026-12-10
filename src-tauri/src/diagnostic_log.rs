@@ -20,10 +20,81 @@ pub(crate) struct OperationLog {
     started: Instant,
 }
 
+/// Failure metadata is built from static labels and typed error codes only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FailureDetail {
+    stage: &'static str,
+    reason: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sqlstate: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    driver_code: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    os_error: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    io_kind: Option<String>,
+}
+
+impl FailureDetail {
+    pub(crate) fn at(stage: &'static str, reason: &'static str) -> Self {
+        Self {
+            stage,
+            reason,
+            sqlstate: None,
+            driver_code: None,
+            os_error: None,
+            io_kind: None,
+        }
+    }
+
+    pub(crate) fn with_sqlstate(mut self, code: &str) -> Self {
+        if code.len() == 5
+            && code
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
+            self.sqlstate = Some(code.into());
+        }
+        self
+    }
+
+    pub(crate) fn with_driver_code(mut self, code: i32) -> Self {
+        self.driver_code = Some(code);
+        self
+    }
+
+    pub(crate) fn with_io_kind(mut self, kind: io::ErrorKind) -> Self {
+        self.io_kind = Some(format!("{kind:?}"));
+        self
+    }
+
+    pub(crate) fn with_io_source(self, error: &(dyn std::error::Error + 'static)) -> Self {
+        let mut cause = Some(error);
+        while let Some(error) = cause {
+            if let Some(io_error) = error.downcast_ref::<io::Error>() {
+                return self.with_io(io_error);
+            }
+            cause = error.source();
+        }
+        self
+    }
+
+    pub(crate) fn with_io(mut self, error: &io::Error) -> Self {
+        self.os_error = error.raw_os_error();
+        self.with_io_kind(error.kind())
+    }
+}
+
+pub(crate) struct Failure {
+    pub(crate) category: &'static str,
+    pub(crate) detail: Option<FailureDetail>,
+}
+
 #[derive(Serialize)]
 struct Entry<'a> {
     timestamp_unix_ms: u128,
     platform: &'static str,
+    app_version: &'static str,
     component: &'static str,
     operation: &'static str,
     connector: &'static str,
@@ -33,6 +104,8 @@ struct Entry<'a> {
     elapsed_ms: Option<u128>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_category: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    failure: Option<FailureDetail>,
 }
 
 impl OperationLog {
@@ -77,25 +150,20 @@ impl OperationLog {
         log
     }
 
-    pub(crate) fn finish(self, error_category: Option<&'static str>) {
-        let status = match error_category {
+    pub(crate) fn set_connector(&mut self, connector: &'static str) {
+        self.connector = connector;
+    }
+
+    pub(crate) fn finish(self, failure: Option<Failure>) {
+        let status = match failure.as_ref().map(|failure| failure.category) {
             None => "completed",
             Some("cancelled") => "cancelled",
             Some(_) => "failed",
         };
-        self.write(
-            status,
-            Some(self.started.elapsed().as_millis()),
-            error_category,
-        );
+        self.write(status, Some(self.started.elapsed().as_millis()), failure);
     }
 
-    fn write(
-        &self,
-        status: &'static str,
-        elapsed_ms: Option<u128>,
-        error_category: Option<&'static str>,
-    ) {
+    fn write(&self, status: &'static str, elapsed_ms: Option<u128>, failure: Option<Failure>) {
         let Some(directory) = &self.directory else {
             return;
         };
@@ -105,13 +173,19 @@ impl OperationLog {
                 .unwrap_or_default()
                 .as_millis(),
             platform: std::env::consts::OS,
+            app_version: env!("CARGO_PKG_VERSION"),
             component: self.component,
             operation: self.operation,
             connector: self.connector,
             operation_id: &self.id,
             status,
             elapsed_ms,
-            error_category,
+            error_category: failure.as_ref().map(|failure| failure.category),
+            failure: failure.map(|failure| {
+                failure
+                    .detail
+                    .unwrap_or_else(|| FailureDetail::at(self.operation, failure.category))
+            }),
         };
         // Diagnostics are best effort and must never replace the operation's result.
         if let Ok(mut line) = serde_json::to_vec(&entry) {

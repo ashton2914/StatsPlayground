@@ -1,3 +1,4 @@
+use crate::diagnostic_log::FailureDetail;
 use crate::engine::duckdb_engine::DuckDbEngine;
 use crate::error::AppError;
 use crate::models::data_link::*;
@@ -140,7 +141,12 @@ impl ProjectDatabase {
                 if cancelled() {
                     return Err(AppError::Cancelled("datalink_refresh_cancelled".into()));
                 }
-                let meta = replace_snapshot(engine, &current, &staged)?;
+                let meta = replace_snapshot(engine, &current, &staged).map_err(|error| {
+                    error.with_data_link_diagnostic(FailureDetail::at(
+                        "replace_snapshot",
+                        "destination_write_failed",
+                    ))
+                })?;
                 link.imported_generation = meta.generation;
                 link.last_successful_refresh_at = Some(success_time(engine)?);
                 catalog.apply_import_patch(&ProjectRecordPatch {
@@ -179,10 +185,12 @@ pub(crate) fn refresh_saved<G>(
     context: &ProjectWriteContext,
     request: &DataLinkRefreshRequest,
     manual: Option<ConnectionCredentials>,
+    mut on_connector: impl FnMut(&ConnectorKind),
     cancelled: impl Fn() -> bool,
     publish: impl FnOnce() -> Result<G, AppError>,
 ) -> Result<ProjectCommit<DataLinkRefreshOutcome>, AppError> {
     db.refresh_data_link_with_source(context, request, &cancelled, publish, |engine, link| {
+        on_connector(&link.definition.connector);
         let credentials = if let Some(credentials) = manual {
             if credentials.username != link.username {
                 return Err(AppError::InvalidParam(
@@ -223,7 +231,7 @@ pub(crate) fn refresh_saved<G>(
 }
 
 pub(crate) fn failure(table_id: String, error: &AppError) -> DataLinkRefreshOutcome {
-    let status = match error {
+    let status = match error.without_data_link_diagnostic() {
         AppError::Cancelled(_) => "cancelled",
         AppError::ReadOnly(_) => "read_only",
         AppError::DataLinkDatabase(error) => match error.code.as_deref() {
