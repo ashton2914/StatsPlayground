@@ -27,6 +27,7 @@
   "postgresSql": {
     "title": "PostgreSQL 查詢",
     "showGenerated": "顯示產生的 SQL",
+    "hideGenerated": "隱藏產生的 SQL",
     "generated": "產生的 PostgreSQL SQL",
     "parameters": "綁定參數（依佔位符順序）",
     "previewWrapper": "僅用於預覽的包裝查詢",

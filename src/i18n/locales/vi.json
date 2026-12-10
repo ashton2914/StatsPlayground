@@ -27,6 +27,7 @@
   "postgresSql": {
     "title": "Truy vấn PostgreSQL",
     "showGenerated": "Hiển thị SQL đã tạo",
+    "hideGenerated": "Ẩn SQL đã tạo",
     "generated": "SQL PostgreSQL đã tạo",
     "parameters": "Tham số liên kết (theo thứ tự vị trí)",
     "previewWrapper": "Truy vấn bọc chỉ dành cho xem trước",
