@@ -74,6 +74,21 @@ pub struct MsaEmpReports {
     pub effective_resolution: MsaEmpResolutionReport,
     pub comparisons: MsaEmpComparisons,
     pub linearity: MsaLinearityReport,
+    pub misclassification: MsaEmpMisclassificationReport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaEmpMisclassificationReport {
+    pub mean: f64,
+    pub part_variance: f64,
+    pub measurement_variance: f64,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
+    pub tolerance_width: Option<f64>,
+    pub method: String,
+    pub probabilities: Vec<MsaMetric>,
+    pub unavailable_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

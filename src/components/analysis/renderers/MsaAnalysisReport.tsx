@@ -11,6 +11,7 @@ import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
 import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
 import { MsaEmpComparisons } from "./MsaEmpComparisons";
 import { MsaEmpLinearityReport } from "./MsaEmpLinearityReport";
+import { MsaEmpMisclassificationReport } from "./MsaEmpMisclassificationReport";
 import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
 
 export function MsaAnalysisReport({ state, datasetMissing, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange }: {
@@ -64,6 +65,7 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
             ...preferences, emp: { ...preferences?.emp, ...patch },
           }) : undefined} />
         <MsaEmpResolutionReport report={result.empReports.effectiveResolution} format={format} />
+        {result.empReports.misclassification && <MsaEmpMisclassificationReport report={result.empReports.misclassification} format={format} />}
         {result.empReports.comparisons && <MsaEmpComparisons reports={result.empReports.comparisons} format={format}
           display={preferences?.comparisons} disabled={preferenceSaveStatus === "saving"}
           onDisplayChange={onPreferencesChange ? (patch) => onPreferencesChange({

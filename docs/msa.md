@@ -270,6 +270,49 @@ All default on except `overallMeanBias`; changing them does not rerun or revise
 the statistical definition. EMP model/dispersion edits retain Standard, while
 switching to an incompatible method clears it. Older projects need no new key.
 
+### EMP misclassification probabilities
+
+Supply both finite, ordered absolute tolerance endpoints in **EMP report
+settings**. Their difference is the working tolerance width for all EMP
+component percentages. A conflicting explicit width is rejected by the editor,
+application commands, Rust and saved-project validation; clear the width to
+derive it from endpoints. Older width-only studies remain valid, but cannot
+locate an acceptance interval and therefore do not receive this report.
+Neither target nor the observed mean is used to invent missing endpoints.
+
+The model is `X ~ Normal(grand mean, part variance)` and `Y = X + E`, where
+independent `E ~ Normal(0, measurement variance)`. Measurement variance is the
+sum of full-model repeatability, bias and interaction components, irrespective
+of the EMP R&R interaction-display preference or selected chart dispersion.
+This assumes the same true/measured mean; it does not add a separately estimated
+systematic bias or certify the underlying normal/independence assumptions.
+Both endpoints are included in the good interval. The report distinguishes:
+
+- `trueGood`: pi = P(X good).
+- `rejectedGood`: delta = P(X good, Y bad).
+- `acceptedBad`: beta = P(X bad, Y good).
+- `rejectGivenGood`: delta/pi.
+- `acceptGivenBad`: beta/P(X bad).
+
+These are probabilities on 0–1, not observed defect rates or percentages.
+Zero part/error variances have explicit point-mass branches, including a mean
+on an endpoint. Impossible conditioning events are unavailable, not zero.
+True-bad probability uses a sum of tails, not subtraction from a rounded pi.
+Conditioning mass below the normal floating-point range is also explicitly
+unavailable; a tiny joint probability must not imply a falsely perfect
+conditional result.
+
+Nondegenerate probabilities use adaptive 7/15-point Gauss–Kronrod normal
+integration, relative target 2e-10 with a 1e-320 absolute floor, at most
+262,144 function evaluations and depth 20. The cutoff is 40 standard deviations.
+Small-error calculations integrate distance from each tolerance boundary,
+preserving the thin misclassification layer as correlation approaches one.
+Larger-error calculations integrate in true-part standard coordinates.
+Narrow intervals retain their independently computed width to avoid CDF
+cancellation. Convergence/work failures are explicit errors; only probability
+roundoff within 1e-9 of [0,1] is clipped. These numerical bounds are not claims
+of distributional or reference-platform parity.
+
 ### EMP chart display
 
 EMP Average/Range/Standard Deviation display controls are stored under

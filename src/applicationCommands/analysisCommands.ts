@@ -1,6 +1,6 @@
 import {projectDocumentNames} from "@/stores/documentStore";
 import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAdapter";
-import { createMsaDefinition, MSA_STUDIES, MSA_MODELS } from "@/types/msa";
+import { createMsaDefinition, MSA_STUDIES, MSA_MODELS, msaToleranceError } from "@/types/msa";
 import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
 import { createControlChartDefinition, CONTROL_CHART_TYPES, isValidControlChartMemory } from "@/types/controlChart";
 import { createParetoDocument } from "@/components/analysis/adapters/paretoAnalysisAdapter";
@@ -657,6 +657,8 @@ export const analysisCreateAdapters = {
   },
   msa: {
     async create(input, context) {
+      const error = msaToleranceError(input.draft.definition.settings);
+      if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
       const document = createMsaDocument(context.analysisId,context.name,{sourceDatasetId:input.sourceDatasetId,definition:input.draft.definition},context.createdAt);
       return input.draft.presentation ? { ...document, presentation: clone(input.draft.presentation) } : document;
     },
@@ -773,6 +775,8 @@ export const analysisUpdateValidators = {
   },
   msa: {
     buildNext(current,input,updatedAt) {
+      const error = msaToleranceError(input.draft.definition.settings);
+      if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
       const next = { ...current,definition:clone(input.draft.definition),
         presentation:clone(input.draft.presentation ?? current.presentation),updatedAt };
       return { ...next,configRevision:createNextConfigRevision(current,next) };

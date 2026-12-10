@@ -194,6 +194,20 @@
         "zeroDispersion":"單元內離散程度為零，無法計算離散程度決策界限。",
         "calibrationScope":"聯合校準支援 2–12 名操作員及 0.001–0.2 的顯著水準；全距比較還需要最多 32 個單元且每單元最多 50 次重複。精確的兩組 t/F 決策界限不受這些校準範圍限制。"}
     },
+    "misclassification": {
+      "title":"誤分類機率","basis":"常態模型依據","probability":"機率（0–1）",
+      "lowerTolerance":"公差下限","upperTolerance":"公差上限","derivedWidth":"推導公差寬度：{{value}}",
+      "mean":"真實值與量測值的共同平均值","partVariance":"真實零件變異數","measurementVariance":"完整模型量測誤差變異數",
+      "lower":"絕對下限","upper":"絕對上限","toleranceWidth":"推導公差寬度",
+      "trueGood":"P（真實合格）","rejectedGood":"P（真實合格且量測不合格）","acceptedBad":"P（真實不合格且量測合格）",
+      "rejectGivenGood":"P（量測不合格 | 真實合格）","acceptGivenBad":"P（量測合格 | 真實不合格）",
+      "assumptions":"假設真實零件與量測誤差獨立且服從常態分布，量測前後使用相同總平均值。量測誤差包含重複性、偏倚與交互作用，不隨 EMP R&R 顯示慣例改變。端點包含於合格區間內；不推斷額外系統偏倚或分布驗證。",
+      "numerics":"非退化機率使用自適應常態積分（相對目標 2e-10，尾部截斷為 40 個標準差）。結果是模型估計而非實測缺陷率。條件事件機率過小時明確顯示無法計算。",
+      "reasons":{"absoluteLimitsRequired":"需要兩個絕對公差端點；僅有寬度無法確定合格區間。",
+        "invalidEndpoints":"公差端點必須有限、有序，且寬度為有限正值。","conflictingWidth":"輸入的公差寬度與絕對端點衝突。請清空寬度或輸入兩端點之差。",
+        "noTrueGoodParts":"此退化模型中沒有真實合格零件。","noTrueBadParts":"此退化模型中沒有真實不合格零件。",
+        "conditioningMassBelowNumericRange":"條件事件機率低於可靠數值範圍；條件機率無法計算。"}
+    },
     "empLinearity": {
       "title":"EMP 線性與偏倚","completePairs":"完整標準值配對：{{count}}","excludedPairs":"輔助報告排除數：{{count}}",
       "scope":"標準值為選用項。本報告僅使用量測值與標準值的完整配對，不改變 EMP 主分析的觀測數或排除記錄。偏倚為量測值減標準值。",

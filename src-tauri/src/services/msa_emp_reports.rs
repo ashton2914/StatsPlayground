@@ -43,6 +43,13 @@ pub(super) fn validate_settings(settings: &MsaSettings) -> Result<(), AppError> 
     {
         return Err(invalid("Invalid versioned EMP report settings"));
     }
+    if options.lower_tolerance.zip(options.upper_tolerance).is_some_and(|(lower,upper)| {
+        let width=upper-lower;
+        settings.tolerance.is_some_and(|tolerance| !tolerance.is_finite()
+            || (tolerance-width).abs() > 16.0*f64::EPSILON*tolerance.abs().max(width))
+    }) {
+        return Err(invalid("Explicit tolerance width conflicts with absolute EMP endpoints"));
+    }
     Ok(())
 }
 
@@ -295,6 +302,22 @@ pub(super) fn compute(
         linearity: if definition.roles.reference.is_some() {
             super::linearity::compute(rows, &definition.settings)?
         } else { super::linearity::unavailable(&definition.settings, "standardRequired") },
+        misclassification: {
+            let mean=super::mean(&rows.iter().map(|r| r.y).collect::<Vec<_>>());
+            let measurement_variance=basis.bias_variance+basis.interaction_variance+basis.repeatability_variance;
+            let limits=definition.settings.emp_reports.as_ref()
+                .and_then(|s| s.lower_tolerance.zip(s.upper_tolerance));
+            if let Some((lower,upper))=limits {
+                super::misclassification::compute(mean,basis.part_variance,measurement_variance,lower,upper)?
+            } else { MsaEmpMisclassificationReport {
+            mean,
+            part_variance: basis.part_variance,
+            measurement_variance,
+            lower: definition.settings.emp_reports.as_ref().and_then(|s| s.lower_tolerance),
+            upper: definition.settings.emp_reports.as_ref().and_then(|s| s.upper_tolerance),
+            tolerance_width: None, method: "normal".into(),
+            probabilities: vec![], unavailable_reason: Some("absoluteLimitsRequired".into()),
+        } } },
     })
 }
 

@@ -106,6 +106,53 @@ fn emp_options(request: &MsaRequest, include_interactions: bool) -> MsaRequest {
 }
 
 #[test]
+fn msa_emp_misclassification_full_model_and_derived_tolerance() {
+    let rows = emp_component_fixture();
+    let mut req = emp_options(&emp_request(), false);
+    req.definition.settings.tolerance = None;
+    let options = req.definition.settings.emp_reports.as_mut().unwrap();
+    options.lower_tolerance = Some(5.0);
+    options.upper_tolerance = Some(14.0);
+    let response = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    let report = &response["empReports"]["misclassification"];
+    let probabilities = report["probabilities"].as_array().expect("EMP misclassification report");
+    for (code, expected) in [
+        ("trueGood", 0.8609984280013174),
+        ("rejectedGood", 0.11710100652467703),
+        ("acceptedBad", 0.03971490259743071),
+        ("rejectGivenGood", 0.13600606309643326),
+        ("acceptGivenBad", 0.2857154924680069),
+    ] {
+        let value = probabilities.iter().find(|p| p["code"] == code).unwrap()["value"].as_f64().unwrap();
+        near(value, expected, 2e-10);
+    }
+    near(report["measurementVariance"].as_f64().unwrap(), 4.0, 1e-10);
+    near(report["toleranceWidth"].as_f64().unwrap(), 9.0, 1e-12);
+    let gauge = response["empReports"]["aiagGaugeRr"]["components"].as_array().unwrap()
+        .iter().find(|c| c["source"] == "gaugeRR").unwrap();
+    near(gauge["tolerancePercent"].as_f64().unwrap(), 100.0 * 6.0 * 2.0 / 9.0, 1e-10);
+    req.definition.settings.emp_reports.as_mut().unwrap().include_interactions_in_reproducibility = true;
+    let changed = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    assert_eq!(changed["empReports"]["misclassification"], *report, "EMP display convention must not change the probability model");
+    req.definition.settings.emp_reports.as_mut().unwrap().upper_tolerance = None;
+    let missing = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    assert_eq!(missing["empReports"]["misclassification"]["unavailableReason"], "absoluteLimitsRequired");
+}
+
+#[test]
+fn msa_emp_misclassification_rejects_conflicting_width() {
+    let mut req = emp_options(&emp_request(), false);
+    let options = req.definition.settings.emp_reports.as_mut().unwrap();
+    options.lower_tolerance = Some(5.0);
+    options.upper_tolerance = Some(14.0);
+    assert!(validate_definition(&req.definition).is_err(), "Explicit width30 conflicts with endpoints of width9");
+    req.definition.settings.tolerance = Some(9.0);
+    assert!(validate_definition(&req.definition).is_ok());
+    req.definition.settings.emp_reports.as_mut().unwrap().lower_tolerance = None;
+    assert!(validate_definition(&req.definition).is_ok(), "Legacy width-only configurations remain valid");
+}
+
+#[test]
 fn msa_emp_optional_standard_does_not_change_core_fit() {
     let state = crate::state::AppState::new().unwrap();
     let mut req = emp_request();

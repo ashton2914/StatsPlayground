@@ -65,7 +65,7 @@
             "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude",
             "empReports": {
               "schemaVersion":1,"alpha":0.05,"includeInteractionsInReproducibility":false,
-              "measurementIncrement":0.1,"lowerTolerance":null,"upperTolerance":null
+              "measurementIncrement":0.1,"lowerTolerance":5,"upperTolerance":35
             }
           }
         },

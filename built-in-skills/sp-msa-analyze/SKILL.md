@@ -73,8 +73,22 @@ Optional report settings use `schemaVersion:1`, `alpha:0.05`,
 increment only if known. An inferred increment is not verified instrument
 resolution. The resolution bounds are .1/.22/2.2 times probable error.
 AIAG labels and discrimination-ratio visibility live in presentation
-`charts.emp`, not statistical settings. Shift profilers and misclassification
-are not supplied by these reports.
+`charts.emp`, not statistical settings. The Shift Detection Profiler is a
+separate capability, not a Gauge R&R or effective-resolution output.
+`empReports.misclassification` requires both absolute `lowerTolerance` and
+`upperTolerance` in the versioned report settings. The working tolerance width
+is their difference; conflicting explicit widths reject. Width-only legacy
+studies remain valid but cannot locate an acceptance interval.
+The model assumes independent normal true parts and measurement error, sharing
+the grand mean. Error variance includes all fitted repeatability/bias/interaction
+components regardless of the EMP R&R display preference. Inspect `trueGood`,
+`rejectedGood`, `acceptedBad`, `rejectGivenGood` and `acceptGivenBad`: the first
+three are unconditional/joint probabilities, the last two are conditional.
+Values are 0–1, not percentages or observed error rates. Read each conditional
+unavailability reason rather than substituting zero for an impossible or
+numerically vanishing conditioning event. Do not invent endpoints from a
+target, width or observed mean. Adaptive integration is a numerical approximation;
+normality and independence remain assumptions.
 `result.empReports.comparisons` contains formal operator bias and test-retest
 ANOM comparisons for eligible complete, equally replicated two-factor Crossed
 designs. Bias uses the operator-by-part interaction mean square and actual DF.

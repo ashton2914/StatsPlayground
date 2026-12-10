@@ -1,6 +1,29 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("EMP misclassification distinguishes joint from conditional probabilities and states its basis", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 900 });
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);
+  await component.getByRole("button", { name: "Misclassification Probabilities", exact: true }).click();
+  await expect(component.getByRole("rowheader", { name: "P(true good, measured bad)", exact: true })).toBeVisible();
+  await expect(component.getByRole("rowheader", { name: "P(measured bad | true good)", exact: true })).toBeVisible();
+  await expect(component.getByText("0.136006", { exact: true })).toBeVisible();
+  await expect(component.getByText(/Independent normal true-part and measurement-error model/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("EMP absolute tolerance endpoints show the derived width and survive submission", async ({ mount }) => {
+  const component = await mount(<MsaGaugeDialogHarness legacy={false} method="emp" />);
+  await component.getByText("EMP report settings", { exact: true }).click();
+  await component.getByRole("spinbutton", { name: "Lower tolerance limit", exact: true }).fill("5");
+  await component.getByRole("spinbutton", { name: "Upper tolerance limit", exact: true }).fill("25");
+  await expect(component.getByText("Derived tolerance width: 20", { exact: true })).toBeVisible();
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  const settings = JSON.parse(await component.getByLabel("Submitted MSA").innerText());
+  expect(settings.empReports.lowerTolerance).toBe(5);
+  expect(settings.empReports.upperTolerance).toBe(25);
+});
+
 test("EMP linearity shows auxiliary samples, ANOVA and persists plot controls", async ({ mount, page }) => {
   await page.setViewportSize({width:460,height:1000});
   const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);

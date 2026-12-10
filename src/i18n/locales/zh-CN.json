@@ -194,6 +194,20 @@
         "zeroDispersion":"单元内离散程度为零，无法计算离散程度决策限。",
         "calibrationScope":"联合校准支持 2–12 名操作员及 0.001–0.2 的显著性水平；极差比较还要求最多 32 个单元且每单元最多 50 次重复。精确的两组 t/F 决策限不受这些校准范围限制。"}
     },
+    "misclassification": {
+      "title":"误分类概率","basis":"正态模型依据","probability":"概率（0–1）",
+      "lowerTolerance":"公差下限","upperTolerance":"公差上限","derivedWidth":"推导公差宽度：{{value}}",
+      "mean":"真实值与测量值的共同均值","partVariance":"真实零件方差","measurementVariance":"完整模型测量误差方差",
+      "lower":"绝对下限","upper":"绝对上限","toleranceWidth":"推导公差宽度",
+      "trueGood":"P（真实合格）","rejectedGood":"P（真实合格且测量不合格）","acceptedBad":"P（真实不合格且测量合格）",
+      "rejectGivenGood":"P（测量不合格 | 真实合格）","acceptGivenBad":"P（测量合格 | 真实不合格）",
+      "assumptions":"假设真实零件与测量误差独立且服从正态分布，测量前后采用相同总均值。测量误差包含重复性、偏倚与交互作用，不随 EMP R&R 显示约定改变。端点包含在合格区间内；不推断额外系统偏倚或分布验证。",
+      "numerics":"非退化概率采用自适应正态积分（相对目标 2e-10，尾部截断为 40 个标准差）。结果是模型估计而非实测缺陷率。条件事件概率过小时明确显示不可用。",
+      "reasons":{"absoluteLimitsRequired":"需要两个绝对公差端点；仅有宽度无法确定合格区间。",
+        "invalidEndpoints":"公差端点必须有限、有序，且宽度为有限正值。","conflictingWidth":"输入的公差宽度与绝对端点冲突。请清空宽度或输入两端点之差。",
+        "noTrueGoodParts":"此退化模型中不存在真实合格零件。","noTrueBadParts":"此退化模型中不存在真实不合格零件。",
+        "conditioningMassBelowNumericRange":"条件事件概率低于可靠数值范围；条件概率不可用。"}
+    },
     "empLinearity": {
       "title":"EMP 线性与偏倚","completePairs":"完整标准值配对：{{count}}","excludedPairs":"辅助报告排除数：{{count}}",
       "scope":"标准值为可选项。本报告仅使用测量值与标准值的完整配对，不改变 EMP 主分析的观测数或排除记录。偏倚为测量值减标准值。",

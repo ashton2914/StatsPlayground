@@ -1,6 +1,21 @@
 import type { FieldRef } from "@/graphCore/types";
 import type { MsaEmpDisplayPreferences, MsaEmpReports, MsaEmpReportSettings } from "./msaEmp";
 
+export function msaToleranceError(settings: MsaSettings): "invalidEndpoints" | "conflictingWidth" | null {
+  const options = settings.empReports;
+  if (!options) return null;
+  const { lowerTolerance: lower, upperTolerance: upper } = options;
+  if ([lower, upper].some((value) => value !== null && !Number.isFinite(value))) return "invalidEndpoints";
+  if (lower === null || upper === null) return null;
+  const width = upper - lower;
+  if (!(width > 0) || !Number.isFinite(width)) return "invalidEndpoints";
+  if (settings.tolerance !== null && (!Number.isFinite(settings.tolerance)
+    || Math.abs(settings.tolerance - width) > 16 * Number.EPSILON * Math.max(Math.abs(settings.tolerance), width))) {
+    return "conflictingWidth";
+  }
+  return null;
+}
+
 export type MsaStudy = "crossed" | "advanced" | "expanded" | "attribute" | "linearityBias" | "stability" | "destructive" | "typeI";
 export type MsaModel = "main" | "crossed" | "twoFactorInteractions" | "nested" | "crossedThenNested" | "nestedThenCrossed";
 export type MsaChartDispersionType = "range" | "standardDeviation";

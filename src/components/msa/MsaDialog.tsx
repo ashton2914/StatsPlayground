@@ -7,7 +7,7 @@ import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
 import type { MsaEmpReportSettings } from "@/types/msaEmp";
-import { createMsaDefinition, MSA_METHODS, MSA_MODELS, msaCategory, msaEmsApplicable, msaMethod, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
+import { createMsaDefinition, MSA_METHODS, MSA_MODELS, msaCategory, msaEmsApplicable, msaMethod, msaToleranceError, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
 import "./msa.css";
 
 const OTHER_STUDIES = ["attribute", "linearityBias", "stability", "destructive"] as const;
@@ -219,6 +219,13 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
               <NumberField label={t("msa.empReports.measurementIncrement")}
                 value={definition.settings.empReports?.measurementIncrement ?? ""} step="any" min={Number.MIN_VALUE}
                 onValueChange={(value) => updateEmpReports({ measurementIncrement: value })} />
+              {(["lowerTolerance", "upperTolerance"] as const).map((key) => <NumberField key={key}
+                label={t(`msa.misclassification.${key}`)} value={definition.settings.empReports?.[key] ?? ""} step="any"
+                onValueChange={(value) => updateEmpReports({ [key]: value })} />)}
+              {definition.settings.empReports?.lowerTolerance != null && definition.settings.empReports.upperTolerance != null
+                && <p className="sp-msa-note">{t("msa.misclassification.derivedWidth", {
+                  value: definition.settings.empReports.upperTolerance - definition.settings.empReports.lowerTolerance,
+                })}</p>}
               <Checkbox checked={definition.settings.empReports?.includeInteractionsInReproducibility ?? false}
                 onChange={(e) => updateEmpReports({ includeInteractionsInReproducibility: e.target.checked })}>
                 {t("msa.empReports.includeInteractions")}
@@ -236,7 +243,11 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
         <Button variant="primary" disabled={busy || !definition || !name.trim() || !!missingRoles} onClick={async () => {
           if (!definition) return;
           setBusy(true); setError(null);
-          try { await onSubmit(name, { sourceDatasetId: dataset.id, definition, launcher }); }
+          try {
+            const toleranceError = msaToleranceError(definition.settings);
+            if (toleranceError) throw new Error(t(`msa.misclassification.reasons.${toleranceError}`));
+            await onSubmit(name, { sourceDatasetId: dataset.id, definition, launcher });
+          }
           catch (e) { setError(String(e)); setBusy(false); }
         }}>{busy ? t("msa.running") : t("msa.create")}</Button>
       </div>

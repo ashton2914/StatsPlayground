@@ -99,4 +99,17 @@ export interface MsaEmpReports {
   effectiveResolution: MsaEmpResolutionReport;
   comparisons: { bias: MsaEmpComparison; testRetest: MsaEmpComparison };
   linearity: MsaLinearityReport;
+  misclassification: MsaEmpMisclassificationReport;
+}
+
+export interface MsaEmpMisclassificationReport {
+  mean: number;
+  partVariance: number;
+  measurementVariance: number;
+  lower: number | null;
+  upper: number | null;
+  toleranceWidth: number | null;
+  method: "normal" | "normalDegenerate" | "normalAdaptiveQuadrature";
+  probabilities: MsaResponse["metrics"];
+  unavailableReason: string | null;
 }

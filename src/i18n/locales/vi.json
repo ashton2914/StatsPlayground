@@ -194,6 +194,20 @@
         "zeroDispersion":"Độ phân tán trong ô bằng không; không có giới hạn quyết định độ phân tán.",
         "calibrationScope":"Hiệu chuẩn đồng thời hỗ trợ 2–12 người đo, alpha 0,001–0,2; so sánh khoảng biến thiên còn cần tối đa 32 ô và 50 lần lặp mỗi ô. Giới hạn t/F chính xác cho hai nhóm không dùng các giới hạn hiệu chuẩn này."}
     },
+    "misclassification": {
+      "title":"Xác suất phân loại sai","basis":"Cơ sở mô hình chuẩn","probability":"Xác suất (0–1)",
+      "lowerTolerance":"Giới hạn dung sai dưới","upperTolerance":"Giới hạn dung sai trên","derivedWidth":"Độ rộng dung sai suy ra: {{value}}",
+      "mean":"Trung bình chung giá trị thực và đo","partVariance":"Phương sai chi tiết thực","measurementVariance":"Phương sai sai số đo của mô hình đầy đủ",
+      "lower":"Giới hạn tuyệt đối dưới","upper":"Giới hạn tuyệt đối trên","toleranceWidth":"Độ rộng dung sai suy ra",
+      "trueGood":"P(thực đạt)","rejectedGood":"P(thực đạt, đo không đạt)","acceptedBad":"P(thực không đạt, đo đạt)",
+      "rejectGivenGood":"P(đo không đạt | thực đạt)","acceptGivenBad":"P(đo đạt | thực không đạt)",
+      "assumptions":"Mô hình giả định chi tiết thực và sai số đo độc lập, phân phối chuẩn và có cùng trung bình chung trước/sau đo. Sai số gồm độ lặp lại, độ chệch và tương tác, không phụ thuộc quy ước hiển thị EMP R&R. Khoảng đạt bao gồm hai đầu mút; không suy ra độ chệch hệ thống bổ sung hay kiểm chứng phân phối.",
+      "numerics":"Xác suất không suy biến dùng tích phân chuẩn thích nghi (mục tiêu tương đối 2e-10, cắt đuôi tại 40 độ lệch chuẩn). Đây là ước lượng mô hình, không phải tỷ lệ lỗi quan sát. Khối xác suất điều kiện quá nhỏ được ghi rõ là không khả dụng.",
+      "reasons":{"absoluteLimitsRequired":"Cần cả hai đầu mút dung sai tuyệt đối; chỉ độ rộng không xác định được khoảng đạt.",
+        "invalidEndpoints":"Hai đầu mút phải hữu hạn, đúng thứ tự và có độ rộng hữu hạn dương.","conflictingWidth":"Độ rộng đã nhập mâu thuẫn với hai đầu mút. Xóa độ rộng hoặc nhập hiệu hai đầu mút.",
+        "noTrueGoodParts":"Mô hình suy biến này không có chi tiết thực đạt.","noTrueBadParts":"Mô hình suy biến này không có chi tiết thực không đạt.",
+        "conditioningMassBelowNumericRange":"Xác suất điều kiện nằm dưới phạm vi số đáng tin cậy; không tính xác suất có điều kiện."}
+    },
     "empLinearity": {
       "title":"Độ tuyến tính và độ chệch EMP","completePairs":"Cặp giá trị chuẩn đầy đủ: {{count}}","excludedPairs":"Loại khỏi báo cáo phụ: {{count}}",
       "scope":"Cột chuẩn là tùy chọn. Báo cáo này chỉ dùng các cặp phép đo/chuẩn đầy đủ; không thay đổi số quan sát hoặc loại trừ của EMP chính. Độ chệch bằng phép đo trừ chuẩn.",

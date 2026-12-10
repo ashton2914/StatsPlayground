@@ -15,7 +15,7 @@ const advancedEmp = withMsaMethod(definition, "emp");
 advancedEmp.roles.reference = {name:"Standard",type:"continuous"};
 advancedEmp.settings.empReports = {
   schemaVersion: 1, alpha: 0.05, includeInteractionsInReproducibility: true,
-  measurementIncrement: 0.05, lowerTolerance: null, upperTolerance: null,
+  measurementIncrement: 0.05, lowerTolerance: 5, upperTolerance: 35,
 };
 const commands:Command[]=[
   {type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:dataset.id,draft:{name:"Reference gauge",definition,presentation:{schemaVersion:1,layout:"msa-v1",launcher:"variabilityGauge"}}}},
@@ -94,5 +94,23 @@ assert.deepEqual(mcp.requests[2]?.definition.settings.empReports, advancedEmp.se
 assert.equal(mcp.requests[2]?.configRevision,3);
 assert.equal(mcp.documents()[0]?.configRevision,3,"EMP method updates advance the statistical revision");
 assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},diagnostics:{connectPoints:false,rawObservations:true,shading:true},comparisons:{centerLine:false,limits:true,shading:true,style:"needles"},linearity:{rawObservations:false,fit:true,confidenceCurves:true,overallMeanBias:true,averageBias:false}});
+const conflicting = structuredClone(advancedEmp);
+conflicting.settings.tolerance = 20;
+for (const command of [
+  {type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:dataset.id,draft:{definition:conflicting}}},
+  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:3,draft:{definition:conflicting}}},
+] satisfies Command[]) {
+  const before = JSON.stringify(ui.documents());
+  await assert.rejects(ui.runtime.execute(command, {kind:"ui"}), (error: unknown) =>
+    error instanceof Error && "code" in error && error.code === "invalid_input");
+  const transported = new Promise<any>((resolve) => {complete = resolve;});
+  listeners["application-command-request"]!({event:"application-command-request",id:100,
+    payload:{requestId:`msa-conflicting-${command.type}`,command}});
+  const remote = await transported;
+  assert.equal(remote.kind,"error");
+  assert.equal(remote.code,"invalid_input");
+  assert.equal(JSON.stringify(ui.documents()),before);
+  assert.deepEqual(mcp.documents(),ui.documents(),"Invalid endpoint width must not mutate either transport");
+}
 await lease.dispose();await ui.runtime.shutdown();await mcp.runtime.shutdown();
 console.log("MSA UI/MCP broker create-update-run results and persisted-document parity passed");

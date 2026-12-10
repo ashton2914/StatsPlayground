@@ -21,6 +21,8 @@ mod emp_comparisons;
 mod emp_numerics;
 #[path = "msa_linearity.rs"]
 mod linearity;
+#[path = "msa_emp_misclassification.rs"]
+mod misclassification;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MsaRow {
@@ -465,6 +467,11 @@ fn t_distribution(df: usize) -> Result<StudentsT, AppError> {
 
 pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaResponse, AppError> {
     validate_definition(&request.definition)?;
+    let mut request = request.clone();
+    if let Some((lower,upper))=request.definition.settings.emp_reports.as_ref()
+        .and_then(|s| s.lower_tolerance.zip(s.upper_tolerance)) {
+        request.definition.settings.tolerance=Some(upper-lower);
+    }
     if rows.len() < 3 {
         return Err(invalid("MSA requires at least three retained observations"));
     }

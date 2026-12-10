@@ -10941,8 +10941,13 @@ mod tests {
             emp["definition"]["settings"]["estimator"] = json!("auto");
             emp["definition"]["settings"]["empReports"] = json!({
                 "schemaVersion":1, "alpha":0.05, "includeInteractionsInReproducibility":true,
-                "measurementIncrement":0.05, "lowerTolerance":null, "upperTolerance":null
+                "measurementIncrement":0.05, "lowerTolerance":5.0, "upperTolerance":35.0
             });
+            emp["definition"]["settings"]["tolerance"] = Value::Null;
+            validate_analysis_value(&emp,"EMP derived tolerance").unwrap();
+            let mut conflicting = emp.clone();
+            conflicting["definition"]["settings"]["tolerance"] = json!(29.0);
+            assert!(validate_analysis_value(&conflicting,"Conflicting EMP tolerance").is_err());
             emp["presentation"]["charts"]["emp"] = json!({
                 "aiagLabels":true, "discriminationRatio":true
             });

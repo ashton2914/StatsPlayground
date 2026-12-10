@@ -194,6 +194,21 @@
         "zeroDispersion":"Within-cell dispersion is zero; dispersion decision limits are unavailable.",
         "calibrationScope":"Joint calibration supports 2–12 operators and alpha 0.001–0.2; range comparisons also require at most 32 cells and 50 repeats per cell. Exact two-group t/F limits do not use these calibration bounds."}
     },
+    "misclassification": {
+      "title":"Misclassification Probabilities","basis":"Normal-model basis","probability":"Probability (0–1)",
+      "lowerTolerance":"Lower tolerance limit","upperTolerance":"Upper tolerance limit","derivedWidth":"Derived tolerance width: {{value}}",
+      "mean":"Common true/measured mean","partVariance":"True-part variance","measurementVariance":"Full-model measurement-error variance",
+      "lower":"Lower absolute limit","upper":"Upper absolute limit","toleranceWidth":"Derived tolerance width",
+      "trueGood":"P(true good)","rejectedGood":"P(true good, measured bad)","acceptedBad":"P(true bad, measured good)",
+      "rejectGivenGood":"P(measured bad | true good)","acceptGivenBad":"P(measured good | true bad)",
+      "assumptions":"Independent normal true-part and measurement-error model, with the same grand mean before and after measurement. Measurement error includes repeatability, bias and interactions regardless of the EMP R&R display convention. Limits are inclusive; no extra systematic bias or distribution validation is inferred.",
+      "numerics":"Nondegenerate probabilities use adaptive normal integration (relative target 2e-10, 40-standard-deviation tail cutoff). These are model estimates, not observed defect rates. Vanishing conditioning mass is explicitly unavailable.",
+      "reasons":{"absoluteLimitsRequired":"Both absolute tolerance endpoints are required; a width alone does not locate the acceptance interval.",
+        "invalidEndpoints":"Tolerance endpoints must be finite and ordered, with finite positive width.",
+        "conflictingWidth":"The entered tolerance width conflicts with the absolute endpoints. Clear it or enter their difference.",
+        "noTrueGoodParts":"There are no true-good parts in this degenerate model.","noTrueBadParts":"There are no true-bad parts in this degenerate model.",
+        "conditioningMassBelowNumericRange":"The conditioning probability is below the reliable numerical range; the conditional probability is unavailable."}
+    },
     "empLinearity": {
       "title":"EMP Linearity and Bias","completePairs":"Complete Standard pairs: {{count}}","excludedPairs":"Auxiliary exclusions: {{count}}",
       "scope":"Standard is optional. Only complete measurement/Standard pairs enter this report; core EMP observations and exclusions are unchanged. Bias is measurement minus Standard.",
