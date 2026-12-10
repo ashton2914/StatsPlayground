@@ -1,4 +1,5 @@
 import {registerTableGroupCommands} from "./tableGroupCommands";
+import { createDataLinkCommandHandlers, type DataLinkCommandDependencies } from "./dataLinkCommands";
 import {prepareNativeDocumentAccess} from "@/projectPersistence/catalogAccess";
 import {extractReportDependencies} from "@/utils/reportParser";
 import {
@@ -36,6 +37,7 @@ import type {
 } from "@/applicationCommands/types";
 
 export interface ApplicationRuntimeDependencies {
+  dataLink?: Partial<DataLinkCommandDependencies>;
   initialRevision?: number;
   policy?: CommandPolicy;
   revision?: {
@@ -110,6 +112,29 @@ export function createApplicationRuntime(
   });
 
   registerTableGroupCommands(runtime);
+  const dataLinkHandlers = createDataLinkCommandHandlers({
+    getProjectRevision: dependencies.revision?.get ?? (() => useProjectStore.getState().projectRevision),
+    ...dependencies.dataLink,
+  });
+  runtime.register("dataLink.list", async (input, context) => ({
+    changed: false, data: await dataLinkHandlers.list(input, context),
+  }), {mode:"read", risk:"low"});
+  runtime.register("dataLink.refresh", async (input, context) => {
+    const data = await dataLinkHandlers.refresh(input, context);
+    return {changed:data.status === "refreshed", data};
+  }, {mode:"mutation", risk:"low", cooperativeCancellation:true});
+  runtime.register("dataLink.refreshAll", async (input, context) => {
+    const data = await dataLinkHandlers.refreshAll(input, context);
+    return {changed:data.refreshed > 0, data};
+  }, {mode:"mutation", risk:"low", cooperativeCancellation:true});
+  runtime.register("dataLink.get", async (input, context) => ({
+    changed: false,
+    data: await dataLinkHandlers.get(input, context),
+  }), { mode: "read", risk: "low" });
+  runtime.register("dataLink.update", async (input, context) => ({
+    changed: true,
+    data: await dataLinkHandlers.update(input, context),
+  }), { mode: "mutation", risk: "low" });
   const projectHandlers = createProjectCommandHandlers({
     flushPendingHistory: drainPendingEffects,
     ...dependencies.project,

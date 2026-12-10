@@ -41,11 +41,12 @@
 .sp-content-children > .sp-content-node::after { inset-block-start: 14px; width: 9px; border-block-start-width: 1px; }
 .sp-content-children > .sp-content-node:last-of-type::before { inset-block-end: auto; height: 15px; }
 
-.sp-content-references, .sp-content-warning {
+.sp-content-references, .sp-content-warning, .sp-content-refresh-time {
   padding-inline-start: 30px;
   font-size: 11px;
   color: var(--fg-muted);
 }
 .sp-content-references { display: flex; flex-wrap: wrap; align-items: baseline; }
 .sp-content-references .btn-text { padding: 2px 5px; font-size: inherit; }
-.sp-content-warning { display: block; }
+.sp-content-warning, .sp-content-refresh-time { display: block; }
+.sp-content-refresh-time { overflow-wrap: anywhere; }

@@ -2,23 +2,29 @@ import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction 
 import { useTranslation } from "react-i18next";
 
 import { dataLinkService } from "@/services/dataLinkService";
-import { createServerConnectionDefinition } from "@/utils/serverConnectionDefaults";
+import { useConnectionProfileStore } from "@/stores/useConnectionProfileStore";
+import { useProjectStore } from "@/stores/useProjectStore";
+import { createServerConnectionDefinition, sameServerConnectionDefinition } from "@/utils/serverConnectionDefaults";
 import { validateServerConnection, type ServerConnectionField } from "@/utils/serverConnectionValidation";
 import { createServerImportItems, hasServerImportNameConflict, runServerImportBatch, type ServerImportItem } from "@/utils/serverImportBatch";
 import type {
   ConnectionCredentials,
+  ConnectionProfile,
   ConnectionDefinition,
+  OdbcDataSource,
   DataLinkError,
   PreviewResult,
   PostgresSelection,
   SavedDataLink,
-  DataLinkRefresh,
   SourceColumn,
   SourceObjectRef,
 } from "@/types/dataLink";
 
 import { parseDataLinkDraftInteger, type DataLinkDraft, type DataLinkObjectDraft } from "@/utils/dataLinkDrafts";
 
+import { PostgresJoinEditor } from "./PostgresJoinEditor";
+import { PostgresSqlEditor } from "./PostgresSqlEditor";
+import { ConnectionProfilePanel } from "./ConnectionProfilePanel";
 import "./dataLink.css";
 
 export interface OpenSavedDataLink {
@@ -40,7 +46,7 @@ interface PostgresDataLinkDialogProps {
   onSaveLink?: (link: SavedDataLink) => Promise<void>;
   existingDatasetNames: string[];
   onClose: () => void;
-  onImported: (targetName: string, connector: "postgresql" | "mysql") => Promise<void>;
+  onImported: (targetName: string, connector: "postgresql" | "mysql" | "odbc") => Promise<void>;
 }
 
 function displayValue(value: unknown): string {
@@ -49,9 +55,40 @@ function displayValue(value: unknown): string {
   return String(value);
 }
 
+function normalizeSelection(selection: PostgresSelection | undefined): PostgresSelection | undefined {
+  if (!selection?.joinPlan) return selection;
+  return {
+    ...selection,
+    joinPlan: {
+      ...selection.joinPlan,
+      joins: selection.joinPlan.joins.map((join) => ({ ...join, filters: join.filters ?? [] })),
+    },
+  };
+}
+
+const EMPTY_SELECTION: PostgresSelection = { columns: [], filters: [] };
+
+function hasOutputs(selection: PostgresSelection): boolean {
+  return Boolean(selection.customQuery || selection.columns.length
+    || selection.joinPlan?.joins.some((join) => join.columns.length));
+}
+
+function incompleteJoin(selection: PostgresSelection): boolean {
+  return Boolean(selection.joinPlan?.joins.some((join) =>
+    join.keys.some(({ base, joined }) => !base || !joined)
+    || join.columns.some(({ output }) => !output.trim())
+    || join.filters.some(({ column }) => !column),
+  ));
+}
+
+function countProjectedColumns(selection: PostgresSelection | undefined): number {
+  return (selection?.columns.length ?? 0)
+    + (selection?.joinPlan?.joins.reduce((count, join) => count + join.columns.length, 0) ?? 0);
+}
+
 function normalizeError(error: unknown): DataLinkError {
-  if (typeof error === "string") {
-    return { category: "storage", message: error };
+  if (typeof error === "string" || error instanceof Error) {
+    return { category: "storage", message: typeof error === "string" ? error : error.message };
   }
   if (error && typeof error === "object" && "category" in error && "message" in error) {
     const candidate = error as Partial<DataLinkError>;
@@ -85,7 +122,7 @@ function AutomaticPreview({ connection, objectKey, object, selection, setPreview
     const preview = async () => {
       try {
         const result = await dataLinkService.previewServerObject(
-          connection.definition, connection.credentials, { ...object, selection },
+          connection.definition, connection.credentials, { ...object, selection: connection.definition.connector === "odbc" ? undefined : selection },
         );
         if (!cancelled) setPreviews((current) => ({ ...current, [objectKey]: { selection, result } }));
       } catch (error) {
@@ -110,9 +147,13 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const [sessionCredentials, setCredentials] = useState<ConnectionCredentials>({
     username: saved?.link.username ?? "stats_reader",
     password: "",
+    profileId: saved?.link.connectionProfileId,
   });
   const definition: ConnectionDefinition = draft ? {
     ...sessionDefinition,
+    connector: draft.connector ?? sessionDefinition.connector,
+    authenticationType: draft.authenticationType ?? sessionDefinition.authenticationType,
+    odbcDsn: draft.odbcDsn,
     host: draft.host,
     port: parseDataLinkDraftInteger(draft.port),
     database: draft.database,
@@ -120,10 +161,18 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     tlsRootCertificatePem: draft.rootCertificate.trim() ? draft.rootCertificate : undefined,
     connectTimeoutSeconds: parseDataLinkDraftInteger(draft.timeout),
   } : sessionDefinition;
-  const credentials = draft ? { ...sessionCredentials, username: draft.username } : sessionCredentials;
+  const credentials = draft ? { ...sessionCredentials, username: draft.username, profileId: draft.connectionProfileId } : sessionCredentials;
+  const windows = useConnectionProfileStore((state) => state.windows);
+  const [dsns, setDsns] = useState<OdbcDataSource[]>([]);
+  const isOdbc = definition.connector === "odbc";
+  const importedConnector = isOdbc ? "odbc" : definition.connector === "mysql" ? "mysql" : "postgresql";
+  const connectorLabel = isOdbc ? "ODBC" : definition.connector === "mysql" ? "MySQL" : "PostgreSQL";
+  const integrated = isOdbc && definition.authenticationType === "windows";
+  const needsManualPreview = (selection: PostgresSelection) =>
+    Boolean(isOdbc || selection.customQuery || selection.joinPlan?.joins.length);
   const [linkName, setLinkName] = useState(saved?.link.name ?? "");
   const connectionChanged = Boolean(saved && (
-    JSON.stringify(definition) !== JSON.stringify(saved.link.definition) || credentials.username !== saved.link.username
+    !sameServerConnectionDefinition(definition, saved.link.definition) || credentials.username !== saved.link.username
   ));
   const modified = Boolean(saved && saved.generation !== saved.link.importedGeneration);
   const [previewConnection, setPreviewConnection] = useState<PreviewConnection | null>(null);
@@ -134,6 +183,8 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [schemas, setSchemas] = useState<Record<string, SourceColumn[]>>({});
   const [previews, setPreviews] = useState<Record<string, PreviewOutcome>>({});
+  const [savedSelection, setSavedSelection] = useState(() => normalizeSelection(saved?.link.object.selection));
+  const [manualPreviews, setManualPreviews] = useState<Record<string, PostgresSelection>>({});
   const [items, setItems] = useState<ServerImportItem[]>([]);
   const stopRequested = useRef(false);
   useEffect(() => () => {
@@ -150,7 +201,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const preview = selectedItem ? previewFor(selectedItem) : undefined;
   const previewResult = preview?.result;
   const pendingItems = items.filter((item) => item.selected && item.status !== "completed");
-  const selectedColumnCount = pendingItems.reduce((total, item) => total + (item.selection?.columns.length ?? 0), 0);
+  const selectedColumnCount = pendingItems.reduce((total, item) => total + countProjectedColumns(item.selection), 0);
   const nameConflict = hasServerImportNameConflict(items, [
     ...existingDatasetNames,
     ...items.filter((item) => item.status === "completed").map((item) => item.targetName),
@@ -159,9 +210,10 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     setItems((current) => current.map((item) => item.key === key ? { ...item, ...patch } : item));
   };
   const editObject = (key: string, patch: DataLinkObjectDraft) => {
-    updateItem(key, patch.selection ? { ...patch, selected: patch.selection.columns.length > 0 } : patch);
+    const updated = patch.selection ? { ...patch, selected: hasOutputs(patch.selection) } : patch;
+    updateItem(key, updated);
     if (draft && !readOnly) {
-      onDraftChange?.({ objects: { ...draft.objects, [key]: { ...draft.objects[key], ...patch } } });
+      onDraftChange?.({ objects: { ...draft.objects, [key]: { ...draft.objects[key], ...updated } } });
     }
   };
   const [busy, setBusy] = useState<"connection" | "schema" | "import" | null>(null);
@@ -178,7 +230,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   });
   const fieldErrorText = (field: ServerConnectionField) => {
     const code = fieldErrors[field];
-    return code ? t(`postgresDataLink.validation.${code}`, { field: t(`postgresDataLink.${field}`) }) : undefined;
+    return code ? t(`postgresDataLink.validation.${code}`, { field: t(field === "odbcDsn" ? "connectionProfiles.dsn" : `postgresDataLink.${field}`) }) : undefined;
   };
   const fieldHint = (field: ServerConnectionField) => {
     const message = fieldErrorText(field);
@@ -193,6 +245,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     setActiveKey(null);
     setSchemas({});
     setPreviews({});
+    setManualPreviews({});
     setItems([]);
     setBatchProgress(null);
     setError(null);
@@ -219,6 +272,34 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     resetConnectionResults();
   };
 
+  const applyProfile = (profile: ConnectionProfile | undefined) => {
+    if (profile && !saved?.refresh && (
+      !sameServerConnectionDefinition(profile.definition, definition) || profile.username !== credentials.username
+    )) {
+      if (profile.definition.connector !== definition.connector) setSavedSelection(undefined);
+      setDefinition(profile.definition);
+      onDraftChange?.({
+        connector: profile.definition.connector, authenticationType: profile.definition.authenticationType,
+        odbcDsn: profile.definition.odbcDsn, host: profile.definition.host, port: String(profile.definition.port),
+        database: profile.definition.database, username: profile.username, tlsMode: profile.definition.tlsMode,
+        rootCertificate: profile.definition.tlsRootCertificatePem ?? "", timeout: String(profile.definition.connectTimeoutSeconds),
+        connectionProfileId: profile.id, objects: {},
+      });
+    } else if (draft) onDraftChange?.({ connectionProfileId: profile?.id });
+    setCredentials({ username: profile?.username ?? credentials.username, password: "", profileId: profile?.id, useStoredPassword: false });
+    resetConnectionResults();
+  };
+  const profilePanel = <ConnectionProfilePanel definition={definition} credentials={credentials}
+    disabled={busy !== null || Boolean(readOnly)} refresh={saved?.refresh} onApply={applyProfile}
+    onStoredPassword={(enabled) => setCredentialField("useStoredPassword", enabled)} />;
+
+  const refreshDsns = async () => {
+    setBusy("connection"); setError(null);
+    try { setDsns(await dataLinkService.listOdbcDataSources()); }
+    catch (failure) { setError(normalizeError(failure)); }
+    finally { setBusy(null); }
+  };
+
   const connect = async () => {
     if (isBusy || hasFieldErrors) return;
     resetConnectionResults();
@@ -229,17 +310,19 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
         const previous = draft?.objects[item.key];
         if (!previous) return item;
         // Older drafts could configure columns without opting the object into import.
-        const selection = previous.selected === false && previous.selection
-          ? { ...previous.selection, columns: [] }
-          : previous.selection;
-        return { ...item, ...previous, selection, selected: selection ? selection.columns.length > 0 : previous.selected === true };
+        const restored = isOdbc ? undefined : normalizeSelection(previous.selection);
+        const selection = previous.selected === false && restored ? { ...restored, columns: [] } : restored;
+        return {
+          ...item, ...previous, selection,
+          selected: previous.selected ?? (selection ? hasOutputs(selection) : false),
+        };
       });
       const original = saved && nextItems.find(({ object }) =>
         object.catalog === saved.link.object.catalog && object.schema === saved.link.object.schema && object.name === saved.link.object.name
       );
       if (original) {
-        original.selection = saved.link.object.selection;
-        original.selected = !original.selection || original.selection.columns.length > 0;
+        original.selection = isOdbc ? undefined : savedSelection;
+        original.selected = !original.selection || hasOutputs(original.selection);
       }
       setItems(nextItems);
       setPreviewConnection({ definition, credentials });
@@ -276,13 +359,19 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     }
   };
 
-  const selection = selectedItem?.selection ?? { columns: [], filters: [] };
+  const selection = selectedItem
+    ? selectedItem.selection ?? EMPTY_SELECTION
+    : savedSelection ?? EMPTY_SELECTION;
   const awaitingPreview = pendingItems.some((item) => !previewFor(item)?.result);
   const previewFailed = pendingItems.some((item) => previewFor(item)?.error);
-  const jobs = pendingItems.flatMap((item) =>
-    item.selection?.columns.length && !previewFor(item) ? [{ item, selection: item.selection }] : [],
-  ).slice(0, MAX_CONCURRENT_PREVIEWS);
-  const canEditSelection = Boolean(selectedItem && columns.length && !isBusy && selectedItem.status !== "completed");
+  const jobs = pendingItems.flatMap((item) => {
+    const current = item.selection;
+    return current && hasOutputs(current) && !previewFor(item)
+      && (!needsManualPreview(current) || manualPreviews[item.key] === current)
+      ? [{ item, selection: current }] : [];
+  }).slice(0, MAX_CONCURRENT_PREVIEWS);
+  const canEditSelection = Boolean(selectedItem && columns.length && !isBusy && !readOnly
+    && selectedItem.status !== "completed" && !selection.customQuery);
 
   const retryPreview = (key: string) => {
     setPreviews((current) => {
@@ -293,22 +382,31 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   };
 
   const updateSelection = (next: PostgresSelection) => {
-    if (!selectedItem) return;
-    editObject(selectedItem.key, { selection: next, selected: undefined });
-    setBatchProgress(null);
+    if (readOnly) return;
+    if (selectedItem) {
+      editObject(selectedItem.key, { selection: next, ...(next.customQuery ? { customQueryDraft: next.customQuery } : {}) });
+      setBatchProgress(null);
+    } else if (saved) {
+      setSavedSelection(!saved.link.object.selection && !next.customQuery ? undefined : next);
+    }
     setError(null);
   };
 
   const saveLink = async () => {
     if (!saved || !onSaveLink || isBusy || readOnly || !linkName.trim()) return;
-    const configuredObject = selectedItem && previewResult
+    const customQuery = definition.connector === "postgresql" ? selection.customQuery : undefined;
+    const configuredObject = customQuery
+      ? { ...(selectedItem?.object ?? saved.link.object), selection }
+      : selectedItem && previewResult
       ? { ...selectedItem.object, selection: selectedItem.selection }
-      : saved.link.object;
-    if ((connectionChanged || selectedItem) && !previewResult) return;
+      : { ...saved.link.object, selection: savedSelection };
+    if (!customQuery && (connectionChanged || selectedItem) && !previewResult) return;
     setBusy("import");
     setError(null);
     try {
-      await onSaveLink({ ...saved.link, name: linkName.trim(), definition, username: credentials.username, object: configuredObject });
+      if (customQuery) await dataLinkService.validatePostgresQuery(customQuery);
+      await onSaveLink({ ...saved.link, name: linkName.trim(), definition, username: credentials.username,
+        connectionProfileId: credentials.profileId, object: isOdbc ? { ...configuredObject, selection: undefined } : configuredObject });
       onClose();
     } catch (failure) {
       setError(normalizeError(failure));
@@ -320,30 +418,42 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const refreshLink = async (newTable: boolean) => {
     if (!saved || isBusy || readOnly || hasFieldErrors || refreshCommitted) return;
     let targetName = saved.tableName;
-    let refresh: DataLinkRefresh | undefined;
     if (newTable) {
       let suffix = 2;
       const names = new Set(existingDatasetNames.map((name) => name.toLowerCase()));
       do { targetName = `${saved.tableName}_${suffix++}`; } while (names.has(targetName.toLowerCase()));
-    } else {
-      refresh = {
-        tableId: saved.tableId, expectedRevision: saved.revision,
-        expectedGeneration: saved.generation, replaceModified: modified,
-      };
     }
     setBusy("import");
     setError(null);
     try {
       // Check credentials before submitting a durable project operation.
       await dataLinkService.testServerConnection(definition, credentials);
+      if (!newTable) {
+        const owner = useProjectStore.getState().persistence;
+        if (!owner) throw new Error("An open native project is required");
+        await owner.flushThrough(owner.captureBarrier());
+        if (useProjectStore.getState().persistence !== owner) return;
+        const outcome = await dataLinkService.refreshSavedSnapshot({
+          tableId: saved.tableId,
+          expectedProjectRevision: owner.snapshot().committedRevision,
+          expectedLinkRevision: saved.revision,
+          expectedGeneration: saved.generation,
+          replaceModified: modified,
+        }, credentials);
+        if (outcome.status !== "refreshed") throw new Error(t(`dataLinkRefresh.status.${outcome.status}`));
+        if (useProjectStore.getState().persistence !== owner) return;
+        setRefreshCommitted(true);
+        await onImported(targetName, importedConnector);
+        onClose();
+        return;
+      }
       const result = await dataLinkService.importServerSnapshot(definition, credentials, saved.link.object, targetName, {
-        linkName: newTable ? targetName : saved.link.name,
+        linkName: targetName,
         sourceDraftId: saved.link.sourceDraftId,
-        refresh,
       });
       if (result.status !== "completed") throw result.error ?? result.status;
       setRefreshCommitted(true);
-      await onImported(result.imported[0]?.targetName ?? targetName, "postgresql");
+      await onImported(result.imported[0]?.targetName ?? targetName, importedConnector);
       onClose();
     } catch (failure) {
       setError(normalizeError(failure));
@@ -363,11 +473,16 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
       await runServerImportBatch(
         pendingItems,
         async (item) => {
-          const summary = await dataLinkService.importServerSnapshot(definition, credentials, { ...item.object, selection: item.selection }, item.targetName, persistLinks ? { linkName: `PostgreSQL · ${item.object.schema ?? "public"}.${item.object.name}`, sourceDraftId: draft?.id } : undefined);
+          const link = persistLinks && definition.connector !== "mysql"
+            ? { linkName: `${connectorLabel} · ${item.object.schema ?? "public"}.${item.object.name}`, sourceDraftId: draft?.id }
+            : undefined;
+          const summary = await dataLinkService.importServerSnapshot(
+            definition, credentials, { ...item.object, selection: isOdbc ? undefined : item.selection }, item.targetName, link,
+          );
           if (summary.status !== "completed") throw summary.error ?? summary.status;
           return summary.totalRowsWritten;
         },
-        (targetName) => onImported(targetName, "postgresql"),
+        (targetName) => onImported(targetName, importedConnector),
         (key, patch) => {
           updateItem(key, patch);
           if (patch.status === "completed" || patch.status === "failed") {
@@ -392,7 +507,8 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
           defaultValue: "This table has changed since the last import. Replace it or keep it and import into a new table.",
         })}</p>}
         {refreshCommitted && error && <p role="status">{t("postgresDataLink.refreshDisplayFailed")}</p>}
-        {!refreshCommitted && <label>
+        {!refreshCommitted && profilePanel}
+        {!refreshCommitted && !integrated && <label>
           <span id={`${formId}-password-label`}>{t("postgresDataLink.password")}</span>
           <input {...fieldProps("password")} type="password" placeholder={fieldErrorText("password")}
             value={credentials.password} autoComplete="current-password"
@@ -433,8 +549,51 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
             <input value={linkName} disabled={isBusy || readOnly} onChange={(event) => setLinkName(event.target.value)} />
           </label>
         )}
+        {profilePanel}
+        <label>{t("connectionProfiles.connector")}
+          <select aria-label={t("connectionProfiles.connector")} value={definition.connector} disabled={isBusy || readOnly} onChange={(event) => {
+            const connector = event.target.value as "postgresql" | "odbc";
+            setSavedSelection(undefined);
+            setDefinition((current) => ({ ...current, connector, authenticationType: "usernamePassword", odbcDsn: undefined }));
+            setCredentials((current) => ({ ...current, profileId: undefined, useStoredPassword: false, password: "" }));
+            if (draft) onDraftChange?.({ connector, authenticationType: "usernamePassword", odbcDsn: undefined, connectionProfileId: undefined, objects: {} });
+            resetConnectionResults();
+          }}>
+            <option value="postgresql">PostgreSQL</option>
+            <option value="odbc" disabled={!windows}>Windows ODBC</option>
+          </select>
+        </label>
+        {isOdbc && <>
+          <label><span id={`${formId}-odbcDsn-label`}>{t("connectionProfiles.dsn")}</span>
+            <select {...fieldProps("odbcDsn")} value={definition.odbcDsn ? JSON.stringify([definition.odbcDsn.scope, definition.odbcDsn.name]) : ""}
+              disabled={isBusy || readOnly} onChange={(event) => {
+                const source = dsns.find((dsn) => JSON.stringify([dsn.scope, dsn.name]) === event.target.value);
+                const odbcDsn = source ? { name: source.name, scope: source.scope, driver: source.driver } : undefined;
+                if (draft) updateDraft({ odbcDsn }); else setDefinitionField("odbcDsn", odbcDsn);
+              }}>
+              <option value="">{t("connectionProfiles.selectDsn")}</option>
+              {definition.odbcDsn && !dsns.some((dsn) => dsn.scope === definition.odbcDsn?.scope && dsn.name === definition.odbcDsn.name)
+                && <option value={JSON.stringify([definition.odbcDsn.scope, definition.odbcDsn.name])}>{definition.odbcDsn.name}</option>}
+              {dsns.map((dsn) => <option key={JSON.stringify([dsn.scope, dsn.name])} value={JSON.stringify([dsn.scope, dsn.name])} disabled={!dsn.supported}>
+                {dsn.name} ({dsn.scope}) · {dsn.driver}{dsn.unavailableReason ? ` · ${t(`connectionProfiles.${dsn.unavailableReason}`)}` : ""}
+              </option>)}
+            </select>{fieldHint("odbcDsn")}
+          </label>
+          <button type="button" disabled={isBusy || !windows} onClick={() => void refreshDsns()}>{t("connectionProfiles.refreshDsns")}</button>
+          <label>{t("connectionProfiles.authentication")}
+            <select aria-label={t("connectionProfiles.authentication")} value={definition.authenticationType} disabled={isBusy || readOnly} onChange={(event) => {
+              const authenticationType = event.target.value as "windows" | "usernamePassword";
+              if (draft) updateDraft({ authenticationType }); else setDefinitionField("authenticationType", authenticationType);
+              setCredentials((current) => ({ ...current, password: "", useStoredPassword: false }));
+            }}>
+              <option value="usernamePassword">{t("connectionProfiles.passwordAuth")}</option>
+              <option value="windows">{t("connectionProfiles.integratedAuth")}</option>
+            </select>
+          </label>
+          <p>{t("connectionProfiles.odbcNote")}</p>
+        </>}
         <div className="postgres-connection-grid">
-          <label>
+          {!isOdbc && <><label>
             <span id={`${formId}-host-label`}>{t("postgresDataLink.host", { defaultValue: "Host" })}</span>
             <input {...fieldProps("host")} value={definition.host} onChange={(event) => draft ? updateDraft({ host: event.target.value }) : setDefinitionField("host", event.target.value)} disabled={isBusy || readOnly} />
             {fieldHint("host")}
@@ -448,8 +607,8 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
             <span id={`${formId}-database-label`}>{t("postgresDataLink.database", { defaultValue: "Database" })}</span>
             <input {...fieldProps("database")} value={definition.database} onChange={(event) => draft ? updateDraft({ database: event.target.value }) : setDefinitionField("database", event.target.value)} disabled={isBusy || readOnly} />
             {fieldHint("database")}
-          </label>
-          <label>
+          </label></>}
+          {!integrated && <><label>
             <span id={`${formId}-username-label`}>{t("postgresDataLink.username", { defaultValue: "Username" })}</span>
             <input {...fieldProps("username")} value={credentials.username} autoComplete="username" onChange={(event) => draft ? updateDraft({ username: event.target.value }) : setCredentialField("username", event.target.value)} disabled={isBusy || readOnly} />
             {fieldHint("username")}
@@ -458,7 +617,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
             <span id={`${formId}-password-label`}>{t("postgresDataLink.password", { defaultValue: "Password" })}</span>
             <input {...fieldProps("password")} type="password" placeholder={fieldErrorText("password")} value={credentials.password} autoComplete="current-password" onChange={(event) => setCredentialField("password", event.target.value)} disabled={isBusy} />
             {fieldHint("password")}
-          </label>
+          </label></>}
           <label>
             <span id={`${formId}-connectTimeoutSeconds-label`}>{t("postgresDataLink.timeout", { defaultValue: "Timeout (seconds)" })}</span>
             <input {...fieldProps("connectTimeoutSeconds")} type={draft ? "text" : "number"} inputMode={draft ? "numeric" : undefined} min={1} max={300} step={1} value={draft?.timeout ?? definition.connectTimeoutSeconds} onChange={(event) => draft ? updateDraft({ timeout: event.target.value }) : setDefinitionField("connectTimeoutSeconds", Number(event.target.value))} disabled={isBusy || readOnly} />
@@ -469,11 +628,11 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
             <select value={definition.tlsMode} onChange={(event) => draft ? updateDraft({ tlsMode: event.target.value as ConnectionDefinition["tlsMode"] }) : setDefinitionField("tlsMode", event.target.value as ConnectionDefinition["tlsMode"])} disabled={isBusy || readOnly}>
               <option value="disabled">{t("postgresDataLink.tlsDisabled", { defaultValue: "Disabled" })}</option>
               <option value="required">{t("postgresDataLink.tlsRequired", { defaultValue: "Required" })}</option>
-              <option value="verifyCa">{t("postgresDataLink.tlsVerifyCa", { defaultValue: "Verify CA" })}</option>
+              <option value="verifyCa" disabled={isOdbc}>{t("postgresDataLink.tlsVerifyCa", { defaultValue: "Verify CA" })}</option>
               <option value="verifyFull">{t("postgresDataLink.tlsVerifyFull", { defaultValue: "Verify full" })}</option>
             </select>
           </label>
-          {(definition.tlsMode === "verifyCa" || definition.tlsMode === "verifyFull") && (
+          {!isOdbc && (definition.tlsMode === "verifyCa" || definition.tlsMode === "verifyFull") && (
             <label className="postgres-ca-field">
               <span>{t("postgresDataLink.rootCertificate", { defaultValue: "Root CA certificates (PEM, optional)" })}</span>
               <textarea
@@ -502,12 +661,21 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     <section className="postgres-columns-pane" id={`${formId}-columns-pane`} aria-labelledby={`${formId}-columns`}>
       <header className="postgres-pane-heading">
         <h3 id={`${formId}-columns`}>{t("postgresDataLink.selectColumns")}</h3>
-        {selectedItem && columns.length > 0 && <span>{selection.columns.length} / {columns.length}</span>}
+        {!isOdbc && selectedItem && columns.length > 0 && <span>{selection.columns.length} / {columns.length}</span>}
       </header>
       {selectedItem && <div className="postgres-columns-source" title={selectedItem.object.name}>
         {[selectedItem.object.schema, selectedItem.object.name].filter(Boolean).join(".")}
       </div>}
-      {columns.length > 0 ? (
+      {columns.length > 0 ? isOdbc ? (
+        <label className="postgres-column">
+          <input type="checkbox" checked={Boolean(selectedItem?.selected)} disabled={!canEditSelection}
+            onChange={(event) => updateSelection({
+              columns: event.target.checked ? columns.map(({ name }) => name) : [],
+              filters: [],
+            })} />
+          <span>{t("serverBatch.selectObject", { name: selectedItem?.object.name })}</span>
+        </label>
+      ) : (
         <>
           <div className="postgres-column-actions">
             <button type="button" className="btn-text" disabled={!canEditSelection || columns.every(({ name }) => selection.columns.includes(name))}
@@ -542,7 +710,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     </section>
   );
 
-  const filters = columns.length > 0 && (
+  const filters = !isOdbc && columns.length > 0 && (
     <fieldset className="postgres-filters" aria-label={t("postgresDataLink.filters")} disabled={!canEditSelection}>
       {selection.filters.map((filter, index) => {
         const changeFilter = (next: typeof filter) => updateSelection({
@@ -575,13 +743,55 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
     </fieldset>
   );
 
+  const joinPanel = previewConnection?.definition.connector === "postgresql" && selectedItem && columns.length > 0 && (
+    <PostgresJoinEditor
+      key={`join-${selectedItem.key}`}
+      baseColumns={columns}
+      objects={items.map(({ object }) => object)}
+      joins={selection.joinPlan?.joins ?? []}
+      definition={previewConnection.definition}
+      credentials={previewConnection.credentials}
+      disabled={!canEditSelection}
+      onChange={(joins) => updateSelection({
+        ...selection,
+        joinPlan: joins.length ? { version: 1, joins } : undefined,
+      })}
+    />
+  );
+  const sqlObject = selectedItem?.object ?? saved?.link.object;
+  const sqlPanel = definition.connector === "postgresql" && sqlObject && (
+    <PostgresSqlEditor
+      key={`sql-${selectedItem?.key ?? saved?.tableId}`}
+      definition={definition}
+      credentials={credentials}
+      object={sqlObject}
+      selection={selection}
+      queryDraft={selectedItem?.customQueryDraft}
+      disabled={isBusy || selectedItem?.status === "completed"}
+      readOnly={readOnly}
+      onChange={updateSelection}
+    />
+  );
+  const previewAction = selectedItem && hasOutputs(selection) && needsManualPreview(selection) && (
+    <button type="button" className="btn-primary"
+      disabled={isBusy || selectedItem.status === "completed"
+        || (selection.customQuery ? !selection.customQuery.sql.trim() : incompleteJoin(selection))}
+      onClick={() => {
+        if (!selectedItem.selected) editObject(selectedItem.key, { selection });
+        setManualPreviews((current) => ({ ...current, [selectedItem.key]: selection }));
+        retryPreview(selectedItem.key);
+      }}>
+      {t("postgresDataLink.previewSelection", { defaultValue: "Preview selected data" })}
+    </button>
+  );
+
   const targetNameField = (
     <label className="datalink-target-name">
       <span>{t("dataLink.targetName", { defaultValue: "Target dataset name" })}</span>
       <input
         value={selectedItem?.targetName ?? ""}
         onChange={(event) => { if (selectedItem) editObject(selectedItem.key, { targetName: event.target.value }); }}
-        disabled={isBusy || selectedItem?.status === "completed"}
+        disabled={isBusy || readOnly || selectedItem?.status === "completed"}
       />
     </label>
   );
@@ -623,7 +833,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
                 {item.status !== "pending"
                   ? <span role="status">{t(`serverBatch.${item.status}`)}{item.rows !== undefined ? ` · ${item.rows.toLocaleString()}` : ""}</span>
                   : <>
-                    <span>{item.selection ? t("postgresDataLink.selectedColumns", { count: item.selection.columns.length }) : t("postgresDataLink.selectAllColumns")}</span>
+                    <span>{item.selection ? t("postgresDataLink.selectedColumns", { count: countProjectedColumns(item.selection) }) : t("postgresDataLink.selectAllColumns")}</span>
                     {outcome?.result && <span className="is-ready">
                       <i className="fa-solid fa-check" aria-hidden="true" />
                       {t("postgresDataLink.previewReady")}
@@ -653,10 +863,10 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
           <div>
             <h2 id={`${formId}-heading`}>{saved ? saved.link.name : draftName ?? "DataLink"}</h2>
             <p>{connected
-              ? `${definition.host}:${definition.port} / ${definition.database}`
-              : draft ? null : t("postgresDataLink.sessionOnly", { defaultValue: "Credentials remain in this dialog only" })}</p>
+              ? isOdbc ? definition.odbcDsn?.name : `${definition.host}:${definition.port} / ${definition.database}`
+              : draft ? null : t("connectionProfiles.localNote")}</p>
           </div>
-          <span>PostgreSQL</span>
+          <span>{isOdbc ? "Windows ODBC" : connectorLabel}</span>
           {!draft && <button className="datalink-close" onClick={onClose} title={t("common.cancel")} aria-label={t("common.cancel")} disabled={isBusy}>
             <i className="fa-solid fa-xmark" aria-hidden="true" />
           </button>}
@@ -680,6 +890,9 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
               <div className="postgres-preview-content">
                 {!saved && selectedItem?.selected && targetNameField}
                 {filters}
+                {joinPanel}
+                {sqlPanel}
+                {previewAction}
                 {saved && !selectedItem && (
                   <section>
                     <strong>{saved.link.object.schema}.{saved.link.object.name}</strong>
@@ -717,8 +930,10 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
                     </div>
                   </>
                 ) : (
-                  <div className="datalink-state postgres-preview-empty" role="status">{t(selection.columns.length
-                    ? "dataLink.loadingPreview" : "postgresDataLink.chooseColumns")}</div>
+                  <div className="datalink-state postgres-preview-empty" role="status">{t(!hasOutputs(selection)
+                    ? isOdbc ? "dataLink.selectObject" : "postgresDataLink.chooseColumns"
+                    : needsManualPreview(selection) && selectedItem && manualPreviews[selectedItem.key] !== selection
+                      ? "postgresDataLink.previewBeforeImport" : "dataLink.loadingPreview")}</div>
                 )}
               </div>
             </main>
@@ -737,7 +952,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
               : !saved && awaitingPreview && <small>{t(previewFailed
                 ? "postgresDataLink.fixPreviewBeforeImport" : "postgresDataLink.previewBeforeImport")}</small>}
           </div>
-          {busy === "import" && <button className="btn-text" disabled={stopping} onClick={() => { stopRequested.current = true; setStopping(true); }}>
+          {busy === "import" && !saved && <button className="btn-text" disabled={stopping} onClick={() => { stopRequested.current = true; setStopping(true); }}>
             <i className="fa-solid fa-stop" aria-hidden="true" /> {stopping
               ? t("serverBatch.stopping", { defaultValue: "Finishing current table..." })
               : t("serverBatch.stop", { defaultValue: "Stop after current table" })}
@@ -745,7 +960,7 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
           {!draft && <button className="btn-text" onClick={onClose} disabled={isBusy}>{t("serverBatch.close", { defaultValue: "Close" })}</button>}
           {saved ? (
             <button className="btn-primary" onClick={() => void saveLink()} disabled={isBusy || readOnly || !linkName.trim() ||
-              (selectedItem ? !previewResult : connectionChanged)}>
+              (!selection.customQuery && (selectedItem ? !previewResult : connectionChanged))}>
               {t("postgresDataLink.saveLink", { defaultValue: "Save DataLink" })}
             </button>
           ) : <button

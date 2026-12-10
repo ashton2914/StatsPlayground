@@ -147,6 +147,7 @@ struct PendingEntry {
     progress_sender: mpsc::UnboundedSender<ApplicationCommandProgress>,
     cancellation_token: McpCancellationToken,
     committing: bool,
+    cooperative_cancellation: bool,
     retain_committed_outcome: bool,
 }
 
@@ -212,8 +213,11 @@ impl<E: ApplicationCommandEventEmitter> McpCommandBroker<E> {
         let request_ids: Vec<String> = pending.keys().cloned().collect();
         for request_id in request_ids {
             let should_remove = if let Some(entry) = pending.get_mut(&request_id) {
-                if entry.committing {
+                if entry.committing || entry.cooperative_cancellation {
                     entry.retain_committed_outcome = true;
+                    if entry.cooperative_cancellation {
+                        entry.cancellation_token.cancel();
+                    }
                     false
                 } else {
                     entry.cancellation_token.cancel();
@@ -245,10 +249,17 @@ impl<E: ApplicationCommandEventEmitter> McpCommandBroker<E> {
             .map_err(|error| AppError::Database(error.to_string()))?;
         let request_ids: Vec<String> = pending
             .iter()
-            .filter(|(_, entry)| !entry.committing)
+            .filter(|(_, entry)| !entry.committing || entry.cooperative_cancellation)
             .map(|(request_id, _)| request_id.clone())
             .collect();
         for request_id in request_ids {
+            if let Some(entry) = pending.get_mut(&request_id) {
+                if entry.cooperative_cancellation {
+                    entry.retain_committed_outcome = true;
+                    entry.cancellation_token.cancel();
+                    continue;
+                }
+            }
             if let Some(mut entry) = pending.remove(&request_id) {
                 entry.cancellation_token.cancel();
                 if let Some(sender) = entry.completion.take() {
@@ -326,6 +337,7 @@ impl<E: ApplicationCommandEventEmitter> McpCommandBroker<E> {
                 progress_sender,
                 cancellation_token: cancellation_token.clone(),
                 committing: false,
+                cooperative_cancellation: false,
                 retain_committed_outcome: false,
             },
         )?;
@@ -333,6 +345,22 @@ impl<E: ApplicationCommandEventEmitter> McpCommandBroker<E> {
         let permit = self
             .acquire_slot(&request_id, &cancellation_token, deadline)
             .await?;
+
+        {
+            let mut pending = self
+                .inner
+                .pending
+                .lock()
+                .map_err(|error| AppError::Database(error.to_string()))?;
+            let entry = pending
+                .get_mut(&request_id)
+                .ok_or_else(|| AppError::Cancelled("Application command cancelled".to_string()))?;
+            // A refresh may publish before its acknowledgement/progress reaches the broker.
+            entry.cooperative_cancellation = matches!(
+                command.command_type.as_str(),
+                "dataLink.refresh" | "dataLink.refreshAll"
+            );
+        }
 
         let event = ApplicationCommandRequestEvent {
             request_id: request_id.clone(),
@@ -599,7 +627,7 @@ impl<E: ApplicationCommandEventEmitter> McpCommandBroker<E> {
             let Some(entry) = pending.get_mut(request_id) else {
                 return Ok(false);
             };
-            if entry.committing {
+            if entry.committing || entry.cooperative_cancellation {
                 entry.retain_committed_outcome = true;
                 true
             } else {
@@ -615,7 +643,7 @@ impl<E: ApplicationCommandEventEmitter> McpCommandBroker<E> {
     }
 
     fn mark_timeout_elapsed(&self, request_id: &str) -> Result<bool, AppError> {
-        let should_wait = {
+        let (should_wait, should_cancel) = {
             let mut pending = self
                 .inner
                 .pending
@@ -624,16 +652,16 @@ impl<E: ApplicationCommandEventEmitter> McpCommandBroker<E> {
             let Some(entry) = pending.get_mut(request_id) else {
                 return Ok(false);
             };
-            if entry.committing {
+            if entry.committing || entry.cooperative_cancellation {
                 entry.retain_committed_outcome = true;
-                true
+                (true, entry.cooperative_cancellation)
             } else {
                 entry.cancellation_token.cancel();
                 pending.remove(request_id);
-                false
+                (false, true)
             }
         };
-        if !should_wait {
+        if should_cancel {
             self.inner
                 .emitter
                 .emit_application_command_cancel(request_id.to_string())?;
@@ -1456,6 +1484,72 @@ mod tests {
 
         first.await.expect("first join").expect("first success");
         second.await.expect("second join").expect("second success");
+    }
+
+    #[tokio::test]
+    async fn cooperative_refresh_stop_retains_results_without_disabling_cancellation() {
+        for command_type in ["dataLink.refresh", "dataLink.refreshAll"] {
+            for stop in ["cancel", "timeout", "shutdown", "unregister"] {
+                let (broker, emitter) = broker(2, 1);
+                broker.register_dispatcher().expect("register dispatcher");
+                let (progress_tx, _rx) = mpsc::unbounded_channel();
+                let mut command = test_command("refresh");
+                command.command_type = command_type.to_string();
+                let pending = tokio::spawn({
+                    let broker = broker.clone();
+                    async move {
+                        broker
+                            .dispatch(
+                                command,
+                                Duration::from_secs(5),
+                                progress_tx,
+                                McpCancellationToken::new(),
+                            )
+                            .await
+                    }
+                });
+                while emitter.requests().is_empty() {
+                    tokio::task::yield_now().await;
+                }
+                let id = emitter.requests()[0].request_id.clone();
+                match stop {
+                    "cancel" => assert!(broker.forward_cancellation(&id).expect("cancel")),
+                    "timeout" => assert!(broker.mark_timeout_elapsed(&id).expect("timeout")),
+                    "shutdown" => broker
+                        .cancel_non_committing_requests("stopping")
+                        .expect("shutdown"),
+                    "unregister" => broker.unregister_dispatcher().expect("unregister"),
+                    _ => unreachable!(),
+                }
+                while emitter.cancellation_requests().is_empty() {
+                    tokio::task::yield_now().await;
+                }
+                assert_eq!(
+                    pending_count(&broker),
+                    1,
+                    "{command_type} {stop} must retain the request"
+                );
+                let partial = json!({"outcomes": [{"tableId": "a", "status": "refreshed"}, {"tableId": "b", "status": "cancelled"}]});
+                assert!(broker
+                    .complete_application_command(McpBrokerCompletion {
+                        request_id: id.clone(),
+                        response: ApplicationCommandResponse::Success(McpCommandResult {
+                            changed: true,
+                            project_revision: 5,
+                            data: partial.clone(),
+                            warnings: vec![],
+                        }),
+                    })
+                    .expect("complete partial refresh"));
+                let result = pending.await.expect("join").expect("partial result");
+                assert_eq!(result.data, partial);
+                assert_eq!(result.project_revision, 5);
+                assert!(broker
+                    .committed_outcome(&id)
+                    .expect("retained outcome")
+                    .is_some());
+            }
+        }
     }
 
     #[tokio::test]

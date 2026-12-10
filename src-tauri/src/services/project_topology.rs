@@ -85,6 +85,7 @@ pub(crate) fn read_topology(engine:&DuckDbEngine,epoch:u64)->Result<ProjectTopol
     let mut links = engine.conn().prepare(
         "SELECT d.id,d.name,json_extract_string(s.value_json,'$.name'),
                 json_extract_string(s.value_json,'$.sourceDraftId'),
+                json_extract_string(s.value_json,'$.lastSuccessfulRefreshAt'),
                 CASE WHEN json_extract_string(s.value_json,'$.sourceDraftId') IS NULL THEN s.value_json END
          FROM _project_directory d JOIN _project_settings s ON s.key='datalink:'||d.id
          WHERE d.kind='table' AND json_extract_string(s.value_json,'$.version')='1' ORDER BY d.id",
@@ -93,11 +94,12 @@ pub(crate) fn read_topology(engine:&DuckDbEngine,epoch:u64)->Result<ProjectTopol
         .and_then(|(_, value)| serde_json::from_value(value).ok()).unwrap_or_default();
     topology.data_links = links.query_map([], |row| {
         let source_draft_id: Option<String> = row.get(3)?;
-        let legacy_json: Option<String> = row.get(4)?;
+        let legacy_json: Option<String> = row.get(5)?;
         let table_name: String = row.get(1)?;
         Ok(ProjectDataLinkNode {
             table_id: row.get(0)?,
             name: row.get(2)?,
+            last_successful_refresh_at: row.get(4)?,
             source_draft_id: source_draft_id.or_else(|| {
                 let link = serde_json::from_str(legacy_json.as_deref()?).ok()?;
                 DataLinkDraft::match_legacy_import(&drafts, &link, &table_name)

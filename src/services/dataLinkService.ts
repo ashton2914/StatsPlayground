@@ -1,13 +1,22 @@
 import {useProjectStore} from "@/stores/useProjectStore";
 import type {DatasetMeta} from "@/types/data";
 import { invoke } from "@tauri-apps/api/core";
+import { withGroupCancellation } from "@/projectPersistence/groupCancellation";
 
 import type {
+  ConnectionProfile,
+  ProfileWrite,
+  OdbcDataSource,
   ConnectionCredentials,
   DataLinkRefresh,
+  DataLinkRefreshInput,
+  DataLinkRefreshOutcome,
+  DataLinkListResult,
   ConnectionDefinition,
   ImportSummary,
   PreviewResult,
+  PostgresQueryDefinition,
+  PostgresQueryDescription,
   SourceColumn,
   SourceObject,
   SourceObjectRef,
@@ -15,6 +24,56 @@ import type {
 } from "@/types/dataLink";
 
 export const dataLinkService = {
+  listSavedLinks: (epoch: number) => invoke<DataLinkListResult>("list_project_data_links", {epoch}),
+  refreshSavedSnapshot: async (
+    request: DataLinkRefreshInput & {expectedProjectRevision:number;replaceModified:boolean},
+    credentials: ConnectionCredentials, signal?: AbortSignal,
+  ) => {
+    const owner = useProjectStore.getState().persistence;
+    if (!owner) throw new Error("An open native project is required");
+    try {
+      return (await withGroupCancellation(signal, transferId => {
+        const current = useProjectStore.getState();
+        if (current.persistence !== owner) throw new Error("Project changed");
+        if (current.readOnly) throw new Error("Project is read-only");
+        return owner.submit<DataLinkRefreshOutcome>({
+          command:"refresh_project_data_link", payload:{request,credentials,transferId},
+          datasetGenerations:[{id:request.tableId,generation:request.expectedGeneration}],
+        });
+      })).value;
+    } catch (error) {
+      if (owner.snapshot().status === "error") {
+        const recovered = await owner.resolveFailedOperation();
+        if (recovered) {
+          const value = recovered.value as DataLinkRefreshOutcome;
+          if (value.tableId !== request.tableId || value.status !== "refreshed") throw new Error("Unexpected refresh receipt");
+          return value;
+        }
+      }
+      const failure = error instanceof Error && "nativeError" in error ? error.nativeError : error;
+      if (failure && typeof failure === "object" && "status" in failure && "tableId" in failure
+        && failure.tableId === request.tableId && typeof failure.status === "string") {
+        return failure as DataLinkRefreshOutcome;
+      }
+      throw failure;
+    }
+  },
+  listConnectionProfiles: () => invoke<ConnectionProfile[]>("list_connection_profiles"),
+  saveConnectionProfile: (profile: ProfileWrite) => invoke<ConnectionProfile>("save_connection_profile", { profile }),
+  deleteConnectionProfile: (profileId: string, expectedRevision: number) =>
+    invoke<void>("delete_connection_profile", { profileId, expectedRevision }),
+  saveConnectionProfilePassword: (profileId: string, expectedRevision: number, password: string) =>
+    invoke<void>("save_connection_profile_password", { profileId, expectedRevision, password }),
+  removeConnectionProfilePassword: (profileId: string, expectedRevision: number) =>
+    invoke<void>("remove_connection_profile_password", { profileId, expectedRevision }),
+  connectionStorageCapabilities: () => invoke<boolean>("connection_storage_capabilities"),
+  listOdbcDataSources: () => invoke<OdbcDataSource[]>("list_odbc_data_sources"),
+  validatePostgresQuery: (query: PostgresQueryDefinition) =>
+    invoke<PostgresQueryDefinition>("validate_postgres_query", { query }),
+
+  describePostgresQuery: (definition: ConnectionDefinition, credentials: ConnectionCredentials, object: SourceObjectRef, limit = 100) =>
+    invoke<PostgresQueryDescription>("describe_postgres_query", { definition, credentials, object, limit }),
+
   testServerConnection: (definition: ConnectionDefinition, credentials: ConnectionCredentials) =>
     invoke<void>("test_server_connection", { definition, credentials }),
 

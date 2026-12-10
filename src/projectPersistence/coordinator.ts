@@ -13,7 +13,7 @@ export type ProjectMutationCommand =
   | "apply_table_change_set" | "drop_table_change_set" | "rename_dataset"
   | "reorder_column_if_generation" | "set_column_display_props"
   | "create_managed_table" | "create_table_from_rows" | "create_table_from_sql_query"
-  | "import_file" | "import_table" | "import_selected_sqlite" | "import_server_snapshot" | "import_postgres_snapshot" | "update_project_data_link"
+  | "import_file" | "import_table" | "import_selected_sqlite" | "import_server_snapshot" | "import_postgres_snapshot" | "update_project_data_link" | "refresh_project_data_link"
   | "create_table_transform" | "run_table_transform" | "rebind_table_transform"
   | "run_workflow" | "upsert_calculated_column" | "convert_calculated_column_to_values"
   | "materialize_tabulate_table" | "save_fit_model_columns" | "delete_dataset";
@@ -63,7 +63,7 @@ export interface ProjectPersistenceCoordinator {
   flushThrough(sequence: number): Promise<void>;
   snapshot(): PersistenceSnapshot;
   suspendWrites(): () => void;
-  resolveFailedOperation():Promise<void>;
+  resolveFailedOperation():Promise<ProjectCommit<unknown> | null>;
   close(): Promise<void>;
 }
 interface Entry {
@@ -155,7 +155,7 @@ export function createProjectPersistenceCoordinator(deps: PersistenceDependencie
   function fail(entry: Entry, reason: unknown) {
     if (entries[0] !== entry) return;
     active = null;
-    error = reason instanceof Error ? reason : new Error(String(reason));
+    error = reason instanceof Error ? reason : Object.assign(new Error(String(reason)), { nativeError: reason });
     entry.reject?.(error);
     entry.reject = undefined;
     entry.resolve = undefined;
@@ -385,16 +385,17 @@ export function createProjectPersistenceCoordinator(deps: PersistenceDependencie
       active=entry;notify();
       try {
         const resolution=await deps.resolveOperation(structuredClone(entry.context));
-        if(entries[0]!==entry) return;
+        if(entries[0]!==entry) throw new Error("Failed operation changed during resolution");
         if(resolution.status==="committed") {
           accept(entry,resolution.commit);
           if(error) throw error;
-          return;
+          return resolution.commit;
         }
         if(resolution.status!=="cancelled"||resolution.operationId!==entry.context.operationId||resolution.epoch!==deps.epoch||!Number.isSafeInteger(resolution.committedRevision)||resolution.committedRevision<entry.context.expectedRevision) throw new Error("Invalid operation resolution");
         entries.shift();active=null;acknowledged=entry.last;revision=Math.max(revision,resolution.committedRevision);error=null;checkpointDirty=true;
         for(let index=waiters.length-1;index>=0;index--) if(waiters[index].sequence<=acknowledged) waiters.splice(index,1)[0].resolve();
         notify();scheduleCheckpoint();void Promise.resolve().then(()=>pump());
+        return null;
       } catch(reason) {
         if(entries[0]===entry) fail(entry,reason);
         throw reason;

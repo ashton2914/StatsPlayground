@@ -453,7 +453,10 @@
 
 .postgres-connection-grid input,
 .postgres-connection-grid textarea,
-.postgres-connection-grid select {
+.postgres-connection-grid select,
+.postgres-sql-editor textarea,
+.postgres-sql-editor select,
+.postgres-sql-editor input:not([type="checkbox"]) {
   width: 100%;
   min-width: 0;
   height: 30px;
@@ -466,7 +469,10 @@
 
 .postgres-connection-grid input:focus,
 .postgres-connection-grid textarea:focus,
-.postgres-connection-grid select:focus {
+.postgres-connection-grid select:focus,
+.postgres-sql-editor textarea:focus,
+.postgres-sql-editor select:focus,
+.postgres-sql-editor input:focus {
   border-color: var(--border-input-focus);
   outline: none;
 }
@@ -958,4 +964,111 @@
   .postgres-connection-actions {
     flex-wrap: wrap;
   }
+}
+
+.postgres-join-editor,
+.postgres-join-editor > fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--border-main);
+}
+
+.postgres-join-editor > fieldset {
+  margin-bottom: 8px;
+}
+
+.postgres-join-editor .postgres-connection-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0 0 6px;
+}
+
+.postgres-join-output input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+}
+.postgres-sql-editor {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 0;
+  border: 1px solid var(--border-main);
+}
+
+.postgres-sql-editor textarea {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  resize: vertical;
+  font-family: var(--font-mono, monospace);
+}
+
+.postgres-sql-editor pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  user-select: text;
+}
+
+.postgres-sql-parameter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.postgres-sql-parameter input:not([type="checkbox"]) {
+  width: auto;
+  min-width: 70px;
+  flex: 1;
+}
+
+.postgres-sql-parameter select {
+  width: auto;
+}
+.postgres-profile-panel {
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.postgres-profile-panel > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.postgres-profile-panel > p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.datalink-refresh-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+}
+
+.datalink-refresh-controls progress {
+  flex: 1;
+  min-width: 60px;
+  max-width: 100%;
+}
+
+.datalink-refresh-controls details,
+.datalink-refresh-controls [role="alert"] {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.datalink-refresh-controls ul {
+  margin: 6px 0;
+  padding-left: 18px;
 }

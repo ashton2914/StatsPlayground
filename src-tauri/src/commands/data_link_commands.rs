@@ -16,6 +16,105 @@ use crate::models::project_persistence::ProjectMutationResult;
 use crate::services::data_link_service::DataLinkService;
 use crate::services::io_service::IoService;
 use crate::state::AppState;
+use crate::services::{
+    connection_profile_service::{ConnectionProfile, ConnectionProfileService, ProfileWrite},
+    connection_credential_service::{credential_target, CredentialVault, WindowsCredentialVault},
+};
+
+#[tauri::command(async)]
+pub async fn list_project_data_links(
+    app: AppHandle, epoch: u64,
+) -> Result<crate::models::data_link::DataLinkListResult, AppError> {
+    tokio::task::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        crate::services::project_native_service::NativeProjectService::new(state.inner())
+            .database(epoch)?.list_data_links(epoch)
+    }).await.map_err(|_| AppError::Database("datalink_list_worker_failed".into()))?
+}
+
+#[tauri::command(async)]
+pub async fn refresh_project_data_link(
+    app: AppHandle,
+    context: crate::models::project_persistence::ProjectWriteContext,
+    request: crate::models::data_link::DataLinkRefreshRequest,
+    credentials: Option<ConnectionCredentials>,
+    transfer_id: Option<String>,
+) -> Result<crate::models::project_persistence::ProjectCommit<crate::models::data_link::DataLinkRefreshOutcome>, AppError> {
+    let table_id = request.table_id.clone();
+    let log = OperationLog::start("datalink", "refresh_saved", "saved");
+    let result = tokio::task::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let token = transfer_id.as_deref().map(|id| state.project_group_requests.register(id)).transpose()?;
+        if let Some(id) = &transfer_id {
+            app.emit("project-group-started", serde_json::json!({"transferId":id}))
+                .map_err(|_| AppError::Database("datalink_cancellation_registration_failed".into()))?;
+        }
+        let database = crate::services::project_native_service::NativeProjectService::new(state.inner()).database(context.expected_epoch)?;
+        let commit = crate::services::data_link_refresh::refresh_saved(&database, &context, &request, credentials,
+            ||token.as_ref().is_some_and(|token|token.cancelled()),
+            ||token.as_ref().map(|token|token.begin_publication()).transpose())?;
+        if app.emit("project-committed", &commit).is_err() { eprintln!("project_commit_event_delivery_failed"); }
+        Ok(commit)
+    }).await.map_err(|_| AppError::Database("datalink_refresh_worker_failed".into()))
+        .and_then(|result: Result<_, AppError>| result);
+    log.finish(result.as_ref().err().map(app_error_category));
+    result.map_err(|error| AppError::DataLinkRefresh(crate::services::data_link_refresh::failure(table_id, &error)))
+}
+
+#[tauri::command(async)]
+pub async fn list_connection_profiles() -> Result<Vec<ConnectionProfile>, DataLinkError> {
+    tokio::task::spawn_blocking(|| ConnectionProfileService::for_current_user()?.list())
+        .await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn save_connection_profile(profile: ProfileWrite) -> Result<ConnectionProfile, DataLinkError> {
+    tokio::task::spawn_blocking(move || {
+        let service = ConnectionProfileService::for_current_user()?;
+        service.save_with(profile, |old, new| {
+            if let Some(old) = old {
+                if cfg!(windows) && (old.definition != new.definition || old.username != new.username) {
+                    WindowsCredentialVault.delete(&credential_target(old)?)?;
+                }
+            }
+            Ok(())
+        })
+    }).await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn delete_connection_profile(profile_id: String, expected_revision: u64) -> Result<(), DataLinkError> {
+    tokio::task::spawn_blocking(move || {
+        let service = ConnectionProfileService::for_current_user()?;
+        service.delete_with(&profile_id, expected_revision, |profile| {
+            if cfg!(windows) { WindowsCredentialVault.delete(&credential_target(profile)?)?; }
+            Ok(())
+        })
+    }).await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn save_connection_profile_password(profile_id: String, expected_revision: u64, password: String) -> Result<(), DataLinkError> {
+    tokio::task::spawn_blocking(move || crate::services::connection_credential_service::save_password(
+        &ConnectionProfileService::for_current_user()?, &WindowsCredentialVault, &profile_id, expected_revision, &password))
+        .await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command(async)]
+pub async fn remove_connection_profile_password(profile_id: String, expected_revision: u64) -> Result<(), DataLinkError> {
+    tokio::task::spawn_blocking(move || crate::services::connection_credential_service::remove_password(
+        &ConnectionProfileService::for_current_user()?, &WindowsCredentialVault, &profile_id, expected_revision))
+        .await.map_err(|_| server_worker_error())?
+}
+
+#[tauri::command]
+pub fn connection_storage_capabilities() -> bool { cfg!(windows) }
+
+#[tauri::command(async)]
+pub async fn list_odbc_data_sources() -> Result<Vec<crate::models::data_link::OdbcDataSource>, DataLinkError> {
+    tokio::task::spawn_blocking(crate::services::odbc_service::list_data_sources)
+        .await.map_err(|_| server_worker_error())?
+}
 
 fn connector_name(connector: &ConnectorKind) -> &'static str {
     match connector {
@@ -350,6 +449,31 @@ fn server_worker_error() -> DataLinkError {
         DataLinkErrorCategory::Query,
         "Database operation could not be completed",
     )
+}
+
+#[tauri::command]
+pub fn validate_postgres_query(
+    query: crate::models::data_link::PostgresQueryDefinition,
+) -> Result<crate::models::data_link::PostgresQueryDefinition, DataLinkError> {
+    let log = OperationLog::start("datalink", "validate_query", "postgresql");
+    let result = DataLinkService::validate_postgres_query(query);
+    log.finish(result.as_ref().err().map(data_link_error_category));
+    result
+}
+
+#[tauri::command(async)]
+pub async fn describe_postgres_query(
+    definition: ConnectionDefinition,
+    credentials: ConnectionCredentials,
+    object: SourceObjectRef,
+    limit: usize,
+) -> Result<crate::models::data_link::PostgresQueryDescription, DataLinkError> {
+    let log = OperationLog::start("datalink", "describe_query", "postgresql");
+    let result = tokio::task::spawn_blocking(move || {
+        DataLinkService::describe_postgres_query(definition, credentials, object, limit)
+    }).await.unwrap_or_else(|_| Err(server_worker_error()));
+    log.finish(result.as_ref().err().map(data_link_error_category));
+    result
 }
 
 #[tauri::command(async)]

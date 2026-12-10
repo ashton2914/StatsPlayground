@@ -1,4 +1,62 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "Refresh", "refreshAll": "Refresh all DataLinks", "lastSuccess": "Last successful refresh", "never": "Not refreshed yet",
+    "progress": "DataLink refresh progress", "stop": "Stop", "results": "Refresh results ({{count}})",
+    "status": {
+      "refreshed": "Refreshed", "local_changes": "Local edits protected; confirm replacement in DataLink",
+      "credential_required": "Enter credentials in DataLink", "profile_relink_required": "Relink a matching local connection or enter credentials",
+      "incompatible_schema": "Source schema changed; existing snapshot preserved", "revision_conflict": "Project changed; refresh stopped",
+      "cancelled": "Cancelled; existing snapshot preserved", "failed": "Refresh failed; existing snapshot preserved",
+      "not_attempted": "Not attempted", "persistence_uncertain": "Commit status could not be confirmed; refresh stopped",
+      "read_only": "Project is read-only"
+    }
+  },
+  "connectionProfiles": {
+    "importOdbc": "Import ODBC snapshot: {{name}}",
+    "title": "Local saved connections", "saved": "Saved connection", "embedded": "Embedded settings / password reentry",
+    "name": "Connection name", "save": "Save connection", "delete": "Delete local connection",
+    "missing": "Local connection not found", "relink": "This project keeps its embedded settings. Select a matching local connection to relink, or reenter the password.",
+    "remember": "Remember password on this Windows device", "useStored": "Use Windows stored password",
+    "removePassword": "Remove stored password", "passwordRequired": "Connection metadata was saved. Enter a password to store it.",
+    "localNote": "Only nonsecret metadata is saved locally. Projects retain portable settings, never passwords. Stored passwords are optional and device-local.",
+    "connector": "Connector", "dsn": "Windows ODBC DSN", "selectDsn": "Select an existing DSN", "refreshDsns": "Refresh DSNs",
+    "authentication": "Authentication", "passwordAuth": "Username and password", "integratedAuth": "Windows integrated",
+    "odbcNote": "The DSN controls the server and database. Initial support: Microsoft ODBC Driver 17/18 for SQL Server; table/view snapshots only. Read-only mode is advisory: use a least-privilege account. Verify full uses the Windows trust store.",
+    "dsnShadowed": "Shadowed by USER DSN", "driverMissing": "Driver missing for this architecture", "unsupportedDriver": "Unsupported driver"
+  },
+  "postgresSql": {
+    "title": "PostgreSQL query",
+    "showGenerated": "Show generated SQL",
+    "generated": "Generated PostgreSQL SQL",
+    "parameters": "Bound parameters (in placeholder order)",
+    "previewWrapper": "Preview-only wrapper",
+    "previewLimit": "Preview returns at most {{limit}} rows. ${{parameter}} is a bound int8 fetch limit of {{fetch}} (one extra row detects truncation); it is not saved in the source query.",
+    "useCustom": "Use custom SQL",
+    "sql": "PostgreSQL SQL",
+    "editNote": "One read-only query. Use $1, $2, … with typed parameters below. Editing, validating and saving do not execute the query. The original builder selection is retained.",
+    "parameterType": "Parameter {{index}} type",
+    "parameterValue": "Parameter {{index}} value",
+    "removeParameter": "Remove parameter {{index}}",
+    "addParameter": "Add parameter",
+    "validate": "Validate SQL",
+    "valid": "SQL is valid. No query was executed.",
+    "validationFailed": "SQL validation failed."
+  },
+  "postgresJoins": {
+    "title": "Table joins",
+    "add": "Add join",
+    "source": "Joined table or view",
+    "kind": "Join type",
+    "remove": "Remove join",
+    "chooseColumn": "Select a column",
+    "schemaError": "Could not load joined columns",
+    "loading": "Loading joined columns…",
+    "baseKey": "Base column",
+    "joinedKey": "Joined column",
+    "addKey": "Add join key",
+    "output": "Output name for {{name}}",
+    "leftFilterHint": "Filters on the joined table remove unmatched rows from a left join."
+  },
   "projectPersistence": {
     "pending": "Changes waiting to save…",
     "saving": "Saving…",

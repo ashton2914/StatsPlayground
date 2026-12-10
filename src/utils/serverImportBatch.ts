@@ -1,4 +1,4 @@
-import type { PostgresSelection, SourceObjectRef } from "../types/dataLink";
+import type { PostgresQueryDefinition, PostgresSelection, SourceObjectRef } from "../types/dataLink";
 
 export interface ServerImportItem {
   key: string;
@@ -6,6 +6,7 @@ export interface ServerImportItem {
   targetName: string;
   selected: boolean;
   selection?: PostgresSelection;
+  customQueryDraft?: PostgresQueryDefinition;
   status: "pending" | "importing" | "completed" | "failed";
   rows?: number;
   message?: string;

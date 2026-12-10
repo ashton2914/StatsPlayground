@@ -35,7 +35,8 @@ export function WorkspaceDataLinkHarness({ readOnly = false }: { readOnly?: bool
     });
 
     mockIPC((command) => {
-      if (command === "list_datasets") return [];
+      if (command === "list_datasets" || command === "list_connection_profiles") return [];
+      if (command === "connection_storage_capabilities") return false;
       if (command === "get_project_topology") {
         return { epoch, committedRevision: 0, tables: [], transforms: [], ownedDocuments: [], diagnostics: [] };
       }

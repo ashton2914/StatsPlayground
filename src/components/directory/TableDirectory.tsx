@@ -18,7 +18,9 @@ export interface TableDirectoryProps {
   onRefreshTransform?: (transformId: string, outputTableId: string) => void;
   refreshingTransformId?: string | null;
   onOpenDataLink?: (tableId: string, refresh: boolean) => void;
-  dataLinkLabels?: { import: string };
+  onRefreshDataLink?: (tableId: string) => void;
+  refreshBusy?: boolean;
+  dataLinkLabels?: { import: string; refresh?: string; lastRefresh?: string; never?: string };
   dataLinkSources?: ContentSource[];
   renderDataLinkSource?: (source: ContentSource) => ReactNode;
   onActivateDataLink?: (id: string) => void;
@@ -115,6 +117,8 @@ export function TableDirectory(props: TableDirectoryProps) {
     const refreshesTransform = Boolean(transformId && props.onRefreshTransform && !model.diagnostics.length);
     const refreshing = refreshesTransform && props.refreshingTransformId === transformId;
     const refreshText = node.transform ? t("workspace.contentRunTransform") : t("workspace.contentRefreshTable");
+    const dataLink = node.table?.dataLink;
+    const refreshDisabled = readOnly || props.refreshBusy || Boolean(props.refreshingTransformId);
     const isRenaming = rename?.id === node.id;
     const drag = groupDragPayload(model, node.id);
     const toggle = hasChildren ? (
@@ -162,30 +166,46 @@ export function TableDirectory(props: TableDirectoryProps) {
             {operation && <span className="sp-content-kind">{operation}</span>}
             {node.table && props.tableInfo?.[node.id] && <span className="ds-info">{props.tableInfo[node.id]}</span>}
             {refreshesTransform && transformId ? (
-              <button type="button" className="sp-content-action" disabled={readOnly || Boolean(props.refreshingTransformId)}
+              <button type="button" className="sp-content-action" disabled={refreshDisabled}
                 title={refreshText} aria-label={`${refreshText}: ${node.name}`} aria-busy={refreshing}
                 onClick={(event) => { event.stopPropagation(); props.onRefreshTransform?.(transformId, refreshTarget); }}
                 onDoubleClick={(event) => event.stopPropagation()}>
                 <i className={`fa-solid fa-arrows-rotate${refreshing ? " fa-spin" : ""}`} aria-hidden="true" />
               </button>
-            ) : node.table?.dataLink && props.onOpenDataLink && (
-              <button type="button" className="sp-content-action" disabled={readOnly || Boolean(props.refreshingTransformId)}
-                title={props.dataLinkLabels?.import} aria-label={`${props.dataLinkLabels?.import}: ${node.name}`}
-                onClick={(event) => { event.stopPropagation(); props.onOpenDataLink?.(node.id, true); }}
+            ) : null}
+            {dataLink && props.onRefreshDataLink && (
+              <button type="button" className="sp-content-action" disabled={refreshDisabled}
+                title={props.dataLinkLabels?.refresh} aria-label={`${props.dataLinkLabels?.refresh}: ${node.name}`}
+                onClick={(event) => { event.stopPropagation(); props.onRefreshDataLink?.(node.id); }}
                 onDoubleClick={(event) => event.stopPropagation()}>
                 <i className="fa-solid fa-arrows-rotate" aria-hidden="true" />
               </button>
             )}
+            {dataLink && props.onOpenDataLink && (
+              <button type="button" className="sp-content-action" disabled={refreshDisabled}
+                title={props.dataLinkLabels?.import} aria-label={`${props.dataLinkLabels?.import}: ${node.name}`}
+                onClick={(event) => { event.stopPropagation(); props.onOpenDataLink?.(node.id, true); }}
+                onDoubleClick={(event) => event.stopPropagation()}>
+                <i className="fa-solid fa-file-import" aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
-        {node.table?.dataLink && (!node.source || layout.parents.get(node.id) !== node.source.id) && (
+        {dataLink && (!node.source || layout.parents.get(node.id) !== node.source.id) && (
           <div className="sp-content-references">
             <button type="button" className="btn-text" onClick={() => node.source
               ? props.onActivateDataLink?.(node.source.id)
               : props.onOpenDataLink?.(node.id, false)}>
-              {t("workspace.contentSource", { name: node.source?.name ?? node.table.dataLink.name })}
+              {t("workspace.contentSource", { name: node.source?.name ?? dataLink.name })}
             </button>
           </div>
+        )}
+        {dataLink && props.dataLinkLabels?.lastRefresh && (
+          <small className="sp-content-refresh-time" title={props.dataLinkLabels.lastRefresh}>
+            {props.dataLinkLabels.lastRefresh}: {dataLink.lastSuccessfulRefreshAt
+              ? new Date(dataLink.lastSuccessfulRefreshAt).toLocaleString()
+              : props.dataLinkLabels.never}
+          </small>
         )}
         {!!node.additionalInputs?.length && (
           <div className="sp-content-references">

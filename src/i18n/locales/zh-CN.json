@@ -1,4 +1,62 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "刷新", "refreshAll": "刷新全部 DataLink", "lastSuccess": "最后成功刷新", "never": "尚未刷新",
+    "progress": "DataLink 刷新进度", "stop": "停止", "results": "刷新结果（{{count}}）",
+    "status": {
+      "refreshed": "刷新成功", "local_changes": "已保护本地编辑；请在 DataLink 中确认替换",
+      "credential_required": "请在 DataLink 中输入凭据", "profile_relink_required": "请重新关联匹配的本地连接或输入凭据",
+      "incompatible_schema": "源结构已改变；已保留原快照", "revision_conflict": "项目已改变；已停止刷新",
+      "cancelled": "已取消；已保留原快照", "failed": "刷新失败；已保留原快照",
+      "not_attempted": "未尝试", "persistence_uncertain": "无法确认提交状态；已停止刷新",
+      "read_only": "项目为只读"
+    }
+  },
+  "connectionProfiles": {
+    "importOdbc": "导入 ODBC 快照：{{name}}",
+    "title": "本地保存的连接", "saved": "已保存连接", "embedded": "项目内嵌设置 / 重新输入密码",
+    "name": "连接名称", "save": "保存连接", "delete": "删除本地连接",
+    "missing": "找不到本地连接", "relink": "项目保留内嵌设置。请选择匹配的本地连接重新关联，或重新输入密码。",
+    "remember": "在此 Windows 设备上记住密码", "useStored": "使用 Windows 保存的密码",
+    "removePassword": "移除保存的密码", "passwordRequired": "已保存连接信息。请输入需要保存的密码。",
+    "localNote": "仅在本地保存非敏感连接信息。项目保留可迁移设置，不含密码。凭据保存为可选功能且仅限本机。",
+    "connector": "连接器", "dsn": "Windows ODBC DSN", "selectDsn": "选择现有 DSN", "refreshDsns": "刷新 DSN",
+    "authentication": "身份验证", "passwordAuth": "用户名和密码", "integratedAuth": "Windows 集成验证",
+    "odbcNote": "DSN 决定服务器和数据库。首期支持 Microsoft ODBC Driver 17/18 for SQL Server，仅导入表或视图快照。只读模式是建议属性，请使用最小权限账户。完整验证使用 Windows 信任库。",
+    "dsnShadowed": "被 USER DSN 覆盖", "driverMissing": "当前架构缺少驱动", "unsupportedDriver": "不支持此驱动"
+  },
+  "postgresSql": {
+    "title": "PostgreSQL 查询",
+    "showGenerated": "显示生成的 SQL",
+    "generated": "生成的 PostgreSQL SQL",
+    "parameters": "绑定参数（按占位符顺序）",
+    "previewWrapper": "仅用于预览的包装查询",
+    "previewLimit": "预览最多返回 {{limit}} 行。${{parameter}} 是绑定的 int8 获取上限 {{fetch}}（多取一行判断是否截断），不会保存到源查询。",
+    "useCustom": "使用自定义 SQL",
+    "sql": "PostgreSQL SQL",
+    "editNote": "仅允许一条只读查询。使用 $1、$2 等占位符和下方的类型化参数。编辑、验证和保存不会执行查询。原构建器选择会保留。",
+    "parameterType": "参数 {{index}} 类型",
+    "parameterValue": "参数 {{index}} 值",
+    "removeParameter": "移除参数 {{index}}",
+    "addParameter": "添加参数",
+    "validate": "验证 SQL",
+    "valid": "SQL 有效。未执行查询。",
+    "validationFailed": "SQL 验证失败。"
+  },
+  "postgresJoins": {
+    "title": "表连接",
+    "add": "添加连接",
+    "source": "连接的表或视图",
+    "kind": "连接类型",
+    "remove": "移除连接",
+    "chooseColumn": "选择列",
+    "schemaError": "无法加载连接表的列",
+    "loading": "正在加载连接表的列…",
+    "baseKey": "主表列",
+    "joinedKey": "连接表列",
+    "addKey": "添加连接键",
+    "output": "{{name}} 的输出列名",
+    "leftFilterHint": "连接表的筛选条件会移除左连接中未匹配的行。"
+  },
   "projectPersistence": {
     "pending": "更改等待保存…",
     "saving": "正在保存…",

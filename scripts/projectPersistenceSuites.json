@@ -1,10 +1,12 @@
 {
   "contracts": [
+    "tests/applicationCommandDataLink.test.ts",
     "tests/applicationCommandPersistence.test.ts",
     "tests/applicationCommandProject.test.ts",
     "tests/applicationCommandRuntime.test.ts",
     "tests/applicationCommandSaveSnapshot.test.ts",
     "tests/dataLinkPersistence.test.ts",
+    "tests/postgresQueryContract.test.ts",
     "tests/dataService.test.ts",
     "tests/dataServicePersistence.test.ts",
     "tests/projectCatalogAdapters.test.ts",

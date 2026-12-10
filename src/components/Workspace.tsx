@@ -5,6 +5,7 @@ import {buildTableDirectory,groupDragPayload} from "./directory/tableDirectoryMo
 import {readProjectTopology,moveTableGroup,copyTableGroup,exportTableGroup,importTableGroup,previewTableAction} from "@/projectPersistence/tableGroups";
 import {mutateGroupFolder} from "@/projectPersistence/groupFolders";
 import type {ProjectTopology} from "@/types/projectPersistence";
+import {Button} from "@/components/ui";
 import {allocateProjectLogicalName,validateNativeGraphBasename} from "@/utils/projectFileNaming";
 import {ProjectPersistenceStatus} from "./ProjectPersistenceStatus";
 import {readNativeWorkflowRunState,resolveWorkflowOutputBindings} from "@/projectPersistence/workflowRunState";
@@ -31,6 +32,7 @@ import {
   validateFolderOrFileName,
 } from "@/stores/useFolderStore";
 import { useDataLinkStore } from "@/stores/useDataLinkStore";
+import { useDataLinkRefreshStore } from "@/stores/useDataLinkRefreshStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 import { dataService } from "@/services/dataService";
 import { ioService } from "@/services/ioService";
@@ -556,6 +558,17 @@ export function Workspace() {
     }
   };
   const sqliteDataLinkPath = useDataLinkStore((state) => state.filePath);
+  const refreshState = useDataLinkRefreshStore();
+  const refreshDataLinks = async (tableId?: string) => {
+    const { persistence: owner, readOnly } = useProjectStore.getState();
+    if (!owner || readOnly || contentRefreshLock.current) return;
+    const outcomes = await useDataLinkRefreshStore.getState().run(tableId);
+    if (useProjectStore.getState().persistence !== owner) return;
+    setTopologyRetry(value => value + 1);
+    if (tableId && outcomes.some(item => ["credential_required","profile_relink_required","local_changes"].includes(item.status))) {
+      await openSavedDataLink(tableId, true);
+    }
+  };
   const closeDataLink = useDataLinkStore((state) => state.close);
   const importDataLinkSelection = useDataLinkStore((state) => state.importSelected);
   const importProgress = useDataLinkStore((state) => state.progress);
@@ -2667,7 +2680,12 @@ export function Workspace() {
       dataLinkSources={dataLinkSources} renderDataLinkSource={renderDataLinkSource}
       collapseVersion={contentCollapseVersion}
       onActivateDataLink={(id)=>void selectDataLinkDraft(id).catch((error)=>alert(String(error)))}
-      dataLinkLabels={{import:t('workspace.contentRefreshTable')}}
+      onRefreshDataLink={(id)=>void refreshDataLinks(id)}
+      refreshBusy={refreshState.busy}
+      dataLinkLabels={{
+        import:t('postgresDataLink.reimport',{defaultValue:'Reimport DataLink'}),
+        refresh:t("dataLinkRefresh.refresh"),lastRefresh:t("dataLinkRefresh.lastSuccess"),never:t("dataLinkRefresh.never"),
+      }}
       onRename={async(id,name)=>{const error=validateNativeGraphBasename(name);if(error)throw new Error(invalidProjectNameMessage(error));await readNativeProjectDirectory();await renameProjectDirectoryDocument(id,name,tableDirectory.epoch);}}
       renameRequest={renamingId?{id:renamingId,name:renameValue}:null} onRenameEnd={()=>setRenamingId(null)}
       onDragStart={handleDragStart}/>);
@@ -2996,7 +3014,7 @@ export function Workspace() {
 
   const refreshContentTransform = async (transformId: string, outputId: string) => {
     const initial = useProjectStore.getState();
-    if (initial.readOnly || contentRefreshLock.current) return;
+    if (initial.readOnly || contentRefreshLock.current || useDataLinkRefreshStore.getState().busy) return;
     const owner = initial.persistence;
     const isCurrent = () => {
       const current = useProjectStore.getState();
@@ -3037,7 +3055,7 @@ export function Workspace() {
 
   const legacyTransformRefresh = (transformId: string, outputId: string, label: string) => (
     <button type="button" className="sp-content-action" title={label} aria-label={label}
-      disabled={readOnly || Boolean(refreshingContentTransform)}
+      disabled={readOnly || refreshState.busy || Boolean(refreshingContentTransform)}
       aria-busy={refreshingContentTransform === transformId}
       onClick={(event) => { event.stopPropagation(); void refreshContentTransform(transformId, outputId); }}
       onDoubleClick={(event) => event.stopPropagation()}>
@@ -3078,7 +3096,9 @@ export function Workspace() {
           .getState()
           .datasets.find((dataset) => dataset.name.toLowerCase() === targetName.toLowerCase());
         if (imported && !draft && !savedDataLink?.refresh) setActiveDataset(imported.id);
-        recordAction(connector === "mysql"
+        recordAction(connector === "odbc"
+          ? t("connectionProfiles.importOdbc", { name: targetName })
+          : connector === "mysql"
           ? t("history.importMysql", { name: targetName, defaultValue: "Import MySQL snapshot: {{name}}" })
           : t("history.importPostgres", { name: targetName }));
       }}
@@ -3301,6 +3321,22 @@ export function Workspace() {
                   }
                 }}
               >
+                {persistence && (tableTopology?.dataLinks?.length ?? 0) > 0 && <div className="datalink-refresh-controls">
+                  <Button type="button" className="panel-action-btn" disabled={readOnly || refreshState.busy || Boolean(refreshingContentTransform)} onClick={()=>void refreshDataLinks()}>
+                    {t("dataLinkRefresh.refreshAll")}
+                  </Button>
+                  {refreshState.busy && <>
+                    <progress aria-label={t("dataLinkRefresh.progress")} value={refreshState.progress} max={100}/>
+                    <Button type="button" onClick={refreshState.cancel}>{t("dataLinkRefresh.stop")}</Button>
+                  </>}
+                  {refreshState.error && <div role="alert">{refreshState.error}</div>}
+                  {refreshState.outcomes.length > 0 && <details>
+                    <summary>{t("dataLinkRefresh.results", {count:refreshState.outcomes.length})}</summary>
+                    <ul>{refreshState.outcomes.map(item=><li key={item.tableId}>
+                      {refreshState.names[item.tableId] ?? item.tableId}: {t(`dataLinkRefresh.status.${item.status}`)}
+                    </li>)}</ul>
+                  </details>}
+                </div>}
                 {!tableDirectory && dataLinkSources.map(renderDataLinkSource)}
                 {draftSetting?.status === "error" && !dataLinkDrafts.length && (
                   <div role="alert">

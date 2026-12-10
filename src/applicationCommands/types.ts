@@ -3,6 +3,20 @@ export interface MutationControl {
   idempotencyKey?: string;
 }
 
+export interface DataLinkGetInput {
+  tableId: string;
+}
+
+export interface DataLinkUpdateInput extends DataLinkGetInput {
+  expectedLinkRevision: number;
+  link: import("@/types/dataLink").SavedDataLink;
+}
+
+export interface DataLinkResult extends DataLinkGetInput {
+  linkRevision: number;
+  link: import("@/types/dataLink").SavedDataLink;
+}
+
 export interface ProjectInspectInput {
   includeCapabilities?: boolean;
 }
@@ -471,6 +485,7 @@ export interface TrustedCommandExecutionContext {
 
 export interface CommandExecutionContext {
   requestId: string;
+  expectedProjectRevision?: number;
   signal: AbortSignal;
   reportProgress(progress: CommandProgress): void;
   beginCommit(): void;
@@ -481,6 +496,11 @@ export interface CommandExecutionContext {
 }
 
 export type ApplicationCommandRegistry = {
+  "dataLink.list": { input: Record<string, never>; data: import("@/types/dataLink").DataLinkListResult };
+  "dataLink.refresh": { input: import("@/types/dataLink").DataLinkRefreshInput; data: import("@/types/dataLink").DataLinkRefreshOutcome };
+  "dataLink.refreshAll": { input: Record<string, never>; data: import("@/types/dataLink").DataLinkRefreshAllResult };
+  "dataLink.get": { input: DataLinkGetInput; data: DataLinkResult };
+  "dataLink.update": { input: DataLinkUpdateInput; data: DataLinkResult };
   "project.inspect": { input: ProjectInspectInput; data: ProjectInspectResult };
   "project.save": { input: ProjectSaveInput; data: ProjectSaveResult };
   "project.previewTableAction":{input:{tableId:string;scope:import('../types/projectPersistence').ProjectActionScope};data:import('../types/projectPersistence').ProjectActionPreview};

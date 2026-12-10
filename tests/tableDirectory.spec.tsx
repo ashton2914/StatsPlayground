@@ -32,6 +32,20 @@ test("a legacy DataLink remains accessible from its table", async ({ mount }) =>
   await expect(c.getByTestId("selected")).toHaveText("X,reimport");
   await c.update(<TableDirectoryHarness readOnly />);
   await expect(table.getByLabel("Reimport: X")).toBeDisabled();
+  await expect(table.getByLabel("Refresh: X")).toBeDisabled();
+  await expect(c.getByRole("button", { name: "Source: Cell A source", exact: true })).toBeEnabled();
+});
+
+test("DataLink shows the persisted refresh time and disables competing actions", async ({ mount, page }) => {
+  const content = await mount(<TableDirectoryHarness />);
+  const timestamp = content.getByTitle("Last successful refresh");
+  await expect(timestamp).toHaveText("Last successful refresh: Not refreshed yet");
+  await content.update(<TableDirectoryHarness refreshed busy />);
+  const time = await page.evaluate(() => new Date("2026-12-09T05:00:00Z").toLocaleString());
+  await expect(timestamp).toHaveText(`Last successful refresh: ${time}`);
+  await expect(content.getByLabel("Refresh: X")).toBeDisabled();
+  await expect(content.getByLabel("Reimport: X")).toBeDisabled();
+  await expect(content.getByLabel("Run Transform: Subset")).toBeDisabled();
 });
 
 test("sources, Transform outputs, and Join inputs are visible without duplicating table rows", async ({ mount }) => {
@@ -60,7 +74,7 @@ test("sources, Transform outputs, and Join inputs are visible without duplicatin
 test("refreshing a source, a Transform, and an output addresses one node at a time", async ({ mount }) => {
   const content = await mount(<TableDirectoryHarness withDataLinkSources />);
   const refreshes = content.getByTestId("refreshes");
-  await content.getByTestId("directory-document-X").getByRole("button", { name: "Reimport: X" }).click();
+  await content.getByTestId("directory-document-X").getByRole("button", { name: "Refresh: X" }).click();
   await expect(refreshes).toHaveText("source:X");
   await content.getByTestId("directory-document-ab").getByRole("button", { name: "Run Transform: Subset" }).click();
   await expect(refreshes).toHaveText("source:X,ab:B");

@@ -1,4 +1,62 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "重新整理", "refreshAll": "重新整理全部 DataLink", "lastSuccess": "最後成功重新整理", "never": "尚未重新整理",
+    "progress": "DataLink 重新整理進度", "stop": "停止", "results": "重新整理結果（{{count}}）",
+    "status": {
+      "refreshed": "重新整理成功", "local_changes": "已保護本機編輯；請在 DataLink 中確認取代",
+      "credential_required": "請在 DataLink 中輸入認證", "profile_relink_required": "請重新連結相符的本機連線或輸入認證",
+      "incompatible_schema": "來源結構已變更；已保留原快照", "revision_conflict": "專案已變更；已停止重新整理",
+      "cancelled": "已取消；已保留原快照", "failed": "重新整理失敗；已保留原快照",
+      "not_attempted": "尚未嘗試", "persistence_uncertain": "無法確認提交狀態；已停止重新整理",
+      "read_only": "專案為唯讀"
+    }
+  },
+  "connectionProfiles": {
+    "importOdbc": "匯入 ODBC 快照：{{name}}",
+    "title": "本機儲存的連線", "saved": "已儲存連線", "embedded": "專案內嵌設定 / 重新輸入密碼",
+    "name": "連線名稱", "save": "儲存連線", "delete": "刪除本機連線",
+    "missing": "找不到本機連線", "relink": "專案保留內嵌設定。請選擇相符的本機連線重新連結，或重新輸入密碼。",
+    "remember": "在此 Windows 裝置上記住密碼", "useStored": "使用 Windows 儲存的密碼",
+    "removePassword": "移除儲存的密碼", "passwordRequired": "已儲存連線資訊。請輸入要儲存的密碼。",
+    "localNote": "僅在本機儲存非敏感連線資訊。專案保留可攜設定，不含密碼。憑證儲存為選用功能且僅限本機。",
+    "connector": "連接器", "dsn": "Windows ODBC DSN", "selectDsn": "選擇現有 DSN", "refreshDsns": "重新整理 DSN",
+    "authentication": "驗證方式", "passwordAuth": "使用者名稱和密碼", "integratedAuth": "Windows 整合驗證",
+    "odbcNote": "DSN 決定伺服器和資料庫。首期支援 Microsoft ODBC Driver 17/18 for SQL Server，僅匯入資料表或檢視快照。唯讀模式是建議屬性，請使用最小權限帳戶。完整驗證使用 Windows 信任庫。",
+    "dsnShadowed": "被 USER DSN 覆蓋", "driverMissing": "目前架構缺少驅動程式", "unsupportedDriver": "不支援此驅動程式"
+  },
+  "postgresSql": {
+    "title": "PostgreSQL 查詢",
+    "showGenerated": "顯示產生的 SQL",
+    "generated": "產生的 PostgreSQL SQL",
+    "parameters": "綁定參數（依佔位符順序）",
+    "previewWrapper": "僅用於預覽的包裝查詢",
+    "previewLimit": "預覽最多傳回 {{limit}} 列。${{parameter}} 是綁定的 int8 擷取上限 {{fetch}}（多取一列判斷是否截斷），不會儲存至來源查詢。",
+    "useCustom": "使用自訂 SQL",
+    "sql": "PostgreSQL SQL",
+    "editNote": "僅允許一個唯讀查詢。使用 $1、$2 等佔位符與下方的型別參數。編輯、驗證和儲存不會執行查詢。原建構器選擇會保留。",
+    "parameterType": "參數 {{index}} 型別",
+    "parameterValue": "參數 {{index}} 值",
+    "removeParameter": "移除參數 {{index}}",
+    "addParameter": "新增參數",
+    "validate": "驗證 SQL",
+    "valid": "SQL 有效。未執行查詢。",
+    "validationFailed": "SQL 驗證失敗。"
+  },
+  "postgresJoins": {
+    "title": "資料表聯結",
+    "add": "新增聯結",
+    "source": "聯結的資料表或檢視",
+    "kind": "聯結類型",
+    "remove": "移除聯結",
+    "chooseColumn": "選取欄位",
+    "schemaError": "無法載入聯結表欄位",
+    "loading": "正在載入聯結表欄位…",
+    "baseKey": "主表欄位",
+    "joinedKey": "聯結表欄位",
+    "addKey": "新增聯結鍵",
+    "output": "{{name}} 的輸出欄名",
+    "leftFilterHint": "聯結表的篩選條件會移除左聯結中未配對的資料列。"
+  },
   "projectPersistence": {
     "pending": "變更等待儲存…",
     "saving": "正在儲存…",

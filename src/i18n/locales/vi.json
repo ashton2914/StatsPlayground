@@ -1,4 +1,62 @@
 {
+  "dataLinkRefresh": {
+    "refresh": "Làm mới", "refreshAll": "Làm mới tất cả DataLink", "lastSuccess": "Lần làm mới thành công cuối", "never": "Chưa làm mới",
+    "progress": "Tiến độ làm mới DataLink", "stop": "Dừng", "results": "Kết quả làm mới ({{count}})",
+    "status": {
+      "refreshed": "Đã làm mới", "local_changes": "Đã bảo vệ chỉnh sửa cục bộ; xác nhận thay thế trong DataLink",
+      "credential_required": "Nhập thông tin xác thực trong DataLink", "profile_relink_required": "Liên kết lại kết nối cục bộ phù hợp hoặc nhập thông tin xác thực",
+      "incompatible_schema": "Cấu trúc nguồn đã đổi; giữ nguyên ảnh chụp", "revision_conflict": "Dự án đã đổi; đã dừng làm mới",
+      "cancelled": "Đã hủy; giữ nguyên ảnh chụp", "failed": "Làm mới thất bại; giữ nguyên ảnh chụp",
+      "not_attempted": "Chưa thực hiện", "persistence_uncertain": "Không thể xác nhận trạng thái ghi; đã dừng làm mới",
+      "read_only": "Dự án chỉ đọc"
+    }
+  },
+  "connectionProfiles": {
+    "importOdbc": "Nhập bản chụp ODBC: {{name}}",
+    "title": "Kết nối lưu trên máy", "saved": "Kết nối đã lưu", "embedded": "Cài đặt trong dự án / nhập lại mật khẩu",
+    "name": "Tên kết nối", "save": "Lưu kết nối", "delete": "Xóa kết nối cục bộ",
+    "missing": "Không tìm thấy kết nối cục bộ", "relink": "Dự án giữ nguyên cài đặt nhúng. Chọn kết nối cục bộ phù hợp để liên kết lại hoặc nhập lại mật khẩu.",
+    "remember": "Ghi nhớ mật khẩu trên thiết bị Windows này", "useStored": "Dùng mật khẩu lưu trong Windows",
+    "removePassword": "Xóa mật khẩu đã lưu", "passwordRequired": "Đã lưu thông tin kết nối. Nhập mật khẩu để lưu vào Windows.",
+    "localNote": "Chỉ lưu thông tin không bí mật trên máy. Dự án giữ cài đặt di chuyển được, không chứa mật khẩu. Lưu mật khẩu là tùy chọn và chỉ có trên thiết bị này.",
+    "connector": "Bộ kết nối", "dsn": "Windows ODBC DSN", "selectDsn": "Chọn DSN hiện có", "refreshDsns": "Làm mới DSN",
+    "authentication": "Xác thực", "passwordAuth": "Tên người dùng và mật khẩu", "integratedAuth": "Tích hợp Windows",
+    "odbcNote": "DSN xác định máy chủ và cơ sở dữ liệu. Ban đầu hỗ trợ Microsoft ODBC Driver 17/18 for SQL Server, chỉ nhập bản chụp bảng/view. Chế độ chỉ đọc chỉ là gợi ý; hãy dùng tài khoản có quyền tối thiểu. Xác minh đầy đủ dùng kho tin cậy Windows.",
+    "dsnShadowed": "Bị USER DSN che khuất", "driverMissing": "Thiếu trình điều khiển cho kiến trúc này", "unsupportedDriver": "Trình điều khiển không được hỗ trợ"
+  },
+  "postgresSql": {
+    "title": "Truy vấn PostgreSQL",
+    "showGenerated": "Hiển thị SQL đã tạo",
+    "generated": "SQL PostgreSQL đã tạo",
+    "parameters": "Tham số liên kết (theo thứ tự vị trí)",
+    "previewWrapper": "Truy vấn bọc chỉ dành cho xem trước",
+    "previewLimit": "Xem trước tối đa {{limit}} hàng. ${{parameter}} là giới hạn int8 được liên kết bằng {{fetch}} (thêm một hàng để phát hiện cắt bớt), không lưu trong truy vấn nguồn.",
+    "useCustom": "Dùng SQL tùy chỉnh",
+    "sql": "PostgreSQL SQL",
+    "editNote": "Chỉ một truy vấn chỉ đọc. Dùng $1, $2, … với tham số có kiểu bên dưới. Chỉnh sửa, xác thực và lưu không thực thi truy vấn. Lựa chọn trình tạo ban đầu được giữ lại.",
+    "parameterType": "Kiểu tham số {{index}}",
+    "parameterValue": "Giá trị tham số {{index}}",
+    "removeParameter": "Xóa tham số {{index}}",
+    "addParameter": "Thêm tham số",
+    "validate": "Xác thực SQL",
+    "valid": "SQL hợp lệ. Không thực thi truy vấn.",
+    "validationFailed": "Xác thực SQL thất bại."
+  },
+  "postgresJoins": {
+    "title": "Nối bảng",
+    "add": "Thêm phép nối",
+    "source": "Bảng hoặc dạng xem được nối",
+    "kind": "Kiểu nối",
+    "remove": "Xóa phép nối",
+    "chooseColumn": "Chọn cột",
+    "schemaError": "Không thể tải các cột của bảng được nối",
+    "loading": "Đang tải các cột của bảng được nối…",
+    "baseKey": "Cột bảng chính",
+    "joinedKey": "Cột bảng được nối",
+    "addKey": "Thêm khóa nối",
+    "output": "Tên đầu ra cho {{name}}",
+    "leftFilterHint": "Bộ lọc trên bảng được nối loại bỏ các hàng không khớp trong phép nối trái."
+  },
   "ai": {
     "mcpServer": {
       "vscode": {
