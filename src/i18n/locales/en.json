@@ -179,6 +179,41 @@
     "legacyJmpWorkflow":"Saved calculation settings are preserved. Changing the method, model, or dispersion applies the current workflow; other edits do not change calculations.",
     "empDispersion":"EMP Results use ranges for replicated, balanced one-factor or two-factor Crossed designs; other designs use model variances. Chart dispersion remains your selected Range or Standard Deviation. Leave Operator blank for one-factor Main or Crossed studies.",
     "empEstimation":"Variance components: automatic EMS for supported balanced one/two-factor designs; bounded REML for other designs. All six models are available independently of chart dispersion.",
+    "empReports": {
+      "settingsTitle": "EMP report settings",
+      "measurementIncrement": "Measurement increment (optional)",
+      "includeInteractions": "Include interactions in EMP reproducibility",
+      "empGaugeRr": "EMP Gauge R&R Results",
+      "aiagGaugeRr": "AIAG Gauge R&R Results",
+      "resolution": "Effective Resolution",
+      "varianceBasis": "Calculation basis: fitted variance components, including when core EMP Results use ranges.",
+      "interaction": "Interaction",
+      "interactionsIncluded": "Reproducibility includes interaction variance.",
+      "excludedInteractions": "Interactions excluded from EMP reproducibility: {{value}}",
+      "componentScope": "Rows include component subtotals; do not add them. Percentages use the fitted full-model total variance, including interactions. Study percentages are not additive.",
+      "aiagLabels": "AIAG labels",
+      "aiagLabel": "AIAG label",
+      "discriminationRatio": "Discrimination ratio",
+      "precisionToToleranceRatio": "Precision-to-tolerance ratio",
+      "currentIncrement": "Current measurement increment",
+      "lowerBoundIncrement": "Lower bound increment",
+      "smallestEffectiveIncrement": "Smallest effective increment",
+      "largestEffectiveIncrement": "Largest effective increment",
+      "incrementSources": { "explicit": "Measurement increment: entered value.", "inferred": "Measurement increment: inferred from recorded values." },
+      "inferredHint": "The inferred increment describes numerical recording precision, not verified instrument resolution.",
+      "recommendations": {
+        "belowLowerBound": "The increment is below the lower bound. Extra recorded digits are unlikely to add usable measurement information.",
+        "finerThanNecessary": "The increment is finer than the smallest effective increment. Consider reporting fewer digits.",
+        "effective": "The recording increment is within the effective interval.",
+        "tooCoarse": "The increment exceeds the largest effective increment. Finer recording is recommended."
+      },
+      "reasons": {
+        "zeroDenominator": "A ratio is unavailable because its denominator is zero.",
+        "zeroRemainingVariance": "A discrimination ratio is unavailable because no variance remains after removing that factor.",
+        "zeroTestRetestError": "An effective recording increment cannot be recommended when test-retest error is zero.",
+        "incrementNotInferable": "Recording precision cannot be inferred reliably. Enter a measurement increment in EMP report settings."
+      }
+    },
     "emp":{
       "title":"EMP Results","ranges":"Calculation basis: ranges","varianceComponents":"Calculation basis: variance components",
       "testRetestError":"Test-Retest Error","degreesOfFreedom":"Degrees of Freedom","probableError":"Probable Error",
@@ -188,7 +223,7 @@
       "class1":"First Class","class2":"Second Class","class3":"Third Class","class4":"Fourth Class",
       "dfUnavailable":"Effective error degrees of freedom for REML are not available; no residual-count approximation is substituted.",
       "componentBasis":"The variance-component table and chart are model-variance based, even when EMP Results use ranges. Gauge R&R aggregates in that table include interactions (AIAG convention); they are not the EMP Gauge R&R report.",
-      "empCoreScope":"Core EMP reports include ICC, probable error, monitor classes, average/dispersion and parallelism charts. ANOM tests, shift-detection probabilities and effective resolution are not implemented.",
+      "empCoreScope":"EMP and model-variance reports can use different calculation bases. Review each report's assumptions and unavailable reasons.",
       "empBoundaryComponents":"One or more EMS variance estimates are at zero; negative estimates are truncated at the variance boundary.",
       "parallelism":"Parallelism plot","averageChart":"Average chart"
     },

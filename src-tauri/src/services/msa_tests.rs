@@ -37,6 +37,7 @@ fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
                 order: None,
             },
             settings: MsaSettings {
+                emp_reports: None,
                 method: None,
                 model,
                 estimator: MsaEstimator::Reml,
@@ -69,6 +70,139 @@ fn emp_request() -> MsaRequest {
     req.definition.settings.method = Some(MsaMethod::Emp);
     req.definition.settings.estimator = MsaEstimator::Auto;
     req
+}
+
+fn emp_component_fixture() -> Vec<MsaRow> {
+    let mut rows = vec![];
+    for (operator, a) in [("a", -1.0), ("b", 1.0)] {
+        for (part, b) in [("p", -1.0), ("q", 1.0)] {
+            for replicate in [-1.0, 1.0] {
+                rows.push(row(
+                    10.0 + (9.0_f64 / 8.0).sqrt() * a
+                        + (41.0_f64 / 8.0).sqrt() * b
+                        + (5.0_f64 / 8.0).sqrt() * a * b
+                        + (0.5_f64).sqrt() * replicate,
+                    part,
+                    operator,
+                    rows.len() + 1,
+                ));
+            }
+        }
+    }
+    rows
+}
+
+fn emp_options(request: &MsaRequest, include_interactions: bool) -> MsaRequest {
+    let mut value = serde_json::to_value(request).unwrap();
+    value["definition"]["settings"]["empReports"] = serde_json::json!({
+        "schemaVersion": 1,
+        "alpha": 0.05,
+        "includeInteractionsInReproducibility": include_interactions,
+        "measurementIncrement": 0.1,
+        "lowerTolerance": null,
+        "upperTolerance": null
+    });
+    serde_json::from_value(value).expect("Versioned EMP report settings should be accepted")
+}
+
+#[test]
+fn msa_emp_grr_conventions() {
+    let mut req = emp_request();
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    let rows = emp_component_fixture();
+    let out = compute(&req, &rows).unwrap();
+    let json = serde_json::to_value(&out).unwrap();
+    let reports = json
+        .get("empReports")
+        .expect("EMP must provide dedicated variance-based reports");
+    let variance = |report: &str, source: &str| {
+        reports[report]["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["source"] == source)
+            .unwrap()["variance"]
+            .as_f64()
+            .unwrap()
+    };
+    near(variance("empGaugeRr", "repeatability"), 1.0, 1e-10);
+    near(variance("empGaugeRr", "reproducibility"), 1.0, 1e-10);
+    near(variance("empGaugeRr", "gaugeRR"), 2.0, 1e-10);
+    near(variance("aiagGaugeRr", "reproducibility"), 3.0, 1e-10);
+    near(variance("aiagGaugeRr", "gaugeRR"), 4.0, 1e-10);
+    near(variance("aiagGaugeRr", "totalVariation"), 13.0, 1e-10);
+    let ratios = reports["aiagGaugeRr"]["discriminationRatios"].as_array().unwrap();
+    assert!(ratios.iter().any(|ratio|
+        (ratio["value"].as_f64().unwrap() - 5.5_f64.sqrt()).abs() < 1e-10
+    ), "Part discrimination must use sqrt(2*9/(13-9)+1)");
+    let included = compute(&emp_options(&req, true), &rows).unwrap();
+    let included = serde_json::to_value(included).unwrap();
+    assert_eq!(
+        included["empReports"]["empGaugeRr"]["components"],
+        included["empReports"]["aiagGaugeRr"]["components"]
+    );
+    assert_eq!(
+        serde_json::to_value(&out.components).unwrap(),
+        included["components"]
+    );
+}
+
+#[test]
+fn msa_emp_effective_resolution() {
+    let mut req = emp_options(&emp_request(), false);
+    req.definition.roles.operator = None;
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    let delta = 2.0 / 0.6744897501960817 / 2.0_f64.sqrt();
+    let rows = vec![
+        row(100.0 - delta, "p", "", 1),
+        row(100.0 + delta, "p", "", 2),
+        row(140.0 - delta, "q", "", 3),
+        row(140.0 + delta, "q", "", 4),
+    ];
+    let result = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    let resolution = &result["empReports"]["effectiveResolution"];
+    for (name, value) in [
+        ("lowerBoundIncrement", 0.2),
+        ("smallestEffectiveIncrement", 0.44),
+        ("largestEffectiveIncrement", 4.4),
+        ("currentIncrement", 0.1),
+    ] {
+        near(resolution[name].as_f64().unwrap(), value, 1e-12);
+    }
+    assert_eq!(resolution["incrementSource"], "explicit");
+}
+
+#[test]
+fn msa_emp_report_settings_reject_invalid_values_and_preserve_legacy() {
+    let legacy = emp_request();
+    let original = serde_json::to_value(&legacy).unwrap();
+    assert!(original["definition"]["settings"].get("empReports").is_none());
+    let request = emp_options(&legacy, false);
+    validate_definition(&request.definition).unwrap();
+    for (key, bad) in [
+        ("schemaVersion", serde_json::json!(2)),
+        ("alpha", serde_json::json!(0.0)),
+        ("alpha", serde_json::json!(1.0)),
+        ("measurementIncrement", serde_json::json!(0.0)),
+        ("measurementIncrement", serde_json::json!(-1.0)),
+        ("unexpected", serde_json::json!(true)),
+    ] {
+        let mut encoded = serde_json::to_value(&request).unwrap();
+        encoded["definition"]["settings"]["empReports"][key] = bad;
+        let invalid = serde_json::from_value::<MsaRequest>(encoded);
+        assert!(
+            invalid.is_err()
+                || validate_definition(&invalid.unwrap().definition).is_err(),
+            "Invalid EMP setting was accepted: {key}"
+        );
+    }
+    let encoded = serde_json::to_value(&request.definition).unwrap();
+    let decoded: MsaDefinition = serde_json::from_value(encoded).unwrap();
+    assert_eq!(decoded, request.definition);
+    let mut grr = request;
+    grr.definition.settings.method = Some(MsaMethod::Grr);
+    grr.definition.settings.estimator = MsaEstimator::Reml;
+    assert!(validate_definition(&grr.definition).is_err());
 }
 
 #[test]

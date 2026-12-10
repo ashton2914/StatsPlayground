@@ -7,6 +7,8 @@ import type { AnalysisExecutionState } from "@/components/analysis/useAnalysisEx
 import { Select } from "@/components/ui";
 import { msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types/msa";
 import { MsaChart } from "./MsaChart";
+import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
+import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
 import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
 
 export function MsaAnalysisReport({ state, datasetMissing, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange }: {
@@ -52,6 +54,15 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
         {emp.degreesOfFreedom == null && <AnalysisText>{t("msa.emp.dfUnavailable")}</AnalysisText>}
         <AnalysisText>{t("msa.emp.componentBasis")}</AnalysisText>
       </AnalysisFrame>}
+      {result.empReports && <>
+        <MsaEmpGrrReport report={result.empReports.empGaugeRr} format={format} />
+        <MsaEmpGrrReport report={result.empReports.aiagGaugeRr} format={format}
+          display={preferences?.emp} disabled={preferenceSaveStatus === "saving"}
+          onDisplayChange={onPreferencesChange ? (patch) => onPreferencesChange({
+            ...preferences, emp: { ...preferences?.emp, ...patch },
+          }) : undefined} />
+        <MsaEmpResolutionReport report={result.empReports.effectiveResolution} format={format} />
+      </>}
       <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}
         preferenceSaveStatus={preferenceSaveStatus} onRetryPreferences={onRetryPreferences} onPreferencesChange={onPreferencesChange} />
       {result.metrics.length > 0 && <AnalysisTable title={t("msa.summary")} columns={[

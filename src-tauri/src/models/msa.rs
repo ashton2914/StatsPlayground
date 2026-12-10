@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use super::msa_emp::{MsaEmpReports, MsaEmpReportSettings};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -80,6 +81,8 @@ pub struct MsaRoles {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MsaSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emp_reports: Option<MsaEmpReportSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<MsaMethod>,
     pub model: MsaModel,
@@ -315,6 +318,8 @@ pub struct MsaResponse {
     pub method: Option<MsaMethod>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub emp: Option<MsaEmpResults>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emp_reports: Option<MsaEmpReports>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calculation_mode: Option<MsaCalculationMode>,
     #[serde(skip_serializing_if = "Option::is_none")]

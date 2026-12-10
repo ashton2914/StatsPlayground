@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { MsaEditorItem } from "@/components/analysis/adapters/msaAnalysisAdapter";
-import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
+import { Button, Checkbox, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
+import type { MsaEmpReportSettings } from "@/types/msaEmp";
 import { createMsaDefinition, MSA_METHODS, MSA_MODELS, msaCategory, msaEmsApplicable, msaMethod, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
 import "./msa.css";
 
@@ -98,6 +99,7 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
       },
     };
     delete next.settings.method;
+    delete next.settings.empReports;
     setDefinition(next);
     setError(null);
   };
@@ -126,6 +128,15 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
   const number = (key: keyof MsaDefinition["settings"], optional = false) => <NumberField key={key} label={t(`msa.settings.${key}`)}
     value={typeof definition?.settings[key] === "number" ? definition.settings[key] as number : ""}
     step="any" onValueChange={(v) => setDefinition((d) => d && { ...d, settings: { ...d.settings, [key]: v ?? (optional ? null : 0) } })} />;
+  const updateEmpReports = (patch: Partial<MsaEmpReportSettings>) => setDefinition((d) => d && ({
+    ...d, settings: {
+      ...d.settings, empReports: {
+        schemaVersion: 1, alpha: 0.05, includeInteractionsInReproducibility: false,
+        measurementIncrement: null, lowerTolerance: null, upperTolerance: null,
+        ...d.settings.empReports, ...patch,
+      },
+    },
+  }));
   const missingRoles = definition && ((gauge || definition.study === "attribute") && !definition.roles.part
     || (gauge && method !== "emp" || definition.study === "attribute") && !definition.roles.operator
     || gauge && threeOnly && !definition.roles.third
@@ -198,6 +209,18 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
               </Select>
             </div>
           </details>
+          {method === "emp" && <details>
+            <summary>{t("msa.empReports.settingsTitle")}</summary>
+            <div className="sp-msa-grid">
+              <NumberField label={t("msa.empReports.measurementIncrement")}
+                value={definition.settings.empReports?.measurementIncrement ?? ""} step="any" min={Number.MIN_VALUE}
+                onValueChange={(value) => updateEmpReports({ measurementIncrement: value })} />
+              <Checkbox checked={definition.settings.empReports?.includeInteractionsInReproducibility ?? false}
+                onChange={(e) => updateEmpReports({ includeInteractionsInReproducibility: e.target.checked })}>
+                {t("msa.empReports.includeInteractions")}
+              </Checkbox>
+            </div>
+          </details>}
           {!variability && <Button onClick={() => other ? switchMethod("emp") : switchStudy("attribute")}>{t(other ? "msa.primaryMethods" : "msa.otherStudies")}</Button>}
           <p className="sp-msa-note">{t("msa.explicitSettings")}</p>
           {gauge && <p className="sp-msa-note">{t("msa.factorOrder")}</p>}

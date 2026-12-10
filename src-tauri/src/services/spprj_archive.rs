@@ -6132,6 +6132,9 @@ fn validate_msa_analysis_presentation(presentation: &Map<String, Value>, context
                 "section" => value.as_str().is_some_and(|s| matches!(s, "overview" | "pattern" | "diagnostics")),
                 "percentage" => value.as_str().is_some_and(|s| matches!(s, "contributionPercent" | "studyPercent")),
                 "facet" | "operator" => value.as_str().is_some(),
+                "emp" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
+                    matches!(name.as_str(), "aiagLabels" | "discriminationRatio") && flag.is_boolean()
+                )),
                 _ => false,
             };
             if !valid {
@@ -10868,6 +10871,15 @@ mod tests {
                 "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
             });
             validate_analysis_value(&analysis,"MSA fixture").unwrap();
+            let mut display_options = analysis.clone();
+            display_options["presentation"]["charts"]["emp"] = json!({
+                "aiagLabels": true, "discriminationRatio": true
+            });
+            validate_analysis_value(&display_options, "EMP display fixture").unwrap();
+            for bad in [json!({"aiagLabels":"true"}), json!({"computedResult":1}), json!(null)] {
+                display_options["presentation"]["charts"]["emp"] = bad;
+                assert!(validate_analysis_value(&display_options, "Invalid EMP display").is_err());
+            }
             let mut emp = analysis.clone();
             emp["id"] = json!("emp-1");
             emp["name"] = json!("EMP");
@@ -10875,6 +10887,13 @@ mod tests {
             emp["definition"]["settings"]["method"] = json!("emp");
             emp["definition"]["settings"]["calculationMode"] = json!("jmpMethodV1");
             emp["definition"]["settings"]["estimator"] = json!("auto");
+            emp["definition"]["settings"]["empReports"] = json!({
+                "schemaVersion":1, "alpha":0.05, "includeInteractionsInReproducibility":true,
+                "measurementIncrement":0.05, "lowerTolerance":null, "upperTolerance":null
+            });
+            emp["presentation"]["charts"]["emp"] = json!({
+                "aiagLabels":true, "discriminationRatio":true
+            });
             validate_analysis_value(&emp,"EMP fixture").unwrap();
             let bundle=super::build_bundle_with_workflows(
                 "MSA".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),

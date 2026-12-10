@@ -11,6 +11,11 @@ const dataset:DatasetMeta={id:"msa-data",name:"Shareable fixture",sourcePath:nul
 type Command=ApplicationCommand<ApplicationCommandRegistry>;
 const definition=createMsaDefinition({name:"Measurement",type:"continuous"});
 definition.study="crossed";definition.roles.part={name:"Part",type:"nominal"};definition.roles.operator={name:"Operator",type:"nominal"};
+const advancedEmp = withMsaMethod(definition, "emp");
+advancedEmp.settings.empReports = {
+  schemaVersion: 1, alpha: 0.05, includeInteractionsInReproducibility: true,
+  measurementIncrement: 0.05, lowerTolerance: null, upperTolerance: null,
+};
 const commands:Command[]=[
   {type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:dataset.id,draft:{name:"Reference gauge",definition,presentation:{schemaVersion:1,layout:"msa-v1",launcher:"variabilityGauge"}}}},
   {type:"analysis.run",input:{analysisId:"msa-1"}},
@@ -19,8 +24,13 @@ const commands:Command[]=[
   {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:2,draft:{
     definition:withMsaDispersion(definition,"range"),presentation:{schemaVersion:1,layout:"msa-v1",launcher:"variabilityGauge",charts:{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A"}},
   }}},
-  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:2,draft:{definition:withMsaMethod(definition,"emp")}}},
+  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:2,draft:{definition:advancedEmp}}},
   {type:"analysis.run",input:{analysisId:"msa-1"}},
+  {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:3,draft:{
+    definition:advancedEmp,presentation:{schemaVersion:1,layout:"msa-v1",launcher:"variabilityGauge",charts:{
+      section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},
+    }},
+  }}},
 ];
 function scenario() {
   let items:AnalysisDocument[]=[];
@@ -76,8 +86,9 @@ const persistedPresentation = mcp.documents()[0]?.presentation;
 assert.equal(persistedPresentation?.layout === "msa-v1" && persistedPresentation.launcher, "variabilityGauge");
 assert.equal(mcp.requests[2]?.definition.settings.method,"emp");
 assert.equal(mcp.requests[2]?.definition.settings.estimator,"auto");
+assert.deepEqual(mcp.requests[2]?.definition.settings.empReports, advancedEmp.settings.empReports);
 assert.equal(mcp.requests[2]?.configRevision,3);
 assert.equal(mcp.documents()[0]?.configRevision,3,"EMP method updates advance the statistical revision");
-assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A"});
+assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true}});
 await lease.dispose();await ui.runtime.shutdown();await mcp.runtime.shutdown();
 console.log("MSA UI/MCP broker create-update-run results and persisted-document parity passed");

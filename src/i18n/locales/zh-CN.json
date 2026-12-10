@@ -179,6 +179,41 @@
     "legacyJmpWorkflow":"保留已保存的计算设置。更改方法、模型或离散类型后采用当前流程；其他编辑不会改变计算。",
     "empDispersion":"对于重复、平衡的单因子或双因子交叉设计，EMP 结果采用极差；其他设计采用模型方差。图表仍显示所选的极差或标准差。单因子主效应或交叉研究请将操作员留空。",
     "empEstimation":"方差分量：支持的平衡单/双因子设计自动采用 EMS；其他设计采用有界 REML。六种模型均可独立于图表离散类型选择。",
+    "empReports": {
+      "settingsTitle": "EMP 报告设置",
+      "measurementIncrement": "测量增量（可选）",
+      "includeInteractions": "在 EMP 再现性中包含交互作用",
+      "empGaugeRr": "EMP 量具 R&R 结果",
+      "aiagGaugeRr": "AIAG 量具 R&R 结果",
+      "resolution": "有效分辨率",
+      "varianceBasis": "计算依据：拟合方差分量，即使核心 EMP 结果采用极差。",
+      "interaction": "交互作用",
+      "interactionsIncluded": "再现性包含交互作用方差。",
+      "excludedInteractions": "EMP 再现性中排除的交互作用方差：{{value}}",
+      "componentScope": "各行包含分量小计，请勿相加。百分比使用包含交互作用的完整模型总方差；研究变异百分比不可相加。",
+      "aiagLabels": "AIAG 标签",
+      "aiagLabel": "AIAG 标签",
+      "discriminationRatio": "区分比",
+      "precisionToToleranceRatio": "精度与公差比",
+      "currentIncrement": "当前测量增量",
+      "lowerBoundIncrement": "增量下界",
+      "smallestEffectiveIncrement": "最小有效增量",
+      "largestEffectiveIncrement": "最大有效增量",
+      "incrementSources": { "explicit": "测量增量：手动输入值。", "inferred": "测量增量：由记录值推断。" },
+      "inferredHint": "推断增量表示数值记录精度，并非经过验证的仪器分辨率。",
+      "recommendations": {
+        "belowLowerBound": "增量低于下界。额外记录位数不太可能增加可用的测量信息。",
+        "finerThanNecessary": "增量小于最小有效增量，可考虑减少记录位数。",
+        "effective": "记录增量位于有效区间内。",
+        "tooCoarse": "增量超过最大有效增量，建议提高记录精度。"
+      },
+      "reasons": {
+        "zeroDenominator": "分母为零，无法计算相应比值。",
+        "zeroRemainingVariance": "移除该因子后无剩余方差，无法计算区分比。",
+        "zeroTestRetestError": "测试-重测误差为零时，无法建议有效记录增量。",
+        "incrementNotInferable": "无法可靠推断记录精度，请在 EMP 报告设置中输入测量增量。"
+      }
+    },
     "emp":{
       "title":"EMP 结果","ranges":"计算依据：极差","varianceComponents":"计算依据：方差分量",
       "testRetestError":"测试-重测误差","degreesOfFreedom":"自由度","probableError":"可能误差",
@@ -188,7 +223,7 @@
       "class1":"第一类","class2":"第二类","class3":"第三类","class4":"第四类",
       "dfUnavailable":"尚不提供 REML 的有效误差自由度；不会以残差计数近似替代。",
       "componentBasis":"方差分量表和图始终基于模型方差，即使 EMP 结果采用极差。表中的量具 R&R 汇总包含交互作用（AIAG 约定），并非 EMP 量具 R&R 报告。",
-      "empCoreScope":"核心 EMP 报告包含组内相关系数、可能误差、监测等级、均值/离散及平行图。尚未实现 ANOM 检验、偏移检出概率及有效分辨率。",
+      "empCoreScope":"EMP 与模型方差报告可能使用不同的计算依据，请查看各报告的假设和不可用原因。",
       "empBoundaryComponents":"一个或多个 EMS 方差估计位于零边界；负估计已截断为零。",
       "parallelism":"平行图","averageChart":"均值图"
     },

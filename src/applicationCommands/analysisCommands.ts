@@ -904,6 +904,18 @@ export const analysisCommandSchemas = (() => {
   },additionalProperties:false });
   const msaSettings = objectSchema({ required:["model","estimator","confidenceLevel","sigmaMultiplier","tolerance","referenceValue","tolerancePortion","historicalSigma","maxIterations","convergenceLimit","missingPolicy"],
     properties:{
+      empReports: objectSchema({
+        required: ["schemaVersion", "alpha", "includeInteractionsInReproducibility", "measurementIncrement", "lowerTolerance", "upperTolerance"],
+        properties: {
+          schemaVersion: { type: "number", const: 1 },
+          alpha: numberSchema({ minimum: Number.MIN_VALUE, maximum: 1 }),
+          includeInteractionsInReproducibility: booleanSchema(),
+          measurementIncrement: nullableSchema(numberSchema({ minimum: Number.MIN_VALUE })),
+          lowerTolerance: nullableSchema(numberSchema()),
+          upperTolerance: nullableSchema(numberSchema()),
+        },
+        additionalProperties: false,
+      }),
       model:enumSchema(MSA_MODELS),estimator:enumSchema(["reml","ems","averageRange","auto"]),confidenceLevel:numberSchema({minimum:0,maximum:1}),
       method:enumSchema(["emp","grr","typeI"]),
       chartDispersionType:enumSchema(["range","standardDeviation"]),
@@ -917,6 +929,9 @@ export const analysisCommandSchemas = (() => {
     schemaVersion:{type:"number",const:1},layout:{type:"string",const:"msa-v1"},
     launcher:enumSchema(["msa","variabilityGauge"]),
     charts:objectSchema({properties:{
+      emp: objectSchema({ properties: {
+        aiagLabels: booleanSchema(), discriminationRatio: booleanSchema(),
+      }, additionalProperties: false }),
       section:enumSchema(["overview","pattern","diagnostics"]),percentage:enumSchema(["contributionPercent","studyPercent"]),
       facet:stringSchema(0),operator:stringSchema(0),
     },additionalProperties:false}),

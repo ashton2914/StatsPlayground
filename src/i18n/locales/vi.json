@@ -179,6 +179,41 @@
     "legacyJmpWorkflow":"Giữ nguyên thiết lập tính toán đã lưu. Đổi phương pháp, mô hình hoặc loại phân tán sẽ áp dụng quy trình hiện tại; chỉnh sửa khác không đổi phép tính.",
     "empDispersion":"Kết quả EMP dùng khoảng biến thiên cho thiết kế một yếu tố hoặc hai yếu tố giao chéo có lặp và cân bằng; thiết kế khác dùng phương sai mô hình. Biểu đồ vẫn dùng loại phân tán đã chọn. Để trống người đo cho nghiên cứu một yếu tố với mô hình chính hoặc giao chéo.",
     "empEstimation":"Thành phần phương sai: tự động dùng EMS cho thiết kế một/hai yếu tố cân bằng được hỗ trợ; dùng REML có ràng buộc cho thiết kế khác. Cả sáu mô hình độc lập với loại phân tán biểu đồ.",
+    "empReports": {
+      "settingsTitle": "Cài đặt báo cáo EMP",
+      "measurementIncrement": "Bước ghi số đo (tùy chọn)",
+      "includeInteractions": "Tính tương tác vào độ tái lập EMP",
+      "empGaugeRr": "Kết quả EMP Gauge R&R",
+      "aiagGaugeRr": "Kết quả AIAG Gauge R&R",
+      "resolution": "Độ phân giải hiệu dụng",
+      "varianceBasis": "Cơ sở tính: các thành phần phương sai đã ước lượng, kể cả khi kết quả EMP cốt lõi dùng khoảng biến thiên.",
+      "interaction": "Tương tác",
+      "interactionsIncluded": "Độ tái lập bao gồm phương sai tương tác.",
+      "excludedInteractions": "Phương sai tương tác không tính vào độ tái lập EMP: {{value}}",
+      "componentScope": "Các hàng có tổng phụ; không cộng các hàng. Tỷ lệ dùng tổng phương sai của toàn mô hình, gồm tương tác. Các tỷ lệ biến thiên nghiên cứu không có tính cộng.",
+      "aiagLabels": "Nhãn AIAG",
+      "aiagLabel": "Nhãn AIAG",
+      "discriminationRatio": "Tỷ số phân biệt",
+      "precisionToToleranceRatio": "Tỷ số độ chính xác trên dung sai",
+      "currentIncrement": "Bước ghi số đo hiện tại",
+      "lowerBoundIncrement": "Cận dưới của bước ghi",
+      "smallestEffectiveIncrement": "Bước ghi hiệu dụng nhỏ nhất",
+      "largestEffectiveIncrement": "Bước ghi hiệu dụng lớn nhất",
+      "incrementSources": { "explicit": "Bước ghi số đo: giá trị đã nhập.", "inferred": "Bước ghi số đo: suy ra từ dữ liệu đã ghi." },
+      "inferredHint": "Bước suy ra mô tả độ chính xác ghi số, không phải độ phân giải thiết bị đã được xác nhận.",
+      "recommendations": {
+        "belowLowerBound": "Bước ghi thấp hơn cận dưới. Các chữ số bổ sung ít có khả năng cung cấp thêm thông tin đo hữu ích.",
+        "finerThanNecessary": "Bước ghi nhỏ hơn bước hiệu dụng nhỏ nhất. Có thể cân nhắc giảm số chữ số ghi.",
+        "effective": "Bước ghi nằm trong khoảng hiệu dụng.",
+        "tooCoarse": "Bước ghi vượt quá bước hiệu dụng lớn nhất. Nên ghi với bước nhỏ hơn."
+      },
+      "reasons": {
+        "zeroDenominator": "Không tính được một tỷ số vì mẫu số bằng không.",
+        "zeroRemainingVariance": "Không tính được tỷ số phân biệt vì không còn phương sai sau khi loại yếu tố đó.",
+        "zeroTestRetestError": "Không thể đề xuất bước ghi hiệu dụng khi sai số đo và đo lại bằng không.",
+        "incrementNotInferable": "Không thể suy ra độ chính xác ghi số một cách tin cậy. Hãy nhập bước ghi trong cài đặt báo cáo EMP."
+      }
+    },
     "emp":{
       "title":"Kết quả EMP","ranges":"Cơ sở tính: khoảng biến thiên","varianceComponents":"Cơ sở tính: thành phần phương sai",
       "testRetestError":"Sai số đo và đo lại","degreesOfFreedom":"Bậc tự do","probableError":"Sai số khả dĩ",
@@ -188,7 +223,7 @@
       "class1":"Cấp một","class2":"Cấp hai","class3":"Cấp ba","class4":"Cấp bốn",
       "dfUnavailable":"Chưa có bậc tự do sai số hiệu dụng cho REML; không thay bằng xấp xỉ số dư.",
       "componentBasis":"Bảng và biểu đồ thành phần phương sai luôn dựa trên phương sai mô hình, ngay cả khi kết quả EMP dùng khoảng biến thiên. Tổng hợp Gauge R&R trong bảng gồm tương tác (quy ước AIAG), không phải báo cáo EMP Gauge R&R.",
-      "empCoreScope":"Báo cáo EMP cốt lõi gồm ICC, sai số khả dĩ, cấp giám sát, biểu đồ trung bình/phân tán và song song. Chưa có kiểm định ANOM, xác suất phát hiện dịch chuyển hoặc độ phân giải hiệu dụng.",
+      "empCoreScope":"Báo cáo EMP và phương sai mô hình có thể dùng cơ sở tính khác nhau. Hãy xem giả định và lý do không khả dụng trong từng báo cáo.",
       "empBoundaryComponents":"Một hoặc nhiều ước lượng phương sai EMS ở biên không; giá trị âm được cắt về không.",
       "parallelism":"Biểu đồ song song","averageChart":"Biểu đồ trung bình"
     },

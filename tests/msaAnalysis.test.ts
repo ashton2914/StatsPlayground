@@ -90,7 +90,28 @@ assert.equal(settingsSchema?.required?.includes("chartDispersionType"),false,"Le
 assert.deepEqual(settingsSchema?.properties?.calculationMode.enum,["dispersionMethodV1","jmpMethodV1"]);
 assert.equal(settingsSchema?.required?.includes("calculationMode"),false);
 assert.deepEqual(settingsSchema?.properties?.estimator.enum,["reml","ems","averageRange","auto"]);
+const empReportSettingsSchema = settingsSchema?.properties?.empReports;
+assert.equal(empReportSettingsSchema?.additionalProperties, false, "EMP report settings must use a strict optional schema");
+assert.equal(empReportSettingsSchema?.properties?.schemaVersion.const, 1);
+assert.equal(settingsSchema?.required?.includes("empReports"), false, "Old MSA definitions must not require advanced settings");
+const empReportPresentationSchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.emp;
+assert.equal(empReportPresentationSchema?.additionalProperties, false, "EMP display options must be validated independently of statistical settings");
+assert.equal(empReportPresentationSchema?.properties?.aiagLabels.type, "boolean");
+assert.equal(empReportPresentationSchema?.properties?.discriminationRatio.type, "boolean");
 const empDefinition = withMsaMethod(gaugeDefinition, "emp");
+const advancedEmpDefinition = {
+  ...empDefinition,
+  settings: {
+    ...empDefinition.settings,
+    empReports: {
+      schemaVersion: 1 as const, alpha: 0.05, includeInteractionsInReproducibility: true,
+      measurementIncrement: 0.1, lowerTolerance: null, upperTolerance: null,
+    },
+  },
+};
+assert.equal(withMsaMethod(advancedEmpDefinition, "grr").settings.empReports, undefined, "Explicitly leaving EMP must remove its incompatible settings");
+assert.equal(withMsaMethod(advancedEmpDefinition, "typeI").settings.empReports, undefined);
+assert.deepEqual(withMsaMethod(advancedEmpDefinition, "emp").settings.empReports, advancedEmpDefinition.settings.empReports);
 const empDocument = createMsaDocument("emp", "EMP", { sourceDatasetId: "data-1", definition: empDefinition });
 assert.deepEqual(describeAnalysisDocument(empDocument, dataset, (key) => key)[0],
   { key: "study", label: "msa.methodLabel", value: "msa.methods.emp" }, "EMP must not be mislabeled as GR&R in the shared summary");
@@ -116,7 +137,12 @@ assert.deepEqual(JSON.parse(JSON.stringify(empDocument)).definition, empDefiniti
 for(const example of examples.examples) {
   assert.equal(example.analysisKind,"msa");
   const def=example.draft.definition;
-  assert.deepEqual(Object.keys(def.settings).sort(),Object.keys(definition.settings).sort());
+  assert.deepEqual(Object.keys(def.settings).filter((key) => !["method", "empReports"].includes(key)).sort(),Object.keys(definition.settings).sort());
+  if (def.settings.empReports) {
+    assert.equal(def.settings.method, "emp");
+    assert.equal(def.settings.empReports.schemaVersion, 1);
+    assert.equal(def.settings.empReports.measurementIncrement, 0.1);
+  }
   assert.deepEqual(Object.keys(def.roles).sort(),Object.keys(definition.roles).sort());
 }
 for(const locale of ["en","zh-CN","zh-TW","vi"]){

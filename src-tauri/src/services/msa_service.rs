@@ -13,6 +13,8 @@ use crate::state::AppState;
 mod charts;
 #[path = "msa_emp.rs"]
 mod emp;
+#[path = "msa_emp_reports.rs"]
+mod emp_reports;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MsaRow {
@@ -37,6 +39,7 @@ fn invalid(message: impl Into<String>) -> AppError {
 
 pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
     let s = &d.settings;
+    emp_reports::validate_settings(s)?;
     if d.kind != "msa" {
         return Err(invalid("MSA definition identity must be msa"));
     }
@@ -472,6 +475,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         estimator: String::new(),
         method: request.definition.settings.method,
         emp: None,
+        emp_reports: None,
         calculation_mode: request.definition.settings.calculation_mode,
         model: matches!(
             request.definition.study,
@@ -499,6 +503,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
     }
     if request.definition.settings.method == Some(MsaMethod::Emp) {
         out.emp = Some(emp::compute(&request.definition, rows, &out)?);
+        out.emp_reports = Some(emp_reports::compute(&request.definition, rows, &out)?);
         out.metrics.clear();
     }
     match request.definition.study {
@@ -1569,7 +1574,11 @@ fn average_range(
 }
 
 fn component(out: &mut MsaResponse, name: &str, v: f64, total: f64, s: &MsaSettings) {
-    out.components.push(MsaComponent {
+    out.components.push(variance_component(name, v, total, s));
+}
+
+fn variance_component(name: &str, v: f64, total: f64, s: &MsaSettings) -> MsaComponent {
+    MsaComponent {
         source: name.into(),
         variance: v,
         standard_deviation: v.sqrt(),
@@ -1580,7 +1589,7 @@ fn component(out: &mut MsaResponse, name: &str, v: f64, total: f64, s: &MsaSetti
             .tolerance
             .and_then(|t| ratio(100.0 * s.sigma_multiplier * v.sqrt(), t)),
         boundary: v == 0.0,
-    });
+    }
 }
 
 fn ems(d: &MsaDefinition, rows: &[MsaRow]) -> Result<Vec<f64>, AppError> {

@@ -17,6 +17,7 @@ pub mod tabulate;
 
 pub mod project_topology;
 pub mod msa;
+pub mod msa_emp;
 pub mod control_chart;
 pub mod pareto;
 pub mod process_screening;

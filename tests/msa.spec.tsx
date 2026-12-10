@@ -1,6 +1,45 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("EMP advanced Gauge R&R and resolution reports persist display-only options", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 1000 });
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);
+  await component.getByRole("button", { name: "EMP Gauge R&R Results", exact: true }).click();
+  await expect(component.getByText("Interactions excluded from EMP reproducibility: 2", { exact: true })).toBeVisible();
+  await component.getByRole("button", { name: "AIAG Gauge R&R Results", exact: true }).click();
+  await component.getByRole("checkbox", { name: "AIAG labels", exact: true }).check();
+  await expect(component.getByRole("columnheader", { name: "AIAG label", exact: true })).toBeVisible();
+  await expect(component.getByRole("cell", { name: "EV", exact: true })).toBeVisible();
+  await component.getByRole("checkbox", { name: "Discrimination ratio", exact: true }).check();
+  await expect(component.getByText("2.34521", { exact: true })).toBeVisible();
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"aiagLabels":true');
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"discriminationRatio":true');
+  await component.getByRole("button", { name: "Effective Resolution", exact: true }).click();
+  await expect(component.getByText("Smallest effective increment", { exact: true })).toBeVisible();
+  await expect(component.getByText("0.148388", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("EMP report settings preserve versioned options and clear them for another method", async ({ mount }) => {
+  const component = await mount(<MsaGaugeDialogHarness legacy={false} method="emp" />);
+  await component.getByText("EMP report settings", { exact: true }).click();
+  await component.getByRole("spinbutton", { name: "Measurement increment (optional)", exact: true }).fill("0.05");
+  await component.getByRole("checkbox", { name: "Include interactions in EMP reproducibility", exact: true }).check();
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  const settings = JSON.parse(await component.getByLabel("Submitted MSA").innerText());
+  expect(settings.empReports).toEqual({
+    schemaVersion: 1, alpha: 0.05, includeInteractionsInReproducibility: true,
+    measurementIncrement: 0.05, lowerTolerance: null, upperTolerance: null,
+  });
+  await component.unmount();
+  const edited = await mount(<MsaGaugeDialogHarness legacy={false} method="emp" empReports={settings.empReports} />);
+  await edited.getByText("EMP report settings", { exact: true }).click();
+  await expect(edited.getByRole("spinbutton", { name: "Measurement increment (optional)", exact: true })).toHaveValue("0.05");
+  await edited.getByRole("combobox", { name: "MSA Method", exact: true }).selectOption("grr");
+  await edited.getByRole("button", { name: "Apply", exact: true }).click();
+  expect(JSON.parse(await edited.getByLabel("Submitted MSA").innerText()).empReports).toBeUndefined();
+});
+
 for(const width of [1100,460]) {
   test(`MSA shared report and finite graph at ${width}px`,async({mount,page})=>{
     await page.setViewportSize({width,height:900});

@@ -140,8 +140,50 @@ probable error and ICCs. Range degrees of freedom differ slightly with constant
 table precision. This is not a blanket claim of JMP numerical/default parity.
 
 Core charts reuse the existing average/dispersion, parallelism and
-variance-component views. ANOM tests, shift-detection profilers/probabilities,
-effective resolution and misclassification remain outside the core scope.
+variance-component views. The advanced reports below are separate from the
+core EMP summary.
+
+### Dedicated EMP and AIAG Gauge R&R
+
+Every EMP result includes optional-versioned `empReports` output. These
+reports use the fitted model variance components even when core EMP Results
+use ranges. EMP reproducibility excludes interaction variance by default;
+`settings.empReports.includeInteractionsInReproducibility` includes it.
+AIAG reproducibility always includes interactions. Gauge R&R is repeatability
+plus the applicable reproducibility. The original component table is unchanged.
+
+Both reports retain the full fitted-model total variance as the percentage
+denominator, with excluded EMP interaction variance explicitly identified.
+Rows contain subtotals and must not be added together. Study percentages use
+standard deviations and are not additive. This explicit denominator convention
+has not been matched against a reference-platform interaction-report fixture.
+The reports include `floor(1.41*partSD/gaugeSD)`, study variation, and applicable
+tolerance/historical-sigma comparisons. A zero denominator is unavailable.
+AIAG labels and discrimination-ratio visibility are presentation preferences,
+not statistical inputs.
+
+For each factor variance P and full fitted total T, discrimination ratio is
+`sqrt(2*P/(T-P)+1)`; the implementation sums remaining components rather than
+subtracting nearly equal totals. The reference is the published
+[discrimination-ratio definition](https://www.jmp.com/support/help/en/19.2/jmp/statistical-details-for-the-discrimination-ratio.shtml).
+
+### Effective resolution
+
+Lower-bound, smallest-effective and largest-effective increments are
+`0.1*probableError`, `0.22*probableError` and `2.2*probableError`, respectively,
+following the independently published
+[effective-resolution formulas](https://support.minitab.com/en-us/minitab/help-and-how-to/quality-and-process-improvement/measurement-system-analysis/how-to/gage-study/evaluate-measurement-process-emp-crossed/methods-and-formulas/effective-resolution-of-measurements/).
+An explicit positive measurement increment takes precedence. Otherwise a common
+decimal recording grid is inferred over powers from 10^-12 through 10^12,
+with a four-machine-epsilon scaled tolerance and an integer-magnitude guard.
+This is numerical recording precision, not verified physical instrument
+resolution. Ambiguous precision and zero test-retest error have explicit
+unavailability reasons; overflow is an error, not a null success.
+
+Advanced options are optional under `settings.empReports` with `schemaVersion:1`.
+Legacy definitions remain unchanged; presentation-only edits do not add options
+or change estimators. ANOM, integrated linearity, misclassification and shift
+profiling are not delivered by these three reports.
 
 ### Average-and-Range convention
 

@@ -61,8 +61,20 @@ ICCs, bias impacts and monitor classes. Range-based EMP Results apply only to
 replicated balanced one-factor/two-factor Crossed designs; other cases use
 model variances even with Range charts. The variance-component report always
 uses variances. Do not equate range-based EMP with AIAG Average-and-Range.
-Effective REML error degrees of freedom are unavailable. Core EMP excludes
-ANOM tests, shift profilers, effective resolution and misclassification.
+Effective REML error degrees of freedom are unavailable.
+Inspect `result.empReports` for separate variance-based EMP/AIAG Gauge R&R and
+effective-resolution reports. EMP excludes interactions from reproducibility
+unless `settings.empReports.includeInteractionsInReproducibility` is true;
+AIAG includes them. Percentages retain the full model total and excluded
+interactions are explicit. Do not add subtotal rows or study percentages.
+Optional report settings use `schemaVersion:1`, `alpha:0.05`,
+`includeInteractionsInReproducibility:false`, `measurementIncrement:null`,
+`lowerTolerance:null` and `upperTolerance:null`. Supply a positive recording
+increment only if known. An inferred increment is not verified instrument
+resolution. The resolution bounds are .1/.22/2.2 times probable error.
+AIAG labels and discrimination-ratio visibility live in presentation
+`charts.emp`, not statistical settings. ANOM, shift profilers and
+misclassification are not supplied by these reports.
 
 The older `calculationMode:"dispersionMethodV1"` definitions defaulted to
 `chartDispersionType:"standardDeviation", estimator:"reml"`. Gauge SD offers

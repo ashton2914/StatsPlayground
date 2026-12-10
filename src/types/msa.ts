@@ -1,4 +1,5 @@
 import type { FieldRef } from "@/graphCore/types";
+import type { MsaEmpDisplayPreferences, MsaEmpReports, MsaEmpReportSettings } from "./msaEmp";
 
 export type MsaStudy = "crossed" | "advanced" | "expanded" | "attribute" | "linearityBias" | "stability" | "destructive" | "typeI";
 export type MsaModel = "main" | "crossed" | "twoFactorInteractions" | "nested" | "crossedThenNested" | "nestedThenCrossed";
@@ -14,6 +15,7 @@ export interface MsaRoles {
   order: FieldRef | null;
 }
 export interface MsaSettings {
+  empReports?: MsaEmpReportSettings;
   model: MsaModel;
   estimator: "reml" | "ems" | "averageRange" | "auto";
   method?: MsaMethod;
@@ -36,6 +38,7 @@ export interface MsaDefinition {
   settings: MsaSettings;
 }
 export interface MsaChartPreferences {
+  emp?: MsaEmpDisplayPreferences;
   section?: "overview" | "pattern" | "diagnostics";
   percentage?: "contributionPercent" | "studyPercent";
   facet?: string;
@@ -83,6 +86,7 @@ export interface MsaResponse extends Omit<MsaRequest, "definition"> {
   model?: MsaModel;
   method?: MsaMethod;
   emp?: MsaEmpResults;
+  empReports?: MsaEmpReports;
   observations: number;
   iterations: number;
   convergenceScore: number | null;
@@ -138,6 +142,13 @@ export function withMsaMethod(definition: MsaDefinition, method: MsaMethod): Msa
   else if (typeI || estimator === "auto"
     || estimator === "averageRange" && (definition.settings.method !== "grr" || model !== "crossed" || third)
     || estimator === "ems" && (third || !["crossed", "nested"].includes(model))) estimator = "reml";
+  const settings: MsaSettings = {
+    ...definition.settings,
+    method,
+    calculationMode: "jmpMethodV1",
+    estimator,
+  };
+  if (method !== "emp") delete settings.empReports;
   return {
     ...definition,
     study: typeI ? "typeI" : third ? "expanded" : model === "crossed" ? "crossed" : "advanced",
@@ -149,12 +160,7 @@ export function withMsaMethod(definition: MsaDefinition, method: MsaMethod): Msa
       reference: null,
       order: null,
     },
-    settings: {
-      ...definition.settings,
-      method,
-      calculationMode: "jmpMethodV1",
-      estimator,
-    },
+    settings,
   };
 }
 /** Explicit method edits opt in; unrelated edits must never call this conversion. */
