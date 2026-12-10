@@ -3,10 +3,23 @@ use std::path::Path;
 use rusqlite::types::ValueRef;
 
 use crate::connectors::{ConnectorValue, DataConnector};
+use crate::diagnostic_log::FailureDetail;
 use crate::error::AppError;
 use crate::models::data_link::{PreviewResult, SourceColumn, SourceObject};
 
 const MAX_PREVIEW_ROWS: usize = 100;
+
+fn sqlite_error(stage: &'static str) -> impl FnOnce(rusqlite::Error) -> AppError {
+    move |error| {
+        let detail = match &error {
+            rusqlite::Error::SqliteFailure(code, _) => {
+                FailureDetail::at(stage, "sqlite_error").with_driver_code(code.extended_code)
+            }
+            _ => FailureDetail::at(stage, "sqlite_client_error"),
+        };
+        AppError::from(error).with_data_link_diagnostic(detail)
+    }
+}
 
 pub struct SqliteConnector<'a> {
     file_path: &'a str,
@@ -24,18 +37,26 @@ impl<'a> SqliteConnector<'a> {
             ));
         }
         let path = Path::new(self.file_path);
-        let canonical_path = path.canonicalize().map_err(|_| {
+        let canonical_path = path.canonicalize().map_err(|error| {
             AppError::FileIO("Selected SQLite file does not exist or is not readable".to_string())
+                .with_data_link_diagnostic(
+                    FailureDetail::at("open_file", "resolve_path_failed").with_io(&error),
+                )
         })?;
         if !canonical_path.is_file() {
-            return Err(AppError::FileIO(
-                "Selected SQLite path is not a file".to_string(),
-            ));
+            return Err(
+                AppError::FileIO("Selected SQLite path is not a file".to_string())
+                    .with_data_link_diagnostic(FailureDetail::at(
+                        "open_file",
+                        "path_is_not_a_file",
+                    )),
+            );
         }
-        Ok(rusqlite::Connection::open_with_flags(
+        rusqlite::Connection::open_with_flags(
             canonical_path,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-        )?)
+        )
+        .map_err(sqlite_error("open_database"))
     }
 
     fn read_columns(
@@ -43,7 +64,9 @@ impl<'a> SqliteConnector<'a> {
         object_name: &str,
     ) -> Result<Vec<SourceColumn>, AppError> {
         let quoted_name = Self::quote_identifier(object_name);
-        let mut statement = connection.prepare(&format!("PRAGMA table_info({quoted_name})"))?;
+        let mut statement = connection
+            .prepare(&format!("PRAGMA table_info({quoted_name})"))
+            .map_err(sqlite_error("read_schema"))?;
         let columns = statement
             .query_map([], |row| {
                 Ok(SourceColumn {
@@ -54,8 +77,10 @@ impl<'a> SqliteConnector<'a> {
                     precision: None,
                     scale: None,
                 })
-            })?
-            .collect::<Result<Vec<_>, _>>()?;
+            })
+            .map_err(sqlite_error("read_schema"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(sqlite_error("read_schema"))?;
         Ok(columns)
     }
 
@@ -63,12 +88,14 @@ impl<'a> SqliteConnector<'a> {
         connection: &rusqlite::Connection,
         object_name: &str,
     ) -> Result<bool, AppError> {
-        Ok(connection.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master \
+        connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master \
              WHERE type IN ('table', 'view') AND name = ?1 AND name NOT LIKE 'sqlite_%')",
-            [object_name],
-            |row| row.get(0),
-        )?)
+                [object_name],
+                |row| row.get(0),
+            )
+            .map_err(sqlite_error("check_source_object"))
     }
 
     fn quote_identifier(identifier: &str) -> String {
@@ -96,12 +123,15 @@ impl DataConnector for SqliteConnector<'_> {
         let mut statement = connection.prepare(
             "SELECT name, type FROM sqlite_master \
              WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY name",
-        )?;
+            )
+            .map_err(sqlite_error("list_objects"))?;
         let entries = statement
             .query_map([], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })?
-            .collect::<Result<Vec<_>, _>>()?;
+            })
+            .map_err(sqlite_error("list_objects"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(sqlite_error("list_objects"))?;
 
         entries
             .into_iter()
@@ -118,9 +148,13 @@ impl DataConnector for SqliteConnector<'_> {
     fn schema(&self, object_name: &str) -> Result<Vec<SourceColumn>, AppError> {
         let connection = self.open()?;
         if !Self::object_exists(&connection, object_name)? {
-            return Err(AppError::InvalidParam(format!(
-                "SQLite object not found: {object_name}"
-            )));
+            return Err(
+                AppError::InvalidParam(format!("SQLite object not found: {object_name}"))
+                    .with_data_link_diagnostic(FailureDetail::at(
+                        "check_source_object",
+                        "source_object_missing",
+                    )),
+            );
         }
         Self::read_columns(&connection, object_name)
     }
@@ -128,9 +162,13 @@ impl DataConnector for SqliteConnector<'_> {
     fn preview(&self, object_name: &str, limit: usize) -> Result<PreviewResult, AppError> {
         let connection = self.open()?;
         if !Self::object_exists(&connection, object_name)? {
-            return Err(AppError::InvalidParam(format!(
-                "SQLite object not found: {object_name}"
-            )));
+            return Err(
+                AppError::InvalidParam(format!("SQLite object not found: {object_name}"))
+                    .with_data_link_diagnostic(FailureDetail::at(
+                        "check_source_object",
+                        "source_object_missing",
+                    )),
+            );
         }
 
         let columns = Self::read_columns(&connection, object_name)?;
@@ -139,14 +177,20 @@ impl DataConnector for SqliteConnector<'_> {
             "SELECT * FROM {} LIMIT ?1",
             Self::quote_identifier(object_name)
         );
-        let mut statement = connection.prepare(&query)?;
+        let mut statement = connection
+            .prepare(&query)
+            .map_err(sqlite_error("prepare_query"))?;
         let column_count = statement.column_count();
-        let mut rows = statement.query([preview_limit + 1])?;
+        let mut rows = statement
+            .query([preview_limit + 1])
+            .map_err(sqlite_error("execute_query"))?;
         let mut result_rows = Vec::new();
-        while let Some(row) = rows.next()? {
+        while let Some(row) = rows.next().map_err(sqlite_error("read_rows"))? {
             let mut values = Vec::with_capacity(column_count);
             for index in 0..column_count {
-                values.push(Self::value_to_json(row.get_ref(index)?));
+                values.push(Self::value_to_json(
+                    row.get_ref(index).map_err(sqlite_error("read_rows"))?,
+                ));
             }
             result_rows.push(values);
         }
@@ -164,18 +208,24 @@ impl DataConnector for SqliteConnector<'_> {
     fn row_count(&self, object_name: &str) -> Result<usize, AppError> {
         let connection = self.open()?;
         if !Self::object_exists(&connection, object_name)? {
-            return Err(AppError::InvalidParam(format!(
-                "SQLite object not found: {object_name}"
-            )));
+            return Err(
+                AppError::InvalidParam(format!("SQLite object not found: {object_name}"))
+                    .with_data_link_diagnostic(FailureDetail::at(
+                        "check_source_object",
+                        "source_object_missing",
+                    )),
+            );
         }
-        let count: i64 = connection.query_row(
-            &format!(
-                "SELECT COUNT(*) FROM {}",
-                Self::quote_identifier(object_name)
-            ),
-            [],
-            |row| row.get(0),
-        )?;
+        let count: i64 = connection
+            .query_row(
+                &format!(
+                    "SELECT COUNT(*) FROM {}",
+                    Self::quote_identifier(object_name)
+                ),
+                [],
+                |row| row.get(0),
+            )
+            .map_err(sqlite_error("count_rows"))?;
         usize::try_from(count)
             .map_err(|_| AppError::InvalidParam(format!("SQLite row count is invalid: {count}")))
     }
@@ -187,9 +237,13 @@ impl DataConnector for SqliteConnector<'_> {
     ) -> Result<(), AppError> {
         let connection = self.open()?;
         if !Self::object_exists(&connection, object_name)? {
-            return Err(AppError::InvalidParam(format!(
-                "SQLite object not found: {object_name}"
-            )));
+            return Err(
+                AppError::InvalidParam(format!("SQLite object not found: {object_name}"))
+                    .with_data_link_diagnostic(FailureDetail::at(
+                        "check_source_object",
+                        "source_object_missing",
+                    )),
+            );
         }
         let columns = Self::read_columns(&connection, object_name)?;
         let column_names = columns
@@ -197,25 +251,32 @@ impl DataConnector for SqliteConnector<'_> {
             .map(|column| Self::quote_identifier(&column.name))
             .collect::<Vec<_>>()
             .join(", ");
-        let mut statement = connection.prepare(&format!(
-            "SELECT {column_names} FROM {}",
-            Self::quote_identifier(object_name)
-        ))?;
-        let mut rows = statement.query([])?;
+        let mut statement = connection
+            .prepare(&format!(
+                "SELECT {column_names} FROM {}",
+                Self::quote_identifier(object_name)
+            ))
+            .map_err(sqlite_error("prepare_query"))?;
+        let mut rows = statement.query([]).map_err(sqlite_error("execute_query"))?;
         let mut row_index = 0_usize;
-        while let Some(row) = rows.next()? {
+        while let Some(row) = rows.next().map_err(sqlite_error("read_rows"))? {
             row_index += 1;
             let mut values = Vec::with_capacity(columns.len());
             for column_index in 0..columns.len() {
-                values.push(match row.get_ref(column_index)? {
-                    ValueRef::Null => ConnectorValue::Null,
-                    ValueRef::Integer(value) => ConnectorValue::Integer(value),
-                    ValueRef::Real(value) => ConnectorValue::Real(value),
-                    ValueRef::Text(value) => {
-                        ConnectorValue::Text(String::from_utf8_lossy(value).into_owned())
-                    }
-                    ValueRef::Blob(value) => ConnectorValue::Blob(value.to_vec()),
-                });
+                values.push(
+                    match row
+                        .get_ref(column_index)
+                        .map_err(sqlite_error("read_rows"))?
+                    {
+                        ValueRef::Null => ConnectorValue::Null,
+                        ValueRef::Integer(value) => ConnectorValue::Integer(value),
+                        ValueRef::Real(value) => ConnectorValue::Real(value),
+                        ValueRef::Text(value) => {
+                            ConnectorValue::Text(String::from_utf8_lossy(value).into_owned())
+                        }
+                        ValueRef::Blob(value) => ConnectorValue::Blob(value.to_vec()),
+                    },
+                );
             }
             visitor(row_index, values)?;
         }
@@ -234,13 +295,19 @@ mod tests {
         let missing_error = SqliteConnector::new(missing.to_str().expect("missing path"))
             .test_connection()
             .expect_err("reject missing path");
-        assert!(matches!(missing_error, AppError::FileIO(_)));
+        assert!(matches!(
+            missing_error.without_data_link_diagnostic(),
+            AppError::FileIO(_)
+        ));
 
         let directory = std::env::temp_dir();
         let directory_error = SqliteConnector::new(directory.to_str().expect("temp path"))
             .test_connection()
             .expect_err("reject directory path");
-        assert!(matches!(directory_error, AppError::FileIO(_)));
+        assert!(matches!(
+            directory_error.without_data_link_diagnostic(),
+            AppError::FileIO(_)
+        ));
     }
 
     #[test]

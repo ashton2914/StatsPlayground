@@ -3,6 +3,7 @@ use std::{io::Write, time::Duration};
 use mysql::{prelude::Queryable, Conn, OptsBuilder, SslOpts};
 
 use crate::connectors::{ConnectorBatch, ConnectorRow, ConnectorValue};
+use crate::diagnostic_log::FailureDetail;
 use crate::error::AppError;
 use crate::models::data_link::{
     AuthenticationType, ConnectionCredentials, ConnectionDefinition, ConnectorKind, DataLinkError,
@@ -318,7 +319,7 @@ impl MySqlConnector {
             .tcp_connect_timeout(Some(timeout))
             .read_timeout(Some(timeout))
             .write_timeout(Some(timeout));
-        Conn::new(options).map_err(Self::driver_error)
+        Conn::new(options).map_err(|error| Self::driver_error_at(error, "connect"))
     }
 
     fn tls_options(
@@ -345,10 +346,13 @@ impl MySqlConnector {
         ) {
             if let Some(pem) = self.definition.tls_root_certificate_pem.as_deref() {
                 Self::validate_root_certificates(pem)?;
-                let storage_error = |_| {
+                let storage_error = |error: std::io::Error| {
                     DataLinkError::new(
                         DataLinkErrorCategory::Storage,
                         "Could not prepare the temporary MySQL CA certificate",
+                    )
+                    .with_diagnostic(
+                        FailureDetail::at("configure_tls", "temporary_ca_file_failed").with_io(&error),
                     )
                 };
                 let mut file = tempfile::Builder::new()
@@ -371,6 +375,7 @@ impl MySqlConnector {
                 DataLinkErrorCategory::Tls,
                 "Invalid MySQL CA certificate; provide PEM certificates only (maximum 256 KiB)",
             )
+            .with_diagnostic(FailureDetail::at("configure_tls", "invalid_ca_certificate"))
         };
         if pem.len() > 256 * 1024 {
             return Err(invalid());
@@ -397,6 +402,35 @@ impl MySqlConnector {
     }
 
     fn driver_error(error: mysql::Error) -> DataLinkError {
+        Self::driver_error_at(error, "execute_query")
+    }
+
+    fn driver_error_at(error: mysql::Error, stage: &'static str) -> DataLinkError {
+        let detail = match &error {
+            mysql::Error::MySqlError(error) => FailureDetail::at(stage, "server_error")
+                .with_sqlstate(&error.state)
+                .with_driver_code(i32::from(error.code)),
+            mysql::Error::IoError(error) => {
+                FailureDetail::at(stage, "transport_error").with_io(error)
+            }
+            mysql::Error::DriverError(mysql::DriverError::ConnectTimeout) => {
+                FailureDetail::at(stage, "connect_timeout")
+            }
+            mysql::Error::DriverError(mysql::DriverError::CouldNotConnect(Some((_, _, kind)))) => {
+                FailureDetail::at(stage, "could_not_connect").with_io_kind(*kind)
+            }
+            mysql::Error::DriverError(mysql::DriverError::TlsNotSupported) => {
+                FailureDetail::at("tls_handshake", "server_does_not_support_tls")
+            }
+            mysql::Error::TlsError(_) => {
+                FailureDetail::at("tls_handshake", "tls_handshake_failed").with_io_source(&error)
+            }
+            mysql::Error::DriverError(mysql::DriverError::Timeout) => {
+                FailureDetail::at(stage, "driver_timeout")
+            }
+            mysql::Error::CodecError(_) => FailureDetail::at(stage, "protocol_error"),
+            _ => FailureDetail::at(stage, "client_error"),
+        };
         let (category, message) = match error {
             mysql::Error::TlsError(_)
             | mysql::Error::DriverError(mysql::DriverError::TlsNotSupported) => (
@@ -425,7 +459,7 @@ impl MySqlConnector {
                 "Could not communicate with the MySQL server",
             ),
         };
-        DataLinkError::new(category, message)
+        DataLinkError::new(category, message).with_diagnostic(detail)
     }
 }
 
@@ -449,6 +483,24 @@ mod tests {
         ConnectionCredentials {
             username: "reader".into(),
             password: "test-only".into(), ..Default::default() }
+    }
+
+    #[test]
+    fn driver_codes_do_not_include_mysql_error_messages() {
+        let server_error = mysql::Error::MySqlError(mysql::MySqlError {
+            state: "42S02".into(),
+            message: "Table name contains private data".into(),
+            code: 1146,
+        });
+        let error = MySqlConnector::driver_error(server_error);
+        let detail = serde_json::to_value(&error.diagnostic).expect("serialize detail");
+        assert_eq!(detail["sqlstate"], "42S02");
+        assert_eq!(detail["driver_code"], 1146);
+        assert!(!detail.to_string().contains("private data"));
+        assert!(serde_json::to_value(&error)
+            .expect("IPC error")
+            .get("diagnostic")
+            .is_none());
     }
 
     #[test]

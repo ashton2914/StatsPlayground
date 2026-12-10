@@ -7,6 +7,7 @@ use postgres_native_tls::MakeTlsConnector;
 
 use super::postgres_query::{bind_parameters, parameter_types, validate_query};
 use crate::connectors::{ConnectorBatch, ConnectorRow, ConnectorValue};
+use crate::diagnostic_log::FailureDetail;
 use crate::error::AppError;
 use crate::models::data_link::{
     AuthenticationType, ConnectionCredentials, ConnectionDefinition, ConnectorKind, DataLinkError,
@@ -562,10 +563,14 @@ impl PostgresConnector {
     }
 
     fn app_error(error: DataLinkError) -> AppError {
-        match error.category {
+        let result = match error.category {
             DataLinkErrorCategory::Cancelled => AppError::Cancelled(error.message),
             DataLinkErrorCategory::Conversion => AppError::InvalidParam(error.message),
-            _ => error.into(),
+            _ => return error.into(),
+        };
+        match error.diagnostic {
+            Some(detail) => result.with_data_link_diagnostic(*detail),
+            None => result,
         }
     }
 
@@ -646,6 +651,10 @@ impl PostgresConnector {
                 DataLinkErrorCategory::Tls,
                 "Could not configure PostgreSQL TLS",
             )
+            .with_diagnostic(FailureDetail::at(
+                "configure_tls",
+                "tls_configuration_failed",
+            ))
         })
     }
 
@@ -717,42 +726,76 @@ impl PostgresConnector {
             return DataLinkError::new(
                 DataLinkErrorCategory::Tls,
                 "PostgreSQL TLS negotiation or certificate verification failed",
+            )
+            .with_diagnostic(
+                FailureDetail::at("tls_handshake", "tls_handshake_failed").with_io_source(error),
             );
         }
-        if let Some(database_error) = error.as_db_error() {
-            let code = database_error.code().code();
+        if let Some(code) = error.code().map(|code| code.code()) {
+            let detail =
+                FailureDetail::at("connect", "server_rejected_connection").with_sqlstate(code);
             if code.starts_with("28") {
                 return DataLinkError::new(
                     DataLinkErrorCategory::Authentication,
                     "PostgreSQL authentication failed",
-                );
+                )
+                .with_diagnostic(detail);
             }
-            return Self::query_error(error);
+            return Self::query_error(error).with_diagnostic(detail);
         }
         DataLinkError::new(
             DataLinkErrorCategory::Network,
             "Could not reach the PostgreSQL server",
         )
+        .with_diagnostic(FailureDetail::at("connect", "transport_error").with_io_source(error))
     }
 
     fn query_error(error: &postgres::Error) -> DataLinkError {
-        match error.as_db_error().map(|error| error.code().code()) {
-            Some("57014") => return DataLinkError::new(DataLinkErrorCategory::Cancelled, "PostgreSQL query was cancelled or exceeded the 30-second statement timeout"),
-            Some("25006") => return Self::query_failure("PostgreSQL query attempted a write in a read-only transaction"),
-            _ => {}
-        }
-        let category = error
-            .as_db_error()
-            .map(|database_error| database_error.code().code())
-            .filter(|code| *code == "42501")
-            .map(|_| DataLinkErrorCategory::Permission)
-            .unwrap_or(DataLinkErrorCategory::Query);
-        let message = if category == DataLinkErrorCategory::Permission {
-            "PostgreSQL permission was denied"
-        } else {
-            "PostgreSQL request failed"
+        let code = error.code().map(|code| code.code());
+        let (category, message, reason) = match code {
+            Some("57014") => (
+                DataLinkErrorCategory::Cancelled,
+                "PostgreSQL query was cancelled or exceeded the 30-second statement timeout",
+                match error.as_db_error().map(|error| error.message()) {
+                    Some("canceling statement due to statement timeout") => "statement_timeout",
+                    Some("canceling statement due to user request") => "query_cancelled_by_request",
+                    _ => "query_cancelled",
+                },
+            ),
+            Some("25006") => (
+                DataLinkErrorCategory::Query,
+                "PostgreSQL query attempted a write in a read-only transaction",
+                "read_only_transaction",
+            ),
+            Some("55P03")
+                if error.as_db_error().is_some_and(|error| {
+                    error.message() == "canceling statement due to lock timeout"
+                }) => (
+                    DataLinkErrorCategory::Query,
+                    "PostgreSQL request failed",
+                    "lock_timeout",
+                ),
+            Some("42501") => (
+                DataLinkErrorCategory::Permission,
+                "PostgreSQL permission was denied",
+                "permission_denied",
+            ),
+            Some(_) => (
+                DataLinkErrorCategory::Query,
+                "PostgreSQL request failed",
+                "server_query_error",
+            ),
+            None => (
+                DataLinkErrorCategory::Query,
+                "PostgreSQL request failed",
+                "client_query_error",
+            ),
         };
-        DataLinkError::new(category, message)
+        let mut diagnostic = FailureDetail::at("execute_query", reason).with_io_source(error);
+        if let Some(code) = code {
+            diagnostic = diagnostic.with_sqlstate(code);
+        }
+        DataLinkError::new(category, message).with_diagnostic(diagnostic)
     }
 
     fn query_failure(message: impl Into<String>) -> DataLinkError {
@@ -767,6 +810,20 @@ impl PostgresConnector {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn streaming_timeout_preserves_diagnostics_and_cancelled_status() {
+        let error = DataLinkError::new(DataLinkErrorCategory::Cancelled, "query timed out")
+            .with_diagnostic(
+                FailureDetail::at("execute_query", "statement_timeout").with_sqlstate("57014"),
+            );
+        let result = PostgresConnector::app_error(error);
+        let AppError::DataLinkDiagnostic { source, detail } = result else {
+            panic!("missing timeout diagnostics");
+        };
+        assert!(matches!(*source, AppError::Cancelled(_)));
+        assert_eq!(serde_json::to_value(detail).expect("timeout detail")["sqlstate"], "57014");
+    }
 
     #[test]
     fn preview_wrapper_preserves_source_limit_and_binds_its_own_limit() {

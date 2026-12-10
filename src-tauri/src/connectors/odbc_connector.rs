@@ -3,6 +3,21 @@ use crate::error::AppError;
 use crate::models::data_link::*;
 use crate::services::odbc_service::{odbc_error, odbc_target_type, qualified_object};
 
+#[cfg(windows)]
+fn odbc_driver_error(
+    error: odbc_api::Error,
+    stage: &'static str,
+    reason: &'static str,
+) -> DataLinkError {
+    let mut detail = crate::diagnostic_log::FailureDetail::at(stage, reason);
+    if let odbc_api::Error::Diagnostics { record, .. } = error {
+        detail = detail
+            .with_sqlstate(record.state.as_str())
+            .with_driver_code(record.native_error);
+    }
+    odbc_error(reason).with_diagnostic(detail)
+}
+
 pub fn text_value(
     source_type: &str,
     value: Option<String>,
@@ -190,7 +205,13 @@ impl OdbcConnector {
         }
         .map_err(|error| {
             let error = if let odbc_api::Error::Diagnostics { record, .. } = error {
-                crate::services::odbc_service::connection_state_error(record.state.as_str())
+                let error =
+                    crate::services::odbc_service::connection_state_error(record.state.as_str());
+                let detail =
+                    crate::diagnostic_log::FailureDetail::at("connect", "odbc_connection_error")
+                        .with_sqlstate(record.state.as_str())
+                        .with_driver_code(record.native_error);
+                error.with_diagnostic(detail)
             } else {
                 odbc_error("connection")
             };
@@ -222,10 +243,13 @@ impl OdbcConnector {
                     (),
                     Some(self.definition.connect_timeout_seconds as usize),
                 )
-                .map_err(|_| odbc_error("metadata"))?
+                .map_err(|error| odbc_driver_error(error, "read_metadata", "metadata"))?
                 .ok_or_else(|| odbc_error("metadata"))?;
             let mut rows = Vec::new();
-            while let Some(mut row) = cursor.next_row().map_err(|_| odbc_error("metadata"))? {
+            while let Some(mut row) = cursor
+                .next_row()
+                .map_err(|error| odbc_driver_error(error, "read_metadata", "metadata"))?
+            {
                 if rows.len() >= 50000 {
                     return Err(odbc_error("metadata"));
                 }
@@ -234,7 +258,7 @@ impl OdbcConnector {
                     let mut text = Vec::new();
                     if !row
                         .get_wide_text(index as u16, &mut text)
-                        .map_err(|_| odbc_error("metadata"))?
+                        .map_err(|error| odbc_driver_error(error, "read_metadata", "metadata"))?
                         || text.len() > 262144
                     {
                         return Err(odbc_error("metadata"));
@@ -323,13 +347,13 @@ impl OdbcConnector {
                     let mut bytes = Vec::new();
                     let present = row
                         .get_binary(index, &mut bytes)
-                        .map_err(|_| odbc_error("conversion"))?;
+                        .map_err(|error| odbc_driver_error(error, "read_value", "conversion"))?;
                     binary_value(present.then_some(bytes))
                 } else {
                     let mut text = Vec::new();
                     if !row
                         .get_wide_text(index, &mut text)
-                        .map_err(|_| odbc_error("conversion"))?
+                        .map_err(|error| odbc_driver_error(error, "read_value", "conversion"))?
                     {
                         return Ok(ConnectorValue::Null);
                     }
@@ -366,10 +390,13 @@ impl OdbcConnector {
                         (),
                         Some(self.definition.connect_timeout_seconds as usize),
                     )
-                    .map_err(|_| odbc_error("query"))?
+                    .map_err(|error| odbc_driver_error(error, "execute_query", "query"))?
                     .ok_or_else(|| odbc_error("query"))?;
                 let mut rows = Vec::new();
-                while let Some(mut row) = cursor.next_row().map_err(|_| odbc_error("query"))? {
+                while let Some(mut row) = cursor
+                    .next_row()
+                    .map_err(|error| odbc_driver_error(error, "execute_query", "query"))?
+                {
                     rows.push(
                         Self::values(&mut row, &columns)?
                             .into_iter()
@@ -450,14 +477,20 @@ impl OdbcConnector {
                         (),
                         Some(self.definition.connect_timeout_seconds as usize),
                     )
-                    .map_err(|_| AppError::DataLinkDatabase(odbc_error("query")))?
+                    .map_err(|error| {
+                        AppError::DataLinkDatabase(odbc_driver_error(
+                            error,
+                            "execute_query",
+                            "query",
+                        ))
+                    })?
                     .ok_or_else(|| AppError::DataLinkDatabase(odbc_error("query")))?;
                 visit_batches(
                     batch_size,
                     &mut || {
                         cursor
                             .next_row()
-                            .map_err(|_| odbc_error("query"))?
+                            .map_err(|error| odbc_driver_error(error, "execute_query", "query"))?
                             .map(|mut row| Self::values(&mut row, &columns))
                             .transpose()
                     },

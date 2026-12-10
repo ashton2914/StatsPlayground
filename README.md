@@ -79,10 +79,16 @@ by default. If you encounter a problem, reproduce it and attach the log to your
 support report. At 5 MiB the app rotates the active log to
 `datalink.previous.log`, keeping one previous file.
 
-Logs stay on your device and contain operation names, connector types, timing,
-results, and error categories. Credentials, connection strings, SQL, file paths,
-and database contents are excluded. To disable logging, launch StatsPlayground
-with the environment variable `STATSPLAYGROUND_LOG=off`.
+Logs stay on your device. Each event includes the app version, connector, operation
+ID, timing, and result. Failed operations also include the failure stage and
+reason, plus SQLSTATE, native driver codes, or operating-system error codes when
+available. For example, PostgreSQL SQLSTATE `28P01` identifies a password rejection,
+while an I/O kind of `ConnectionRefused` indicates the connection was refused
+before authentication. Drivers may report only a generic status for some failures.
+
+Credentials, raw driver messages, connection strings, SQL, file paths, and database
+contents are excluded. To disable logging, launch StatsPlayground with the
+environment variable `STATSPLAYGROUND_LOG=off`.
 
 ## MCP Command Layer (Phase 1)
 

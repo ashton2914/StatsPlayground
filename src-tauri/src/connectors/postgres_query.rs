@@ -8,13 +8,24 @@ use sqlparser::ast::{
 use sqlparser::dialect::PostgreSqlDialect;
 use sqlparser::parser::Parser;
 
+use crate::diagnostic_log::FailureDetail;
 use crate::models::data_link::{
     DataLinkError, DataLinkErrorCategory, PostgresParameterType, PostgresQueryDefinition,
     PostgresQueryParameter,
 };
 
 fn invalid(message: impl Into<String>) -> DataLinkError {
+    let message = message.into();
+    let reason = match message.as_str() {
+        "Invalid PostgreSQL query syntax" => "invalid_sql_syntax",
+        "Exactly one read-only result-producing PostgreSQL query is required" => {
+            "read_only_query_required"
+        }
+        "Unsupported PostgreSQL query version or query size" => "unsupported_query_version_or_size",
+        _ => "invalid_query_or_parameters",
+    };
     DataLinkError::new(DataLinkErrorCategory::Query, message)
+        .with_diagnostic(FailureDetail::at("validate_query", reason))
 }
 
 pub fn validate_query(
