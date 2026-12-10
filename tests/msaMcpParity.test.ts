@@ -12,6 +12,7 @@ type Command=ApplicationCommand<ApplicationCommandRegistry>;
 const definition=createMsaDefinition({name:"Measurement",type:"continuous"});
 definition.study="crossed";definition.roles.part={name:"Part",type:"nominal"};definition.roles.operator={name:"Operator",type:"nominal"};
 const advancedEmp = withMsaMethod(definition, "emp");
+advancedEmp.roles.reference = {name:"Standard",type:"continuous"};
 advancedEmp.settings.empReports = {
   schemaVersion: 1, alpha: 0.05, includeInteractionsInReproducibility: true,
   measurementIncrement: 0.05, lowerTolerance: null, upperTolerance: null,
@@ -31,6 +32,7 @@ const commands:Command[]=[
       section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},
       diagnostics:{connectPoints:false,rawObservations:true,shading:true},
       comparisons:{centerLine:false,limits:true,shading:true,style:"needles"},
+      linearity:{rawObservations:false,fit:true,confidenceCurves:true,overallMeanBias:true,averageBias:false},
     }},
   }}},
 ];
@@ -91,6 +93,6 @@ assert.equal(mcp.requests[2]?.definition.settings.estimator,"auto");
 assert.deepEqual(mcp.requests[2]?.definition.settings.empReports, advancedEmp.settings.empReports);
 assert.equal(mcp.requests[2]?.configRevision,3);
 assert.equal(mcp.documents()[0]?.configRevision,3,"EMP method updates advance the statistical revision");
-assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},diagnostics:{connectPoints:false,rawObservations:true,shading:true},comparisons:{centerLine:false,limits:true,shading:true,style:"needles"}});
+assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},diagnostics:{connectPoints:false,rawObservations:true,shading:true},comparisons:{centerLine:false,limits:true,shading:true,style:"needles"},linearity:{rawObservations:false,fit:true,confidenceCurves:true,overallMeanBias:true,averageBias:false}});
 await lease.dispose();await ui.runtime.shutdown();await mcp.runtime.shutdown();
 console.log("MSA UI/MCP broker create-update-run results and persisted-document parity passed");

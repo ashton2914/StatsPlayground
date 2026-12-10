@@ -21,6 +21,39 @@ export interface MsaEmpComparisonDisplay {
   style?: "points" | "needles" | "connected";
 }
 
+export interface MsaLinearityDisplay {
+  rawObservations?: boolean;
+  fit?: boolean;
+  confidenceCurves?: boolean;
+  overallMeanBias?: boolean;
+  averageBias?: boolean;
+}
+
+export interface MsaBiasTest {
+  reference: number | null;
+  observations: number;
+  bias: number;
+  standardError: number | null;
+  degreesOfFreedom: number;
+  tRatio: number | null;
+  lower: number | null;
+  upper: number | null;
+  pValue: number | null;
+}
+
+export interface MsaLinearityReport {
+  confidenceLevel: number;
+  observations: number;
+  exclusions: MsaResponse["exclusions"];
+  statistics: MsaResponse["metrics"];
+  anova: { source: string; degreesOfFreedom: number; sumSquares: number; meanSquare: number | null; fRatio: number | null; pValue: number | null }[];
+  overallBias: MsaBiasTest | null;
+  averageBias: MsaBiasTest[];
+  points: MsaResponse["points"];
+  warnings: string[];
+  unavailableReason: string | null;
+}
+
 export interface MsaEmpComparison {
   factor: "operator";
   method: "mean" | "range" | "variance";
@@ -65,4 +98,5 @@ export interface MsaEmpReports {
   aiagGaugeRr: MsaEmpGrrReport;
   effectiveResolution: MsaEmpResolutionReport;
   comparisons: { bias: MsaEmpComparison; testRetest: MsaEmpComparison };
+  linearity: MsaLinearityReport;
 }

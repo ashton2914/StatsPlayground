@@ -106,6 +106,86 @@ fn emp_options(request: &MsaRequest, include_interactions: bool) -> MsaRequest {
 }
 
 #[test]
+fn msa_emp_optional_standard_does_not_change_core_fit() {
+    let state = crate::state::AppState::new().unwrap();
+    let mut req = emp_request();
+    {
+        let db = state.db.lock().unwrap();
+        db.create_empty_table(&req.dataset_id, "Optional Standard", &["y".into(), "part".into(), "op".into(), "standard".into()],
+            &["DOUBLE".into(), "VARCHAR".into(), "VARCHAR".into(), "DOUBLE".into()]).unwrap();
+        let table = DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(&req.dataset_id));
+        let sql = format!("INSERT INTO {table} (_row_id,y,part,op,standard) VALUES ($1,$2,$3,$4,$5)");
+        for (i, r) in emp_component_fixture().iter().enumerate() {
+            let standard = match i { 0 => None, 1 => Some(f64::NAN), _ => Some(if r.part == "p" { 0.0 } else { 10.0 }) };
+            db.conn().execute(&sql, duckdb::params![i as i64 + 1, r.y, &r.part, &r.operator, standard]).unwrap();
+        }
+    }
+    let service = MsaService::new(&state);
+    let baseline = serde_json::to_value(service.run(req.clone()).unwrap()).unwrap();
+    req.definition.roles.reference = Some(field("standard", true));
+    for policy in ["exclude", "error"] {
+        req.definition.settings.missing_policy = policy.into();
+        let result = service.run(req.clone()).expect("Optional Standard cannot reject core EMP rows");
+        let value = serde_json::to_value(result).unwrap();
+        for key in ["observations", "components", "metrics", "exclusions", "emp", "charts"] {
+            assert_eq!(value[key], baseline[key], "Standard must not alter core {key}");
+        }
+        let report = &value["empReports"]["linearity"];
+        assert_eq!(report["observations"], 6);
+        assert_eq!(report["exclusions"].as_array().unwrap().len(), 2);
+        assert_eq!(report["exclusions"][0]["reason"], "missing");
+        assert_eq!(report["exclusions"][1]["reason"], "nonFinite");
+    }
+    let mut rows = emp_component_fixture();
+    for r in &mut rows { r.standard = Some(0.0); }
+    let result = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    assert_eq!(result["empReports"]["linearity"]["unavailableReason"], "constantStandards");
+    for r in &mut rows { r.standard = None; }
+    rows[0].standard = Some(0.0);
+    rows[1].standard = Some(1.0);
+    let result = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    assert_eq!(result["observations"], rows.len());
+    assert_eq!(result["empReports"]["linearity"]["unavailableReason"], "insufficientPairs");
+    req.definition.roles.reference.as_mut().unwrap().field_type = "nominal".into();
+    assert!(compute(&req, &rows).is_err(), "EMP Standard remains numeric");
+}
+
+#[test]
+fn msa_emp_linearity_known_ols_and_anova() {
+    let mut req = emp_request();
+    req.definition.roles.reference = Some(field("standard", true));
+    let mut rows = vec![];
+    for op in ["a", "b"] {
+        for x in [0.0, 10.0, 20.0] {
+            for noise in [-1.0, 0.0, 1.0] {
+                let mut r = row(x + 2.0 + 0.1*x + noise, &x.to_string(), op, rows.len()+1);
+                r.standard = Some(x); rows.push(r);
+            }
+        }
+    }
+    let json = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    let report = &json["empReports"]["linearity"];
+    let statistic = |code: &str| report["statistics"].as_array().expect("Integrated OLS statistics")
+        .iter().find(|r| r["code"] == code).unwrap()["value"].as_f64().unwrap();
+    near(statistic("slope"), 0.1, 1e-12);
+    near(statistic("intercept"), 2.0, 1e-12);
+    near(statistic("linearity"), 3.0, 1e-12);
+    near(report["anova"][0]["sumSquares"].as_f64().unwrap(), 12.0, 1e-10);
+    near(report["anova"][1]["sumSquares"].as_f64().unwrap(), 12.0, 1e-10);
+    near(report["anova"][0]["fRatio"].as_f64().unwrap(), 16.0, 1e-10);
+    near(report["anova"][0]["fRatio"].as_f64().unwrap(), statistic("slopeTRatio").powi(2), 1e-10);
+    near(report["overallBias"]["bias"].as_f64().unwrap(), 3.0, 1e-12);
+    assert!(report["overallBias"]["pValue"].as_f64().unwrap() < 0.001);
+    assert_eq!(report["averageBias"].as_array().unwrap().len(), 3);
+    assert!(report["points"].as_array().unwrap().iter().all(|p| p["lower"].as_f64().unwrap() < p["fitted"].as_f64().unwrap()
+        && p["upper"].as_f64().unwrap() > p["fitted"].as_f64().unwrap()));
+    req.definition.settings.historical_sigma = None;
+    let json = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    let statistic = json["empReports"]["linearity"]["statistics"].as_array().unwrap().iter().find(|r| r["code"] == "linearity").unwrap();
+    assert!(statistic["value"].is_null());
+}
+
+#[test]
 fn msa_emp_anom_two_groups_matches_t_reference() {
     let out = compute(&emp_request(), &emp_component_fixture()).unwrap();
     let json = serde_json::to_value(out).unwrap();
@@ -1190,6 +1270,23 @@ fn msa_nested_destructive_known_mean_squares() {
     near(reml.components[0].variance, 292.0 / 6.0, 1e-4);
     near(reml.components[1].variance, 3.75, 1e-4);
 }
+#[test]
+fn msa_linearity_preserves_scaled_exact_fit() {
+    let mut req = request(MsaStudy::LinearityBias, MsaModel::Main);
+    req.definition.roles.reference = Some(field("standard", true));
+    req.definition.settings.historical_sigma = None;
+    let unit = 2.0_f64.powi(-400);
+    let slope = 2.0_f64.powi(800);
+    let rows = [1.0, 2.0, 3.0].into_iter().enumerate().map(|(i, x)| {
+        let standard = x*unit;
+        let mut r = row(slope*standard, "", "", i+1);
+        r.standard = Some(standard); r
+    }).collect::<Vec<_>>();
+    let result = compute(&req, &rows).expect("A finite scaled exact fit must remain available");
+    near(value(&result, "slope") / slope, 1.0, 1e-12);
+    assert!(result.points.iter().all(|p| p.fitted.is_some_and(f64::is_finite)));
+}
+
 #[test]
 fn msa_linearity_known_ols_reference_fixture() {
     let mut req = request(MsaStudy::LinearityBias, MsaModel::Main);

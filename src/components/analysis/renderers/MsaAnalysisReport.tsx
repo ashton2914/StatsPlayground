@@ -10,6 +10,7 @@ import { MsaChart } from "./MsaChart";
 import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
 import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
 import { MsaEmpComparisons } from "./MsaEmpComparisons";
+import { MsaEmpLinearityReport } from "./MsaEmpLinearityReport";
 import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
 
 export function MsaAnalysisReport({ state, datasetMissing, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange }: {
@@ -67,6 +68,11 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
           display={preferences?.comparisons} disabled={preferenceSaveStatus === "saving"}
           onDisplayChange={onPreferencesChange ? (patch) => onPreferencesChange({
             ...preferences, comparisons: { ...preferences?.comparisons, ...patch },
+          }) : undefined} />}
+        {result.empReports.linearity && <MsaEmpLinearityReport report={result.empReports.linearity} format={format}
+          display={preferences?.linearity} disabled={preferenceSaveStatus === "saving"}
+          onDisplayChange={onPreferencesChange ? (patch) => onPreferencesChange({
+            ...preferences, linearity: { ...preferences?.linearity, ...patch },
           }) : undefined} />}
       </>}
       <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}

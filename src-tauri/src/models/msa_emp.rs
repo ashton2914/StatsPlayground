@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::msa::{MsaComponent, MsaMetric};
+use super::msa::{MsaComponent, MsaExclusion, MsaMetric, MsaPoint};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -73,6 +73,47 @@ pub struct MsaEmpReports {
     pub aiag_gauge_rr: MsaEmpGrrReport,
     pub effective_resolution: MsaEmpResolutionReport,
     pub comparisons: MsaEmpComparisons,
+    pub linearity: MsaLinearityReport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaBiasTest {
+    pub reference: Option<f64>,
+    pub observations: usize,
+    pub bias: f64,
+    pub standard_error: Option<f64>,
+    pub degrees_of_freedom: usize,
+    pub t_ratio: Option<f64>,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
+    pub p_value: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaLinearityAnovaRow {
+    pub source: String,
+    pub degrees_of_freedom: usize,
+    pub sum_squares: f64,
+    pub mean_square: Option<f64>,
+    pub f_ratio: Option<f64>,
+    pub p_value: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaLinearityReport {
+    pub confidence_level: f64,
+    pub observations: usize,
+    pub exclusions: Vec<MsaExclusion>,
+    pub statistics: Vec<MsaMetric>,
+    pub anova: Vec<MsaLinearityAnovaRow>,
+    pub overall_bias: Option<MsaBiasTest>,
+    pub average_bias: Vec<MsaBiasTest>,
+    pub points: Vec<MsaPoint>,
+    pub warnings: Vec<String>,
+    pub unavailable_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

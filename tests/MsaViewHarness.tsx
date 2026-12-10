@@ -48,6 +48,21 @@ function empReportFixture(): MsaEmpReports {
           {level:"B",value:1.2,lower:0.3,upper:2,decision:"within"},
         ] },
     },
+    linearity: {
+        confidenceLevel:0.95, observations:18, unavailableReason:null,
+        exclusions:[{rowId:"19",reason:"missing"}], warnings:["linearityRequiresIndependentRepeatedStandards"],
+        statistics:[{code:"slope",value:0.1,unavailableReason:null},{code:"intercept",value:2,unavailableReason:null}],
+        anova:[
+          {source:"regression",degreesOfFreedom:1,sumSquares:12,meanSquare:12,fRatio:16,pValue:0.001},
+          {source:"error",degreesOfFreedom:16,sumSquares:12,meanSquare:0.75,fRatio:null,pValue:null},
+          {source:"total",degreesOfFreedom:17,sumSquares:24,meanSquare:null,fRatio:null,pValue:null},
+        ],
+        overallBias:{reference:null,observations:18,bias:3,standardError:0.28,degreesOfFreedom:17,tRatio:10.7,lower:2.4,upper:3.6,pValue:0.00001},
+        averageBias:[0,10,20].map((x)=>({reference:x,observations:6,bias:2+0.1*x,standardError:0.365,degreesOfFreedom:5,tRatio:(2+0.1*x)/0.365,lower:1+0.1*x,upper:3+0.1*x,pValue:0.001})),
+        points:[0,10,20].flatMap((x)=>[-1,0,1,-1,0,1].map((noise,i)=>({
+          rowId:`${x}-${i}`,x,y:2+0.1*x+noise,group:"",fitted:2+0.1*x,lower:1.3+0.1*x,upper:2.7+0.1*x,
+        }))),
+    },
   };
 }
 
@@ -142,7 +157,7 @@ export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, met
   const [submittedDefinition,setSubmittedDefinition]=useState("");
   const [submittedLauncher,setSubmittedLauncher]=useState("");
   useEffect(() => { document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale); }, [locale,dark]);
-  dataService.getColumns=async()=>[["Measurement","DOUBLE"],["Part","VARCHAR"],["Operator","VARCHAR"],...(includeThird ? [["Third","VARCHAR"] as [string,string]] : [])];
+  dataService.getColumns=async()=>[["Measurement","DOUBLE"],["Standard","DOUBLE"],["Part","VARCHAR"],["Operator","VARCHAR"],...(includeThird ? [["Third","VARCHAR"] as [string,string]] : [])];
   dataService.getColumnDisplayProps=async()=>[];
   let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
   definition.roles.part={name:"Part",type:"nominal"};definition.roles.operator={name:"Operator",type:"nominal"};

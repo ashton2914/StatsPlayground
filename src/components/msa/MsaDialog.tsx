@@ -185,7 +185,8 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
             {roleSelect("response", definition.study !== "attribute")}
             {(gauge || definition.study === "attribute") && <>{roleSelect("part", false)}{roleSelect("operator", false)}</>}
             {gauge && !other && roleSelect("third", false)}
-            {["linearityBias", "attribute"].includes(definition.study) && roleSelect("reference", definition.study === "linearityBias")}
+            {(method === "emp" || ["linearityBias", "attribute"].includes(definition.study))
+              && roleSelect("reference", method === "emp" || definition.study === "linearityBias")}
             {definition.study === "stability" && roleSelect("order", true)}
             {definition.study === "typeI" && <>{number("referenceValue", true)}{number("tolerancePortion")}</>}
           </div>

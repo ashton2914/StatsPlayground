@@ -6132,6 +6132,10 @@ fn validate_msa_analysis_presentation(presentation: &Map<String, Value>, context
                 "section" => value.as_str().is_some_and(|s| matches!(s, "overview" | "pattern" | "diagnostics")),
                 "percentage" => value.as_str().is_some_and(|s| matches!(s, "contributionPercent" | "studyPercent")),
                 "facet" | "operator" => value.as_str().is_some(),
+                "linearity" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
+                    matches!(name.as_str(), "rawObservations" | "fit" | "confidenceCurves" | "overallMeanBias" | "averageBias")
+                        && flag.is_boolean()
+                )),
                 "comparisons" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
                     match name.as_str() {
                         "centerLine" | "limits" | "shading" => flag.is_boolean(),
@@ -10885,6 +10889,18 @@ mod tests {
     }
 
     #[test]
+    fn msa_emp_linearity_preferences_validate_strictly() {
+        let mut presentation = json!({"schemaVersion":1,"layout":"msa-v1","charts":{"linearity":{
+            "rawObservations":true,"fit":true,"confidenceCurves":true,"overallMeanBias":false,"averageBias":true
+        }}});
+        validate_msa_analysis_presentation(presentation.as_object().unwrap(), "EMP linearity").unwrap();
+        for bad in [json!({"fit":1}),json!({"confidenceCurves":null}),json!({"inventedFlag":true}),json!(null)] {
+            presentation["charts"]["linearity"] = bad;
+            assert!(validate_msa_analysis_presentation(presentation.as_object().unwrap(), "invalid EMP linearity").is_err());
+        }
+    }
+
+    #[test]
     fn msa_emp_anom_preferences_validate_strictly() {
         let mut presentation = json!({"schemaVersion":1,"layout":"msa-v1","charts":{"comparisons":{
             "centerLine":true,"limits":false,"shading":true,"style":"needles"
@@ -10936,6 +10952,10 @@ mod tests {
             });
             emp["presentation"]["charts"]["comparisons"] = json!({
                 "centerLine":true,"limits":true,"shading":true,"style":"needles"
+            });
+            emp["definition"]["roles"]["reference"] = json!({"name":"Standard","type":"continuous"});
+            emp["presentation"]["charts"]["linearity"] = json!({
+                "rawObservations":false,"fit":true,"confidenceCurves":true,"overallMeanBias":true,"averageBias":false
             });
             validate_analysis_value(&emp,"EMP fixture").unwrap();
             let bundle=super::build_bundle_with_workflows(

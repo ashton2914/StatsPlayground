@@ -39,6 +39,7 @@ export interface MsaDefinition {
 }
 export interface MsaChartPreferences {
   comparisons?: import("./msaEmp").MsaEmpComparisonDisplay;
+  linearity?: import("./msaEmp").MsaLinearityDisplay;
   diagnostics?: MsaDiagnosticDisplayOptions;
   emp?: MsaEmpDisplayPreferences;
   section?: "overview" | "pattern" | "diagnostics";
@@ -172,7 +173,7 @@ export function withMsaMethod(definition: MsaDefinition, method: MsaMethod): Msa
       part: typeI ? null : definition.roles.part,
       operator: typeI ? null : definition.roles.operator,
       third: typeI ? null : definition.roles.third,
-      reference: null,
+      reference: method === "emp" && definition.roles.reference?.type === "continuous" ? definition.roles.reference : null,
       order: null,
     },
     settings,

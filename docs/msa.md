@@ -242,6 +242,34 @@ replicated-range limits. Published range/variance tables can be conservative;
 these numerically joint-calibrated limits are not claimed to reproduce their
 rounded values or another platform's defaults exactly.
 
+### Integrated EMP Linearity and Bias
+
+Assign an optional numeric **Known reference / standard** role in an EMP study.
+The auxiliary report reuses the standalone OLS implementation, regressing
+`measurement - Standard` on Standard. It includes coefficient estimates,
+confidence intervals and tests, regression ANOVA, overall bias, per-Standard
+bias tests, raw observations, a fitted line and mean-response confidence curves.
+Linearity over the historical process span is available only when historical
+sigma is configured; it is not inferred from the observed Standard span.
+
+Missing or nonfinite optional Standards exclude only those pairs from this
+report, even when the main missing policy is **Error**. They never remove an
+otherwise valid measurement from the core EMP fit, its observation count,
+charts, components or exclusions. The auxiliary retained count and excluded
+row IDs/reasons are reported separately. Fewer than three complete pairs or
+constant Standards produce an explicit unavailable report, not a fallback fit.
+Standard column type and identity are still validated.
+
+Inference assumes independent normal errors with constant variance.
+Mean-response curves are not prediction intervals; per-Standard tests are
+individual, not multiplicity-adjusted. Zero error variation leaves undefined
+test statistics unavailable rather than inventing infinite values.
+`presentation.charts.linearity` stores five independent display switches:
+`rawObservations`, `fit`, `confidenceCurves`, `overallMeanBias`, `averageBias`.
+All default on except `overallMeanBias`; changing them does not rerun or revise
+the statistical definition. EMP model/dispersion edits retain Standard, while
+switching to an incompatible method clears it. Older projects need no new key.
+
 ### EMP chart display
 
 EMP Average/Range/Standard Deviation display controls are stored under

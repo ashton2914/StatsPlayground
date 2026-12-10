@@ -86,6 +86,16 @@ Calibration supports 2–12 operators, alpha .001–.2 and, for ranges, at most
 32 cells and 50 repeats per cell. Exact two-group t/F limits do not use those
 calibration bounds. `charts.comparisons` controls `centerLine`, `limits`,
 `shading` and `style:"points"|"needles"|"connected"` without changing statistics.
+For integrated EMP Linearity/Bias, assign numeric `roles.reference` to Standard.
+`empReports.linearity` contains complete-pair counts, separate exclusions,
+OLS coefficients/tests, regression ANOVA, overall/per-Standard bias and plot
+points. Missing/nonfinite optional Standards never change the core EMP sample,
+including with the Error missing policy. Constant Standards or fewer than
+three complete pairs are explicitly unavailable. Historical-span linearity
+still requires historical sigma. Mean-response confidence curves are not
+prediction intervals, and per-Standard tests are not multiplicity-adjusted.
+`charts.linearity` stores `rawObservations`, `fit`, `confidenceCurves`,
+`overallMeanBias`, `averageBias`; all default on except `overallMeanBias`.
 EMP chart display preferences under `presentation.charts.diagnostics` are
 `centerLine`, `connectPoints`, `limits`, `limitLabels`, `shading`, `separators`
 and `rawObservations`. They do not change statistical inputs. Raw observations

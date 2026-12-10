@@ -194,6 +194,17 @@
         "zeroDispersion":"Độ phân tán trong ô bằng không; không có giới hạn quyết định độ phân tán.",
         "calibrationScope":"Hiệu chuẩn đồng thời hỗ trợ 2–12 người đo, alpha 0,001–0,2; so sánh khoảng biến thiên còn cần tối đa 32 ô và 50 lần lặp mỗi ô. Giới hạn t/F chính xác cho hai nhóm không dùng các giới hạn hiệu chuẩn này."}
     },
+    "empLinearity": {
+      "title":"Độ tuyến tính và độ chệch EMP","completePairs":"Cặp giá trị chuẩn đầy đủ: {{count}}","excludedPairs":"Loại khỏi báo cáo phụ: {{count}}",
+      "scope":"Cột chuẩn là tùy chọn. Báo cáo này chỉ dùng các cặp phép đo/chuẩn đầy đủ; không thay đổi số quan sát hoặc loại trừ của EMP chính. Độ chệch bằng phép đo trừ chuẩn.",
+      "rawObservations":"Quan sát gốc tuyến tính","fit":"Đường độ chệch khớp","confidenceCurves":"Đường tin cậy đáp ứng trung bình","overallMeanBias":"Độ chệch trung bình chung","averageBias":"Độ chệch trung bình tại từng chuẩn",
+      "plot":"Độ chệch theo chuẩn","coefficients":"Ước lượng và kiểm định tuyến tính","anova":"ANOVA hồi quy","biasTests":"Kiểm định độ chệch chung và từng chuẩn",
+      "degreesOfFreedom":"Bậc tự do","sumSquares":"Tổng bình phương","meanSquare":"Trung bình bình phương","fRatio":"Tỷ số F","pValue":"Giá trị p",
+      "regression":"Hồi quy","error":"Sai số","total":"Tổng","overall":"Chung","observations":"Số cặp","bias":"Độ chệch","standardError":"Sai số chuẩn","tRatio":"Tỷ số t tuyệt đối",
+      "lower":"Giới hạn tin cậy dưới","upper":"Giới hạn tin cậy trên","exclusions":"Các dòng chuẩn bị loại khỏi báo cáo phụ","slopeTRatio":"Tỷ số t tuyệt đối của độ dốc","interceptTRatio":"Tỷ số t tuyệt đối của hệ số chặn",
+      "testScope":"Khoảng và kiểm định t/F giả định sai số độc lập, chuẩn và phương sai không đổi. Đường tin cậy trung bình không phải khoảng dự đoán. Kiểm định từng chuẩn không điều chỉnh đa kiểm định. Dấu gạch chỉ kiểm định không xác định hoặc thiếu sigma lịch sử; phương sai sai số bằng không không tạo thống kê vô hạn.",
+      "reasons":{"standardRequired":"Gán cột chuẩn dạng số tùy chọn để thêm báo cáo tuyến tính/độ chệch.","insufficientPairs":"Cần ít nhất ba cặp phép đo/chuẩn đầy đủ.","constantStandards":"Cần ít nhất hai giá trị chuẩn khác nhau."}
+    },
     "diagnosticDisplay": {
       "title":"Hiển thị biểu đồ","centerLine":"Đường tâm","connectPoints":"Nối các điểm",
       "limits":"Giới hạn kiểm soát","limitLabels":"Nhãn giới hạn","shading":"Tô vùng giới hạn",

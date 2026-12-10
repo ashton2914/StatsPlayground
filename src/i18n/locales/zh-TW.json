@@ -194,6 +194,17 @@
         "zeroDispersion":"單元內離散程度為零，無法計算離散程度決策界限。",
         "calibrationScope":"聯合校準支援 2–12 名操作員及 0.001–0.2 的顯著水準；全距比較還需要最多 32 個單元且每單元最多 50 次重複。精確的兩組 t/F 決策界限不受這些校準範圍限制。"}
     },
+    "empLinearity": {
+      "title":"EMP 線性與偏倚","completePairs":"完整標準值配對：{{count}}","excludedPairs":"輔助報告排除數：{{count}}",
+      "scope":"標準值為選用項。本報告僅使用量測值與標準值的完整配對，不改變 EMP 主分析的觀測數或排除記錄。偏倚為量測值減標準值。",
+      "rawObservations":"線性原始觀測","fit":"偏倚擬合線","confidenceCurves":"平均反應信賴曲線","overallMeanBias":"整體平均偏倚","averageBias":"各標準值的平均偏倚",
+      "plot":"偏倚與標準值","coefficients":"線性估計與檢定","anova":"迴歸變異數分析","biasTests":"整體及各標準值偏倚檢定",
+      "degreesOfFreedom":"自由度","sumSquares":"平方和","meanSquare":"均方","fRatio":"F 比","pValue":"p 值",
+      "regression":"迴歸","error":"誤差","total":"總計","overall":"整體","observations":"配對數","bias":"偏倚","standardError":"標準誤","tRatio":"絕對 t 比",
+      "lower":"信賴下限","upper":"信賴上限","exclusions":"輔助報告排除的標準值列","slopeTRatio":"斜率絕對 t 比","interceptTRatio":"截距絕對 t 比",
+      "testScope":"區間及 t/F 檢定假設誤差獨立、常態且變異數固定。平均反應信賴曲線不是預測區間。各標準值的檢定未進行多重比較調整。短橫線表示檢定未定義或缺少歷史 sigma；零誤差變異不會產生無窮大統計量。",
+      "reasons":{"standardRequired":"指定選用的數值標準值欄以新增線性/偏倚報告。","insufficientPairs":"至少需要三個完整的量測值/標準值配對。","constantStandards":"至少需要兩個不同的標準值。"}
+    },
     "diagnosticDisplay": {
       "title":"圖表顯示","centerLine":"中心線","connectPoints":"連接點",
       "limits":"管制界限","limitLabels":"管制界限標籤","shading":"管制界限陰影",

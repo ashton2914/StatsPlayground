@@ -1,6 +1,30 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("EMP linearity shows auxiliary samples, ANOVA and persists plot controls", async ({ mount, page }) => {
+  await page.setViewportSize({width:460,height:1000});
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);
+  await component.getByRole("button",{name:"EMP Linearity and Bias",exact:true}).click();
+  await expect(component.getByText("Complete Standard pairs: 18",{exact:true})).toBeVisible();
+  await expect(component.getByText("Auxiliary exclusions: 1",{exact:true})).toBeVisible();
+  await expect(component.getByRole("rowheader",{name:"Regression",exact:true})).toBeVisible();
+  await component.getByRole("checkbox",{name:"Linearity raw observations",exact:true}).uncheck();
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"rawObservations":false');
+  await component.getByRole("checkbox",{name:"Overall mean bias",exact:true}).check();
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"overallMeanBias":true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("EMP optional Standard survives model and dispersion edits", async ({ mount }) => {
+  const component = await mount(<MsaGaugeDialogHarness legacy={false} method="emp" />);
+  await component.getByRole("combobox",{name:"Known reference / standard",exact:true}).selectOption("Standard");
+  await component.getByRole("combobox",{name:"Model Type",exact:true}).selectOption("main");
+  await expect(component.getByRole("combobox",{name:"Known reference / standard",exact:true})).toHaveValue("Standard");
+  await component.getByRole("combobox",{name:"Chart Dispersion Type",exact:true}).selectOption("standardDeviation");
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  expect(JSON.parse(await component.getByLabel("Submitted definition").innerText()).roles.reference.name).toBe("Standard");
+});
+
 test("EMP formal comparisons show decisions and preserve display choices", async ({ mount, page }) => {
   await page.setViewportSize({ width: 460, height: 1000 });
   const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);

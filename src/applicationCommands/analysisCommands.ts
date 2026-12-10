@@ -929,6 +929,10 @@ export const analysisCommandSchemas = (() => {
     schemaVersion:{type:"number",const:1},layout:{type:"string",const:"msa-v1"},
     launcher:enumSchema(["msa","variabilityGauge"]),
     charts:objectSchema({properties:{
+      linearity: objectSchema({ properties: {
+        rawObservations:booleanSchema(),fit:booleanSchema(),confidenceCurves:booleanSchema(),
+        overallMeanBias:booleanSchema(),averageBias:booleanSchema(),
+      }, additionalProperties:false }),
       comparisons: objectSchema({ properties: {
         centerLine:booleanSchema(),limits:booleanSchema(),shading:booleanSchema(),
         style:enumSchema(["points","needles","connected"]),

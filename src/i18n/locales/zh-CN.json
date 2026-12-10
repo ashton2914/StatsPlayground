@@ -194,6 +194,17 @@
         "zeroDispersion":"单元内离散程度为零，无法计算离散程度决策限。",
         "calibrationScope":"联合校准支持 2–12 名操作员及 0.001–0.2 的显著性水平；极差比较还要求最多 32 个单元且每单元最多 50 次重复。精确的两组 t/F 决策限不受这些校准范围限制。"}
     },
+    "empLinearity": {
+      "title":"EMP 线性与偏倚","completePairs":"完整标准值配对：{{count}}","excludedPairs":"辅助报告排除数：{{count}}",
+      "scope":"标准值为可选项。本报告仅使用测量值与标准值的完整配对，不改变 EMP 主分析的观测数或排除记录。偏倚为测量值减标准值。",
+      "rawObservations":"线性原始观测","fit":"偏倚拟合线","confidenceCurves":"均值响应置信曲线","overallMeanBias":"总体平均偏倚","averageBias":"各标准值的平均偏倚",
+      "plot":"偏倚与标准值","coefficients":"线性估计与检验","anova":"回归方差分析","biasTests":"总体及各标准值偏倚检验",
+      "degreesOfFreedom":"自由度","sumSquares":"平方和","meanSquare":"均方","fRatio":"F 比","pValue":"p 值",
+      "regression":"回归","error":"误差","total":"总计","overall":"总体","observations":"配对数","bias":"偏倚","standardError":"标准误","tRatio":"绝对 t 比",
+      "lower":"置信下限","upper":"置信上限","exclusions":"辅助报告排除的标准值行","slopeTRatio":"斜率绝对 t 比","interceptTRatio":"截距绝对 t 比",
+      "testScope":"区间及 t/F 检验假设误差独立、正态且方差恒定。均值置信曲线不是预测区间。各标准值的检验未进行多重比较调整。短横线表示检验未定义或缺少历史 sigma；零误差变异不会生成无穷大统计量。",
+      "reasons":{"standardRequired":"指定可选的数值标准值列以添加线性/偏倚报告。","insufficientPairs":"至少需要三个完整的测量值/标准值配对。","constantStandards":"至少需要两个不同的标准值。"}
+    },
     "diagnosticDisplay": {
       "title":"图表显示","centerLine":"中心线","connectPoints":"连接点",
       "limits":"控制限","limitLabels":"控制限标签","shading":"控制限阴影",

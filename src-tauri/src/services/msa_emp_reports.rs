@@ -292,6 +292,9 @@ pub(super) fn compute(
         comparisons: super::emp_comparisons::compute(
             definition, rows, &basis, definition.settings.emp_reports.as_ref().map_or(0.05, |settings| settings.alpha),
         )?,
+        linearity: if definition.roles.reference.is_some() {
+            super::linearity::compute(rows, &definition.settings)?
+        } else { super::linearity::unavailable(&definition.settings, "standardRequired") },
     })
 }
 

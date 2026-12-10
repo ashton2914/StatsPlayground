@@ -73,7 +73,8 @@
           "schemaVersion":1,"layout":"msa-v1",
           "charts":{
             "emp":{"aiagLabels":true,"discriminationRatio":true},
-            "comparisons":{"centerLine":true,"limits":true,"shading":true,"style":"points"}
+            "comparisons":{"centerLine":true,"limits":true,"shading":true,"style":"points"},
+            "linearity":{"rawObservations":true,"fit":true,"confidenceCurves":true,"overallMeanBias":false,"averageBias":true}
           }
         }
       }

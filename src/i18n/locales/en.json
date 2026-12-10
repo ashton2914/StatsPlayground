@@ -194,6 +194,17 @@
         "zeroDispersion":"Within-cell dispersion is zero; dispersion decision limits are unavailable.",
         "calibrationScope":"Joint calibration supports 2–12 operators and alpha 0.001–0.2; range comparisons also require at most 32 cells and 50 repeats per cell. Exact two-group t/F limits do not use these calibration bounds."}
     },
+    "empLinearity": {
+      "title":"EMP Linearity and Bias","completePairs":"Complete Standard pairs: {{count}}","excludedPairs":"Auxiliary exclusions: {{count}}",
+      "scope":"Standard is optional. Only complete measurement/Standard pairs enter this report; core EMP observations and exclusions are unchanged. Bias is measurement minus Standard.",
+      "rawObservations":"Linearity raw observations","fit":"Fitted bias line","confidenceCurves":"Mean-response confidence curves","overallMeanBias":"Overall mean bias","averageBias":"Mean bias at each Standard",
+      "plot":"Bias versus Standard","coefficients":"Linearity estimates and tests","anova":"Regression ANOVA","biasTests":"Overall and per-Standard bias tests",
+      "degreesOfFreedom":"DF","sumSquares":"Sum of squares","meanSquare":"Mean square","fRatio":"F ratio","pValue":"p-value",
+      "regression":"Regression","error":"Error","total":"Total","overall":"Overall","observations":"Pairs","bias":"Bias","standardError":"Standard error","tRatio":"Absolute t ratio",
+      "lower":"Lower confidence limit","upper":"Upper confidence limit","exclusions":"Auxiliary excluded Standard rows","slopeTRatio":"Slope absolute t ratio","interceptTRatio":"Intercept absolute t ratio",
+      "testScope":"Intervals and t/F tests assume independent normal errors with constant variance. Mean-response curves are not prediction intervals. Per-Standard tests are individual, not multiplicity-adjusted. A dash indicates an undefined test or missing historical sigma; zero error variation does not create an infinite test statistic.",
+      "reasons":{"standardRequired":"Assign an optional numeric Standard column to add Linearity/Bias.","insufficientPairs":"At least three complete measurement/Standard pairs are required.","constantStandards":"At least two distinct Standard values are required."}
+    },
     "diagnosticDisplay": {
       "title":"Chart display","centerLine":"Center line","connectPoints":"Connect points",
       "limits":"Control limits","limitLabels":"Limit labels","shading":"Limit shading",

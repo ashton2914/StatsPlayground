@@ -1,6 +1,6 @@
-import type { EChartsOption, SeriesOption } from "echarts";
+import type { EChartsOption, LineSeriesOption, ScatterSeriesOption, SeriesOption } from "echarts";
 import { MSA_DIAGNOSTIC_DEFAULTS, type MsaChartLimits, type MsaChartSubgroup, type MsaDiagnosticDisplayOptions, type MsaResponse } from "@/types/msa";
-import type { MsaEmpComparison, MsaEmpComparisonDisplay } from "@/types/msaEmp";
+import type { MsaEmpComparison, MsaEmpComparisonDisplay, MsaLinearityDisplay, MsaLinearityReport } from "@/types/msaEmp";
 
 type Label = (key: string) => string;
 
@@ -173,19 +173,39 @@ export function confusionOption(result: MsaResponse, operator: string, label: La
 }
 
 export function biasOption(result: MsaResponse, label: Label): EChartsOption {
-  const points = result.points.filter((p) => p.group !== "residuals");
+  return linearityOption({ points: result.points, overallBias: null, averageBias: [] }, {}, label);
+}
+
+export function linearityOption(
+  report: Pick<MsaLinearityReport, "points" | "overallBias" | "averageBias">,
+  display: MsaLinearityDisplay = {}, label: Label,
+): EChartsOption {
+  const points = report.points.filter((p) => p.group !== "residuals");
   const sorted = points.slice().sort((a, b) => a.x - b.x);
-  return { ...base(), xAxis: valueX(label("reference")),
-    yAxis: valueY(label("bias")),
-    series: [
-      { type: "scatter", name: label("observations"), data: points.map((p) => ({ name: `${label("row")} ${p.rowId}`, value: [p.x, p.y] })), symbolSize: 6,
-        markLine: { symbol: "none", silent: true, data: [{ yAxis: 0, label: { formatter: label("zeroBias"), position: "insideEndTop" } }] } },
-      ...(["fitted", "lower", "upper"] as const).map((key): SeriesOption => ({
+  const series: (LineSeriesOption | ScatterSeriesOption)[] = [];
+  if (display.rawObservations !== false) series.push({
+    type: "scatter", name: label("observations"),
+    data: points.map((p) => ({ name: `${label("row")} ${p.rowId}`, value: [p.x, p.y] })), symbolSize: 6,
+  });
+  for (const key of ["fitted", "lower", "upper"] as const) {
+    if (key === "fitted" ? display.fit !== false : display.confidenceCurves !== false) series.push({
         type: "line", name: label(key === "fitted" ? "regression" : "confidenceInterval"), symbol: "none", connectNulls: false,
         lineStyle: { type: key === "fitted" ? "solid" : "dashed" },
         data: sorted.map((p) => [p.x, p[key]]),
-      })),
-    ] };
+    });
+  }
+  if (display.averageBias !== false && report.averageBias.length) series.push({
+    type:"scatter",name:label("averageBias"),symbol:"diamond",symbolSize:10,
+    data:report.averageBias.map((point)=>[point.reference,point.bias]),
+  });
+  if (display.overallMeanBias && report.overallBias && sorted.length) series.push({
+    type:"line",name:label("overallMeanBias"),symbol:"none",lineStyle:{type:"dotted"},
+    data:[[sorted[0].x,report.overallBias.bias],[sorted[sorted.length-1].x,report.overallBias.bias]],
+  });
+  if (series[0]) series[0].markLine = {
+    symbol:"none",silent:true,data:[{yAxis:0,label:{formatter:label("zeroBias"),position:"insideEndTop"}}],
+  };
+  return { ...base(), xAxis: valueX(label("reference")), yAxis: valueY(label("bias")), series };
 }
 
 export function stabilityOption(points: MsaResponse["points"], limits: MsaChartLimits | null, descriptive: boolean, label: Label): EChartsOption {

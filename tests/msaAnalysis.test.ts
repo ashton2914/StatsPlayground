@@ -99,6 +99,11 @@ assert.equal(empReportPresentationSchema?.additionalProperties, false, "EMP disp
 assert.equal(empReportPresentationSchema?.properties?.aiagLabels.type, "boolean");
 assert.equal(empReportPresentationSchema?.properties?.discriminationRatio.type, "boolean");
 const diagnosticPresentationSchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.diagnostics;
+const linearitySchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.linearity;
+assert.equal(linearitySchema?.additionalProperties, false, "Linearity presentation is strict and separate from statistical inputs");
+for (const option of ["rawObservations", "fit", "confidenceCurves", "overallMeanBias", "averageBias"]) {
+  assert.equal(linearitySchema?.properties?.[option]?.type, "boolean");
+}
 const comparisonsSchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.comparisons;
 assert.equal(comparisonsSchema?.additionalProperties, false, "Comparison presentation must be strict and optional");
 assert.deepEqual(comparisonsSchema?.properties?.style.enum, ["points", "needles", "connected"]);
@@ -137,6 +142,10 @@ const advancedEmpDefinition = {
 assert.equal(withMsaMethod(advancedEmpDefinition, "grr").settings.empReports, undefined, "Explicitly leaving EMP must remove its incompatible settings");
 assert.equal(withMsaMethod(advancedEmpDefinition, "typeI").settings.empReports, undefined);
 assert.deepEqual(withMsaMethod(advancedEmpDefinition, "emp").settings.empReports, advancedEmpDefinition.settings.empReports);
+const standardEmp = { ...empDefinition, roles: { ...empDefinition.roles, reference: { name: "Standard", type: "continuous" as const } } };
+assert.deepEqual(withMsaMethod(standardEmp, "emp").roles.reference, standardEmp.roles.reference, "EMP model edits retain its auxiliary Standard");
+assert.deepEqual(withMsaDispersion(withMsaMethod(standardEmp, "emp"), "range").roles.reference, standardEmp.roles.reference);
+assert.equal(withMsaMethod(standardEmp, "grr").roles.reference, null, "Leaving EMP clears unused Standard");
 const empDocument = createMsaDocument("emp", "EMP", { sourceDatasetId: "data-1", definition: empDefinition });
 assert.deepEqual(describeAnalysisDocument(empDocument, dataset, (key) => key)[0],
   { key: "study", label: "msa.methodLabel", value: "msa.methods.emp" }, "EMP must not be mislabeled as GR&R in the shared summary");

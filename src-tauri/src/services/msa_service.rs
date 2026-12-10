@@ -19,6 +19,8 @@ mod emp_reports;
 mod emp_comparisons;
 #[path = "msa_emp_numerics.rs"]
 mod emp_numerics;
+#[path = "msa_linearity.rs"]
+mod linearity;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MsaRow {
@@ -162,7 +164,7 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
     if (!gauge
         && d.study != MsaStudy::Attribute
         && (r.part.is_some() || r.operator.is_some() || r.third.is_some()))
-        || (!matches!(d.study, MsaStudy::Attribute | MsaStudy::LinearityBias)
+        || (!is_emp && !matches!(d.study, MsaStudy::Attribute | MsaStudy::LinearityBias)
             && r.reference.is_some())
         || (d.study != MsaStudy::Stability && r.order.is_some())
         || (d.study == MsaStudy::Attribute && r.third.is_some())
@@ -198,6 +200,9 @@ pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
         return Err(invalid(
             "Linearity and bias requires a numeric reference column",
         ));
+    }
+    if is_emp && r.reference.as_ref().is_some_and(|f| f.field_type != "continuous") {
+        return Err(invalid("EMP Standard must be numeric"));
     }
     if d.study == MsaStudy::Attribute
         && r.reference
@@ -373,6 +378,7 @@ fn read_rows(
             .collect::<Result<Vec<_>, _>>()?;
         let texts = values.iter().map(display_value).collect::<Vec<_>>();
         let bad = fields.iter().enumerate().find_map(|(i, f)| {
+            if i == 4 && d.settings.method == Some(MsaMethod::Emp) { return None; }
             f.and_then(|field| {
                 if texts[i].is_none() {
                     Some("missing")
@@ -464,7 +470,9 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
     }
     if !rows
         .iter()
-        .all(|r| r.y.is_finite() && r.order.is_finite() && r.standard.is_none_or(f64::is_finite))
+        .all(|r| r.y.is_finite() && r.order.is_finite()
+            && (request.definition.settings.method == Some(MsaMethod::Emp)
+                || r.standard.is_none_or(f64::is_finite)))
     {
         return Err(invalid("MSA observations must be finite"));
     }
@@ -628,125 +636,18 @@ fn type_i(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<(
 
 fn linearity(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<(), AppError> {
     out.estimator = "ordinaryLeastSquaresBiasOnReference".into();
-    let xs = rows
-        .iter()
-        .map(|r| {
-            r.standard
-                .ok_or_else(|| invalid("Missing numeric reference"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let ys = rows
-        .iter()
-        .zip(&xs)
-        .map(|(r, x)| r.y - x)
-        .collect::<Vec<_>>();
-    let xm = mean(&xs);
-    let ym = mean(&ys);
-    let sxx = xs.iter().map(|x| (x - xm).powi(2)).sum::<f64>();
-    if sxx <= 0.0 {
-        return Err(invalid(
-            "Linearity requires at least two distinct reference values",
-        ));
+    if rows.iter().any(|r| r.standard.is_none()) {
+        return Err(invalid("Missing numeric reference"));
     }
-    let slope = xs
-        .iter()
-        .zip(&ys)
-        .map(|(x, y)| (x - xm) * (y - ym))
-        .sum::<f64>()
-        / sxx;
-    let intercept = ym - slope * xm;
-    let sse = xs
-        .iter()
-        .zip(&ys)
-        .map(|(x, y)| (y - intercept - slope * x).powi(2))
-        .sum::<f64>();
-    let mse = sse / (rows.len() - 2) as f64;
-    if !mse.is_finite() || !slope.is_finite() || !intercept.is_finite() {
-        return Err(AppError::Stats("Linearity numerical overflow".into()));
+    let report = linearity::compute(rows, &d.settings)?;
+    if let Some(reason) = report.unavailable_reason {
+        return Err(invalid(if reason == "constantStandards" {
+            "Linearity requires at least two distinct reference values"
+        } else { "Linearity requires at least three complete pairs" }));
     }
-    let t = t_distribution(rows.len() - 2)?;
-    let q = t.inverse_cdf((1.0 + d.settings.confidence_level) / 2.0);
-    let slope_se = (mse / sxx).sqrt();
-    let intercept_se = (mse * (1.0 / rows.len() as f64 + xm * xm / sxx)).sqrt();
-    for (code, v) in [
-        ("slope", Some(slope)),
-        ("intercept", Some(intercept)),
-        ("averageBias", Some(ym)),
-        ("slopeLower", Some(slope - q * slope_se)),
-        ("slopeUpper", Some(slope + q * slope_se)),
-        ("interceptLower", Some(intercept - q * intercept_se)),
-        ("interceptUpper", Some(intercept + q * intercept_se)),
-        (
-            "slopePValue",
-            ratio(slope.abs(), slope_se).map(|v| 2.0 * t.sf(v)),
-        ),
-        (
-            "interceptPValue",
-            ratio(intercept.abs(), intercept_se).map(|v| 2.0 * t.sf(v)),
-        ),
-        ("residualStandardDeviation", Some(mse.sqrt())),
-        (
-            "linearity",
-            d.settings
-                .historical_sigma
-                .map(|sigma| slope.abs() * d.settings.sigma_multiplier * sigma),
-        ),
-        (
-            "linearityPercent",
-            d.settings.historical_sigma.map(|_| 100.0 * slope.abs()),
-        ),
-    ] {
-        metric(out, code, v);
-    }
-    out.points = rows
-        .iter()
-        .enumerate()
-        .map(|(i, r)| {
-            let fitted = intercept + slope * xs[i];
-            let se = (mse * (1.0 / rows.len() as f64 + (xs[i] - xm).powi(2) / sxx)).sqrt();
-            MsaPoint {
-                row_id: r.id.clone(),
-                x: xs[i],
-                y: ys[i],
-                group: r.part.clone(),
-                fitted: Some(fitted),
-                lower: Some(fitted - q * se),
-                upper: Some(fitted + q * se),
-            }
-        })
-        .collect();
-    let mut references: BTreeMap<String, Vec<f64>> = BTreeMap::new();
-    for (x, y) in xs.iter().zip(&ys) {
-        references.entry(x.to_string()).or_default().push(*y);
-    }
-    for (reference, values) in references {
-        metric(out, &format!("biasAt:{reference}"), Some(mean(&values)));
-        if values.len() > 1 {
-            let se = (variance(&values) / values.len() as f64).sqrt();
-            let t = t_distribution(values.len() - 1)?;
-            let q = t.inverse_cdf((1.0 + d.settings.confidence_level) / 2.0);
-            metric(
-                out,
-                &format!("biasLowerAt:{reference}"),
-                Some(mean(&values) - q * se),
-            );
-            metric(
-                out,
-                &format!("biasUpperAt:{reference}"),
-                Some(mean(&values) + q * se),
-            );
-            metric(
-                out,
-                &format!("biasPValueAt:{reference}"),
-                ratio(mean(&values).abs(), se).map(|v| 2.0 * t.sf(v)),
-            );
-        }
-    }
-    if mse == 0.0 {
-        out.warnings.push("zeroResidualVariation".into());
-    }
-    out.warnings
-        .push("linearityRequiresIndependentRepeatedStandards".into());
+    out.metrics.extend(report.statistics);
+    out.points = report.points;
+    out.warnings.extend(report.warnings);
     Ok(())
 }
 
