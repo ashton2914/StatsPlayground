@@ -194,6 +194,32 @@
         "zeroDispersion":"单元内离散程度为零，无法计算离散程度决策限。",
         "calibrationScope":"联合校准支持 2–12 名操作员及 0.001–0.2 的显著性水平；极差比较还要求最多 32 个单元且每单元最多 50 次重复。精确的两组 t/F 决策限不受这些校准范围限制。"}
     },
+    "shift": {
+      "invalidSettings": "偏移检测设置、规则、控制图标准差或计算量无效。",
+      "title":"偏移检测分析器","meanShift":"均值偏移","shiftedPartSd":"偏移后零件标准差",
+      "biasSd":"偏倚标准差","repeatabilitySd":"重复性标准差","inControlPartSd":"受控零件标准差",
+      "subgroupSize":"子组大小","subgroupCount":"子组数",
+      "assumptions":"假设各子组均值独立且服从正态分布，每条序列从全新历史开始。检测概率表示指定子组数内至少一条启用规则触发；误报使用受控模型。",
+      "variance":"子组方差 = 零件方差 / 子组大小 + 偏倚方差 + 重复性方差 / 子组大小。偏倚在每个子组内保持不变。默认采用完整拟合再现性（包括交互作用）。",
+      "rule":"规则 {{number}}","ruleWindow":"规则 {{number}} 窗口","ruleCount":"规则 {{number}} 计数","ruleThreshold":"规则 {{number}} 阈值（控制图标准差）",
+      "curve":"概率剖面曲线","activeInput":"剖面输入","curvelower":"剖面下界","curveupper":"剖面上界","curvepoints":"剖面点数",
+      "detection":"检测概率","falseAlarm":"误报概率","chartSigma":"控制图标准差","standardError":"批次标准误",
+      "probabilities":"触发概率","running":"正在计算偏移剖面…","analytic":"解析正态模型","quasiRandom":"确定性拟随机正态序列",
+      "paths":"路径数","work":"计算量",
+      "uncertainty":"概率范围为 0 至 1。序列估计采用 8 个扰乱批次共 65,536 条路径；批次标准误为近似值，并非经认证的误差界。解析结果没有抽样不确定性。超出计算量时会拒绝请求，不会降低精度。",
+      "save":"保存分析器设置","saving":"正在保存分析器设置…","saveFailed":"无法保存分析器设置。","retrySave":"重试保存分析器设置",
+      "basisUnavailable":"分析器拟合依据不可用。请重新运行 EMP 分析以获取服务端拟合。",
+      "descriptions":{
+        "rule1":"任意一点严格超出中心两侧 {{threshold}} 个控制图标准差。",
+        "rule2":"连续 {{window}} 点严格位于中心同一侧。",
+        "rule3":"连续 {{window}} 点严格递增或递减。",
+        "rule4":"连续 {{window}} 点交替上升和下降；相等值中断序列。",
+        "rule5":"{{window}} 点中至少 {{count}} 点超出同侧 {{threshold}} 个标准差。",
+        "rule6":"{{window}} 点中至少 {{count}} 点超出同侧 {{threshold}} 个标准差。",
+        "rule7":"连续 {{window}} 点严格位于 ±{{threshold}} 个标准差以内。",
+        "rule8":"连续 {{window}} 点严格位于 ±{{threshold}} 个标准差以外，可在任一侧。"
+      }
+    },
     "misclassification": {
       "title":"误分类概率","basis":"正态模型依据","probability":"概率（0–1）",
       "lowerTolerance":"公差下限","upperTolerance":"公差上限","derivedWidth":"推导公差宽度：{{value}}",

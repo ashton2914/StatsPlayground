@@ -321,6 +321,8 @@ pub struct MsaResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub emp_reports: Option<MsaEmpReports>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub emp_shift_basis: Option<super::msa_emp_shift::MsaEmpShiftBasis>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub calculation_mode: Option<MsaCalculationMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<MsaModel>,

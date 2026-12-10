@@ -47,7 +47,7 @@ fn cached(
     Ok(result)
 }
 
-fn primes(count: usize) -> Vec<u32> {
+pub(super) fn primes(count: usize) -> Vec<u32> {
     let mut result = vec![];
     let mut candidate = 2;
     while result.len() < count {
@@ -59,16 +59,20 @@ fn primes(count: usize) -> Vec<u32> {
     result
 }
 
-fn shift(dimension: usize, scramble: usize) -> f64 {
-    let mut z = ((dimension + 1) as u64)
-        .wrapping_add(((scramble + 1) as u64).wrapping_mul(0x9e3779b97f4a7c15));
+pub(super) fn scramble_word(mut z: u64) -> u64 {
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
     z ^= z >> 31;
-    (z >> 11) as f64 / (1_u64 << 53) as f64
+    z
 }
 
-fn uniform(sample: usize, dimension: usize, primes: &[u32]) -> f64 {
+fn shift(dimension: usize, scramble: usize) -> f64 {
+    let z = ((dimension + 1) as u64)
+        .wrapping_add(((scramble + 1) as u64).wrapping_mul(0x9e3779b97f4a7c15));
+    (scramble_word(z) >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+pub(super) fn uniform(sample: usize, dimension: usize, primes: &[u32]) -> f64 {
     let mut index = sample % (CALIBRATION_SAMPLES / 8) + 1;
     let base = primes[dimension] as usize;
     let mut weight = 1.0 / base as f64;

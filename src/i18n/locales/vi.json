@@ -194,6 +194,32 @@
         "zeroDispersion":"Độ phân tán trong ô bằng không; không có giới hạn quyết định độ phân tán.",
         "calibrationScope":"Hiệu chuẩn đồng thời hỗ trợ 2–12 người đo, alpha 0,001–0,2; so sánh khoảng biến thiên còn cần tối đa 32 ô và 50 lần lặp mỗi ô. Giới hạn t/F chính xác cho hai nhóm không dùng các giới hạn hiệu chuẩn này."}
     },
+    "shift": {
+      "invalidSettings": "Đầu vào, quy tắc, sigma biểu đồ hoặc giới hạn tính toán của bộ phát hiện dịch chuyển không hợp lệ.",
+      "title":"Bộ phân tích phát hiện dịch chuyển","meanShift":"Dịch chuyển trung bình","shiftedPartSd":"Độ lệch chuẩn chi tiết sau dịch chuyển",
+      "biasSd":"Độ lệch chuẩn độ chệch","repeatabilitySd":"Độ lệch chuẩn độ lặp lại","inControlPartSd":"Độ lệch chuẩn chi tiết trong kiểm soát",
+      "subgroupSize":"Cỡ nhóm con","subgroupCount":"Số nhóm con",
+      "assumptions":"Trung bình nhóm con độc lập, phân phối chuẩn; mỗi chuỗi bắt đầu với lịch sử mới. Xác suất phát hiện là có ít nhất một quy tắc bật phát tín hiệu trong số nhóm con đã chọn. Báo động giả dùng mô hình trong kiểm soát.",
+      "variance":"Phương sai nhóm con = phương sai chi tiết / cỡ nhóm con + phương sai độ chệch + phương sai độ lặp lại / cỡ nhóm con. Độ chệch không đổi trong từng nhóm con. Mặc định dùng toàn bộ độ tái lập đã ước lượng, kể cả tương tác.",
+      "rule":"Quy tắc {{number}}","ruleWindow":"Cửa sổ quy tắc {{number}}","ruleCount":"Số điểm quy tắc {{number}}","ruleThreshold":"Ngưỡng quy tắc {{number}} (sigma biểu đồ)",
+      "curve":"Đường xác suất theo đầu vào","activeInput":"Đầu vào khảo sát","curvelower":"Cận dưới khảo sát","curveupper":"Cận trên khảo sát","curvepoints":"Số điểm khảo sát",
+      "detection":"Xác suất phát hiện","falseAlarm":"Xác suất báo động giả","chartSigma":"Sigma biểu đồ","standardError":"Sai số chuẩn theo lô",
+      "probabilities":"Xác suất phát tín hiệu","running":"Đang tính xác suất dịch chuyển…","analytic":"Mô hình chuẩn giải tích","quasiRandom":"Chuỗi chuẩn giả ngẫu nhiên xác định",
+      "paths":"Số đường mô phỏng","work":"Đơn vị tính toán",
+      "uncertainty":"Xác suất từ 0 đến 1. Ước lượng chuỗi dùng 65.536 đường qua 8 lô xáo trộn; sai số chuẩn theo lô là xấp xỉ, không phải cận sai số được chứng nhận. Kết quả giải tích không có bất định lấy mẫu. Yêu cầu vượt giới hạn tính toán bị từ chối, không giảm độ chính xác.",
+      "save":"Lưu cài đặt bộ phân tích","saving":"Đang lưu cài đặt…","saveFailed":"Không thể lưu cài đặt bộ phân tích.","retrySave":"Thử lưu lại cài đặt",
+      "basisUnavailable":"Chưa có cơ sở ước lượng cho bộ phân tích. Chạy lại phân tích EMP để nhận kết quả khớp từ máy chủ.",
+      "descriptions":{
+        "rule1":"Một điểm vượt hẳn {{threshold}} sigma biểu đồ ở một trong hai phía.",
+        "rule2":"{{window}} điểm liên tiếp nằm hẳn cùng một phía của tâm.",
+        "rule3":"{{window}} điểm liên tiếp tăng hoặc giảm nghiêm ngặt.",
+        "rule4":"{{window}} điểm liên tiếp luân phiên tăng giảm; giá trị bằng nhau ngắt chuỗi.",
+        "rule5":"Ít nhất {{count}} trong {{window}} điểm vượt {{threshold}} sigma ở cùng một phía.",
+        "rule6":"Ít nhất {{count}} trong {{window}} điểm vượt {{threshold}} sigma ở cùng một phía.",
+        "rule7":"{{window}} điểm liên tiếp nằm hoàn toàn trong ±{{threshold}} sigma.",
+        "rule8":"{{window}} điểm liên tiếp nằm hoàn toàn ngoài ±{{threshold}} sigma, ở bất kỳ phía nào."
+      }
+    },
     "misclassification": {
       "title":"Xác suất phân loại sai","basis":"Cơ sở mô hình chuẩn","probability":"Xác suất (0–1)",
       "lowerTolerance":"Giới hạn dung sai dưới","upperTolerance":"Giới hạn dung sai trên","derivedWidth":"Độ rộng dung sai suy ra: {{value}}",

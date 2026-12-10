@@ -34,7 +34,7 @@
     "test:process-capability": "npm run test:process-capability:contracts && playwright test -c playwright-ct.config.ts tests/processCapability.spec.tsx",
     "test:process-capability:contracts": "tsx --tsconfig tsconfig.app.json tests/processCapability.test.ts",
     "test:control-chart": "tsx --tsconfig tsconfig.app.json tests/controlChartAnalysis.test.ts",
-    "test:msa": "tsx --tsconfig tsconfig.app.json tests/msaAnalysis.test.ts && tsx --tsconfig tsconfig.app.json tests/msaMcpParity.test.ts",
+    "test:msa": "tsx --tsconfig tsconfig.app.json tests/msaAnalysis.test.ts && tsx --tsconfig tsconfig.app.json tests/msaEmpShift.test.ts && tsx --tsconfig tsconfig.app.json tests/msaMcpParity.test.ts",
     "test:analysis": "npm run test:analysis:typecheck && npm run test:analysis:contracts && npm run test:analysis:kinds && npm run test:analysis:ui",
     "test:hypothesis-test:contracts": "tsx --tsconfig tsconfig.app.json tests/hypothesisTestContracts.test.ts && tsx --tsconfig tsconfig.app.json tests/hypothesisTestRunContract.test.ts && tsx --tsconfig tsconfig.app.json tests/hypothesisTestConfig.test.ts && tsx --tsconfig tsconfig.app.json tests/workspaceHypothesisTest.test.ts",
     "test:hypothesis-test:report": "tsx --tsconfig tsconfig.app.json tests/hypothesisTestReportWiring.test.ts && tsx --tsconfig tsconfig.app.json tests/hypothesisTestReport.test.ts && tsx --tsconfig tsconfig.app.json tests/hypothesisTestGraphOptions.test.ts",

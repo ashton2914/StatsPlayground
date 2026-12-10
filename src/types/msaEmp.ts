@@ -7,7 +7,13 @@ export interface MsaEmpReportSettings {
   measurementIncrement: number | null;
   lowerTolerance: number | null;
   upperTolerance: number | null;
+  shiftProfile?: import("./msaEmpShift").MsaEmpShiftSettings;
 }
+
+export const MSA_EMP_REPORT_DEFAULTS:MsaEmpReportSettings = {
+  schemaVersion:1,alpha:0.05,includeInteractionsInReproducibility:false,
+  measurementIncrement:null,lowerTolerance:null,upperTolerance:null,
+};
 
 export interface MsaEmpDisplayPreferences {
   aiagLabels?: boolean;

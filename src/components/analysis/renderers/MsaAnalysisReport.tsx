@@ -6,20 +6,30 @@ import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisStack, AnalysisTa
 import type { AnalysisExecutionState } from "@/components/analysis/useAnalysisExecution";
 import { Checkbox, Select } from "@/components/ui";
 import { MSA_DIAGNOSTIC_DEFAULTS, msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types/msa";
+import type { MsaEmpShiftSettings } from "@/types/msaEmpShift";
 import { MsaChart } from "./MsaChart";
 import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
 import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
 import { MsaEmpComparisons } from "./MsaEmpComparisons";
 import { MsaEmpLinearityReport } from "./MsaEmpLinearityReport";
 import { MsaEmpMisclassificationReport } from "./MsaEmpMisclassificationReport";
+import { MsaEmpShiftProfiler } from "./MsaEmpShiftProfiler";
+import type { MsaEmpShiftDependencies } from "./useMsaEmpShiftProfiler";
 import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
 
-export function MsaAnalysisReport({ state, datasetMissing, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange }: {
+export interface MsaShiftReportProps {
+  settings?:MsaEmpShiftSettings; sourceVersion:string; runtime?:Partial<MsaEmpShiftDependencies>;
+  onChange?:(settings:MsaEmpShiftSettings)=>void; onSave?:(settings:MsaEmpShiftSettings)=>void;
+  saveStatus?:"saving"|"failed"; onRetry?:()=>void; defaultExpanded?:boolean;
+}
+
+export function MsaAnalysisReport({ state, datasetMissing, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange, shift }: {
   state: AnalysisExecutionState; datasetMissing: boolean;
   preferences?: MsaChartPreferences;
   preferenceSaveStatus?: "saving" | "failed";
   onRetryPreferences?: () => void;
   onPreferencesChange?: (preferences: MsaChartPreferences) => void;
+  shift?:MsaShiftReportProps;
 }) {
   const { t, i18n } = useTranslation();
   const [showExclusions, setShowExclusions] = useState(false);
@@ -30,6 +40,7 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
   }
   if (state.status !== "success" || state.analysisKind !== "msa") return <AnalysisText role="status">{t("msa.running")}</AnalysisText>;
   const result = state.result;
+  const shiftBasis = result.empShiftBasis;
   const emp = result.emp;
   const format = (v: number | null) => v == null ? "—" : new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 6 }).format(v);
   const label = (code: string) => {
@@ -77,6 +88,15 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
             ...preferences, linearity: { ...preferences?.linearity, ...patch },
           }) : undefined} />}
       </>}
+      {shiftBasis && <MsaEmpShiftProfiler result={result} basis={shiftBasis}
+        settings={shift?.settings ?? shiftBasis.defaults} format={format}
+        sourceVersion={shift?.sourceVersion ?? String(result.generation)} runtime={shift?.runtime}
+        onChange={shift?.onChange} saveStatus={shift?.saveStatus} onRetry={shift?.onRetry}
+        defaultExpanded={shift?.defaultExpanded}
+        onSave={shift?.onSave ? ()=>shift.onSave?.(shift.settings ?? shiftBasis.defaults) : undefined} />}
+      {result.emp && !result.empShiftBasis && <AnalysisFrame title={t("msa.shift.title")} defaultExpanded={false}>
+        <AnalysisText role="status">{t("msa.shift.basisUnavailable")}</AnalysisText>
+      </AnalysisFrame>}
       <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}
         preferenceSaveStatus={preferenceSaveStatus} onRetryPreferences={onRetryPreferences} onPreferencesChange={onPreferencesChange} />
       {result.metrics.length > 0 && <AnalysisTable title={t("msa.summary")} columns={[

@@ -1,6 +1,96 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("EMP shift profiler is lazy and cancels work when its frame closes",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp holdProfiles />);
+  await expect(component.getByRole("button",{name:"Shift Detection Profiler",exact:true})).toBeVisible();
+  await expect(component.getByLabel("Shift profile requests")).toHaveText("0");
+  await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await expect(component.getByLabel("Shift profile requests")).toHaveText("1");
+  await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await expect(component.getByLabel("Shift profile cancellations")).toHaveText("1");
+  await component.getByRole("button",{name:"Finish shift profile 1",exact:true}).click();
+  await expect(component.getByRole("rowheader",{name:"Detection probability",exact:true})).toHaveCount(0);
+});
+
+test("EMP shift profiler masks rapid edits and reused-generation dataset replacement",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp holdProfiles />);
+  await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await expect(component.getByLabel("Shift profile requests")).toHaveText("1");
+  await component.getByRole("spinbutton",{name:"Mean shift",exact:true}).fill("1");
+  await expect(component.getByLabel("Shift profile requests")).toHaveText("2");
+  await component.getByRole("button",{name:"Finish shift profile 1",exact:true}).click();
+  await expect(component.getByRole("rowheader",{name:"Detection probability",exact:true})).toHaveCount(0);
+  await component.getByRole("button",{name:"Replace profiler dataset",exact:true}).click();
+  const frame=component.getByRole("button",{name:"Shift Detection Profiler",exact:true});
+  await expect(frame).toHaveAttribute("aria-expanded","false");
+  await frame.click();
+  await expect(component.getByLabel("Shift profile requests")).toHaveText("3");
+  await expect(component.getByRole("spinbutton",{name:"Mean shift",exact:true})).toHaveValue("0");
+  await component.getByRole("button",{name:"Finish shift profile 2",exact:true}).click();
+  await expect(component.getByRole("rowheader",{name:"Detection probability",exact:true})).toHaveCount(0);
+  await component.getByRole("button",{name:"Finish shift profile 3",exact:true}).click();
+  await expect(component.getByRole("rowheader",{name:"Detection probability",exact:true})).toBeVisible();
+});
+
+test("EMP shift profiler preserves a post-update save failure and displays a server curve",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp chartSaveFailure="afterUpdate" />);
+  await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await component.getByRole("spinbutton",{name:"Mean shift",exact:true}).fill("1");
+  await component.getByRole("checkbox",{name:"Probability profile curve",exact:true}).check();
+  await expect(component.getByRole("img",{name:"Probability profile curve",exact:true})).toBeVisible();
+  await component.getByRole("button",{name:"Save profiler settings",exact:true}).click();
+  await expect(component.getByText("Could not save profiler settings.",{exact:true})).toBeVisible();
+  await expect(component.getByRole("spinbutton",{name:"Mean shift",exact:true})).toHaveValue("1");
+  await component.getByRole("button",{name:"Retry profiler save",exact:true}).click();
+  await expect(component.getByText("Could not save profiler settings.",{exact:true})).toHaveCount(0);
+  await expect(component.getByLabel("Saved EMP profiler settings")).toContainText('"curve"');
+});
+
+test("EMP shift profiler previews inputs without persisting and saves through the analysis revision", async ({mount,page})=>{
+  await page.setViewportSize({width:460,height:1000});
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);
+  await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await expect(component.getByRole("spinbutton",{name:"Subgroup count",exact:true})).toHaveValue("10");
+  await expect(component.getByRole("checkbox",{name:"Rule 1",exact:true})).toBeChecked();
+  await expect(component.getByRole("checkbox",{name:"Rule 2",exact:true})).not.toBeChecked();
+  await expect(component.getByRole("rowheader",{name:"Detection probability",exact:true})).toBeVisible();
+  await component.getByRole("spinbutton",{name:"Mean shift",exact:true}).fill("1");
+  await expect(component.getByLabel("Shift profile requests")).toHaveText("2");
+  await expect(component.getByLabel("Saved EMP profiler settings")).toHaveText("");
+  await component.getByRole("button",{name:"Save profiler settings",exact:true}).click();
+  await expect(component.getByLabel("Saved EMP profiler settings")).toContainText('"meanShift":1');
+  const width=await page.evaluate(()=>({
+    fits:document.documentElement.scrollWidth <= window.innerWidth,
+    overflow:Array.from(document.querySelectorAll("*")).filter((element)=>element.getBoundingClientRect().right>window.innerWidth)
+      .slice(-8).map((element)=>({tag:element.tagName,className:element.className,label:element.getAttribute("aria-label")})),
+  }));
+  expect(width.fits,JSON.stringify(width.overflow)).toBe(true);
+});
+
+test("EMP shift profiler keeps failed save inputs and retries",async({mount})=>{
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp chartSaveFailure="beforeUpdate" />);
+  await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await component.getByRole("spinbutton",{name:"Mean shift",exact:true}).fill("1");
+  await component.getByRole("button",{name:"Save profiler settings",exact:true}).click();
+  await expect(component.getByText("Could not save profiler settings.",{exact:true})).toBeVisible();
+  await expect(component.getByRole("spinbutton",{name:"Mean shift",exact:true})).toHaveValue("1");
+  await component.getByRole("spinbutton",{name:"Mean shift",exact:true}).fill("2");
+  await expect(component.getByRole("spinbutton",{name:"Mean shift",exact:true})).toHaveValue("2");
+  await component.getByRole("button",{name:"Retry profiler save",exact:true}).click();
+  await expect(component.getByLabel("Saved EMP profiler settings")).toContainText('"meanShift":2');
+  await expect(component.getByLabel("Chart preference save attempts")).toHaveText("2");
+});
+
+test("EMP shift profiler read-only reports cannot edit or save definitions",async({mount})=>{
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp readOnly />);
+  await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await expect(component.getByRole("spinbutton",{name:"Mean shift",exact:true})).toHaveAttribute("readonly","");
+  await expect(component.getByRole("checkbox",{name:"Rule 2",exact:true})).toBeDisabled();
+  await expect(component.getByRole("button",{name:"Save profiler settings",exact:true})).toHaveCount(0);
+  await expect(component.getByRole("rowheader",{name:"False-alarm probability",exact:true})).toBeVisible();
+});
+
 test("EMP misclassification distinguishes joint from conditional probabilities and states its basis", async ({ mount, page }) => {
   await page.setViewportSize({ width: 460, height: 900 });
   const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);

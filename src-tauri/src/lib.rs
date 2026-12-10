@@ -160,6 +160,8 @@ pub fn run() {
             commands::fit_y_by_x_commands::fit_y_by_x,
             commands::hypothesis_test_commands::run_hypothesis_test,
             commands::msa_commands::run_msa,
+            commands::msa_commands::run_msa_emp_shift,
+            commands::msa_commands::cancel_msa_emp_shift,
             commands::control_chart_commands::run_control_chart,
             commands::pareto_commands::run_pareto,
             commands::process_screening_commands::run_process_screening,

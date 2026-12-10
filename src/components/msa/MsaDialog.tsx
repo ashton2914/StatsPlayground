@@ -6,7 +6,7 @@ import { Button, Checkbox, Field, NumberField, Select, TextField } from "@/compo
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
-import type { MsaEmpReportSettings } from "@/types/msaEmp";
+import { MSA_EMP_REPORT_DEFAULTS, type MsaEmpReportSettings } from "@/types/msaEmp";
 import { createMsaDefinition, MSA_METHODS, MSA_MODELS, msaCategory, msaEmsApplicable, msaMethod, msaToleranceError, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
 import "./msa.css";
 
@@ -131,8 +131,7 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
   const updateEmpReports = (patch: Partial<MsaEmpReportSettings>) => setDefinition((d) => d && ({
     ...d, settings: {
       ...d.settings, empReports: {
-        schemaVersion: 1, alpha: 0.05, includeInteractionsInReproducibility: false,
-        measurementIncrement: null, lowerTolerance: null, upperTolerance: null,
+        ...MSA_EMP_REPORT_DEFAULTS,
         ...d.settings.empReports, ...patch,
       },
     },

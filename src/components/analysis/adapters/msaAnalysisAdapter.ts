@@ -1,5 +1,5 @@
 import type { MsaAnalysisDocument, AnalysisDocumentPatch } from "@/types/analysis";
-import type { MsaDefinition, MsaLauncher } from "@/types/msa";
+import type { MsaDefinition, MsaLauncher, MsaPresentation } from "@/types/msa";
 import { cloneValue } from "@/utils/cloneValue";
 
 export interface MsaEditorItem { sourceDatasetId: string; definition: MsaDefinition; launcher?: MsaLauncher }
@@ -18,5 +18,13 @@ export function patchMsaDocument(document: MsaAnalysisDocument, item: MsaEditorI
   return {
     source: { datasetId: item.sourceDatasetId }, definition: cloneValue(item.definition),
     configRevision: document.configRevision + 1, updatedAt: now,
+  };
+}
+export function msaReportUpdateDraft(document: MsaAnalysisDocument, patch: AnalysisDocumentPatch): {
+  definition: MsaDefinition; presentation?: MsaPresentation;
+} {
+  return {
+    definition: patch.definition?.kind === "msa" ? patch.definition : document.definition,
+    ...(patch.presentation?.layout === "msa-v1" ? { presentation: patch.presentation } : {}),
   };
 }

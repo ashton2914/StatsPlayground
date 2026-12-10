@@ -23,6 +23,11 @@ mod emp_numerics;
 mod linearity;
 #[path = "msa_emp_misclassification.rs"]
 mod misclassification;
+#[path = "msa_emp_shift.rs"]
+mod shift;
+#[path = "msa_emp_shift_runtime.rs"]
+mod shift_runtime;
+pub use shift_runtime::MsaEmpShiftRuntime;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MsaRow {
@@ -262,6 +267,20 @@ impl<'a> MsaService<'a> {
         Self { state }
     }
 
+    pub fn profile_shift(
+        &self,
+        request: crate::models::msa_emp_shift::MsaEmpShiftRequest,
+    ) -> Result<crate::models::msa_emp_shift::MsaEmpShiftResponse, AppError> {
+        self.state.msa_emp_shift.profile(self.state, request)
+    }
+
+    pub fn cancel_shift(
+        &self,
+        identity: crate::models::msa_emp_shift::MsaEmpShiftIdentity,
+    ) -> Result<(), AppError> {
+        self.state.msa_emp_shift.cancel(identity)
+    }
+
     pub fn run(&self, request: MsaRequest) -> Result<MsaResponse, AppError> {
         validate_definition(&request.definition)?;
         if request.analysis_kind != "msa"
@@ -270,7 +289,7 @@ impl<'a> MsaService<'a> {
         {
             return Err(invalid("Invalid MSA request identity"));
         }
-        let (rows, exclusions) = {
+        let (rows, exclusions, source, fit_key) = {
             let db = self
                 .state
                 .db
@@ -279,7 +298,20 @@ impl<'a> MsaService<'a> {
             if db.get_dataset_generation(&request.dataset_id)? != request.generation {
                 return Err(invalid("stale dataset generation"));
             }
-            read_rows(&db, &request)?
+            let source = shift_runtime::SourceStamp::capture(self.state, &db, &request.dataset_id)?;
+            let fit_key = shift_runtime::FitKey::new(&source, &request)?;
+            if request.definition.settings.method == Some(MsaMethod::Emp) {
+                if let Some(cached) = self.state.msa_emp_shift.reuse(&fit_key)? {
+                    let mut result = (*cached).clone();
+                    result.analysis_id = request.analysis_id.clone();
+                    result.config_revision = request.config_revision;
+                    result.request_fingerprint = request.request_fingerprint.clone();
+                    self.state.msa_emp_shift.issue(self.state, source, fit_key, &mut result, true)?;
+                    return Ok(result);
+                }
+            }
+            let (rows, exclusions) = read_rows(&db, &request)?;
+            (rows, exclusions, source, fit_key)
         };
         if request.definition.settings.estimator == MsaEstimator::AverageRange
             && !exclusions.is_empty()
@@ -314,6 +346,13 @@ impl<'a> MsaService<'a> {
             || encoded.is_null()
         {
             return Err(AppError::Stats("MSA numerical overflow".into()));
+        }
+        if request.definition.settings.method == Some(MsaMethod::Emp) {
+            let db = self.state.db.lock().map_err(|error| AppError::Database(error.to_string()))?;
+            if shift_runtime::SourceStamp::capture(self.state, &db, &request.dataset_id)? != source {
+                return Err(invalid("EMP source changed during fit; rerun the analysis"));
+            }
+            self.state.msa_emp_shift.issue(self.state, source, fit_key, &mut result, false)?;
         }
         Ok(result)
     }
@@ -495,6 +534,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         method: request.definition.settings.method,
         emp: None,
         emp_reports: None,
+        emp_shift_basis: None,
         calculation_mode: request.definition.settings.calculation_mode,
         model: matches!(
             request.definition.study,

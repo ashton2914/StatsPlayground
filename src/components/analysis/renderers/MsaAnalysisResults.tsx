@@ -5,6 +5,8 @@ import { describeAnalysisDocument } from "@/components/analysis/analysisEditorRe
 import { AnalysisShell } from "@/components/analysis/presentation";
 import { useAnalysisExecution } from "@/components/analysis/useAnalysisExecution";
 import type { MsaChartPreferences } from "@/types/msa";
+import { MSA_EMP_REPORT_DEFAULTS } from "@/types/msaEmp";
+import type { MsaEmpShiftSettings } from "@/types/msaEmpShift";
 
 import { MsaAnalysisReport } from "./MsaAnalysisReport";
 import { createMsaChartPresentationPatch } from "../analysisGraphPolicies";
@@ -21,6 +23,42 @@ export function MsaAnalysisResults({ item, dataset, runtime, canEditInputs, onEd
   const [preferenceSave, setPreferenceSave] = useState<PreferenceSave | null>(null);
   const saveAttempt = useRef(0);
   const saving = useRef(false);
+  const owner = JSON.stringify([item.id,item.source.datasetId,dataset?.generation,dataset?.updatedAt]);
+  const savedSettings = item.definition.settings.empReports?.shiftProfile;
+  const savedKey = JSON.stringify(savedSettings ?? null);
+  const activeOwner = useRef(owner);
+  activeOwner.current = owner;
+  const [shiftDraft,setShiftDraft] = useState<{owner:string;savedKey:string;value:MsaEmpShiftSettings}|null>(null);
+  const [shiftSave,setShiftSave] = useState<{owner:string;value:MsaEmpShiftSettings;status:"saving"|"failed"}|null>(null);
+  const shiftAttempt = useRef(0);
+  const shiftSaving = useRef(false);
+  useEffect(()=>{
+    shiftAttempt.current++;
+    shiftSaving.current=false;
+    return ()=>{shiftAttempt.current++;};
+  },[owner]);
+  const currentShiftSave = shiftSave?.owner === owner ? shiftSave : null;
+  const shiftSettings = currentShiftSave?.value ?? (shiftDraft?.owner === owner && shiftDraft.savedKey === savedKey ? shiftDraft.value : savedSettings);
+  const saveShift = async (value:MsaEmpShiftSettings)=>{
+    if (!onDefinitionChange || shiftSaving.current) return;
+    const attempt=++shiftAttempt.current;
+    shiftSaving.current=true;
+    setShiftDraft({owner,savedKey,value});
+    setShiftSave({owner,value,status:"saving"});
+    try {
+      await onDefinitionChange({
+        definition:{...item.definition,settings:{...item.definition.settings,empReports:{
+          ...MSA_EMP_REPORT_DEFAULTS,...item.definition.settings.empReports,shiftProfile:structuredClone(value),
+        }}},configRevision:item.configRevision+1,updatedAt:new Date().toISOString(),
+      });
+      if (attempt === shiftAttempt.current && activeOwner.current === owner) setShiftSave(null);
+    } catch (error) {
+      console.error("MSA profiler settings update failed",error);
+      if (attempt === shiftAttempt.current && activeOwner.current === owner) setShiftSave({owner,value,status:"failed"});
+    } finally {
+      if (attempt === shiftAttempt.current && activeOwner.current === owner) shiftSaving.current=false;
+    }
+  };
   useEffect(() => {
     saveAttempt.current++;
     saving.current = false;
@@ -50,6 +88,16 @@ export function MsaAnalysisResults({ item, dataset, runtime, canEditInputs, onEd
       preferences={currentSave?.charts ?? item.presentation.charts}
       preferenceSaveStatus={currentSave?.status}
       onRetryPreferences={onDefinitionChange && currentSave ? () => { void savePreferences(currentSave.charts); } : undefined}
-      onPreferencesChange={onDefinitionChange ? (charts) => { void savePreferences(charts); } : undefined} />
+      onPreferencesChange={onDefinitionChange ? (charts) => { void savePreferences(charts); } : undefined}
+      shift={{
+        settings:shiftSettings,sourceVersion:owner,runtime,saveStatus:currentShiftSave?.status,
+        defaultExpanded:shiftDraft?.owner === owner,
+        onChange:onDefinitionChange ? (value)=>{
+          setShiftDraft({owner,savedKey,value});
+          if (currentShiftSave?.status === "failed") setShiftSave({owner,value,status:"failed"});
+        } : undefined,
+        onSave:onDefinitionChange ? (value)=>{void saveShift(value);} : undefined,
+        onRetry:onDefinitionChange && currentShiftSave ? ()=>{void saveShift(currentShiftSave.value);} : undefined,
+      }} />
   </AnalysisShell>;
 }

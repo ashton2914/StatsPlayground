@@ -194,6 +194,32 @@
         "zeroDispersion":"Within-cell dispersion is zero; dispersion decision limits are unavailable.",
         "calibrationScope":"Joint calibration supports 2–12 operators and alpha 0.001–0.2; range comparisons also require at most 32 cells and 50 repeats per cell. Exact two-group t/F limits do not use these calibration bounds."}
     },
+    "shift": {
+      "invalidSettings": "Invalid shift profiler inputs, rule settings, chart sigma or work budget.",
+      "title":"Shift Detection Profiler","meanShift":"Mean shift","shiftedPartSd":"Shifted part standard deviation",
+      "biasSd":"Bias standard deviation","repeatabilitySd":"Repeatability standard deviation",
+      "inControlPartSd":"In-control part standard deviation","subgroupSize":"Subgroup size","subgroupCount":"Subgroup count",
+      "assumptions":"Normal, independent subgroup means; each sequence starts with fresh history. Detection means at least one enabled rule signals within the subgroup count. False alarms use the in-control model.",
+      "variance":"Subgroup variance = part variance / subgroup size + bias variance + repeatability variance / subgroup size. Bias is constant within each subgroup. Defaults use the full fitted reproducibility, including interactions.",
+      "rule":"Rule {{number}}","ruleWindow":"Rule {{number}} window","ruleCount":"Rule {{number}} count","ruleThreshold":"Rule {{number}} threshold (chart sigma)",
+      "curve":"Probability profile curve","activeInput":"Profile input","curvelower":"Profile lower bound","curveupper":"Profile upper bound","curvepoints":"Profile points",
+      "detection":"Detection probability","falseAlarm":"False-alarm probability","chartSigma":"Chart sigma","standardError":"Batch standard error",
+      "probabilities":"Signal probabilities","running":"Calculating shift profile…","analytic":"Analytic normal model","quasiRandom":"Deterministic quasi-random normal sequences",
+      "paths":"Paths","work":"Work units",
+      "uncertainty":"Probabilities range from 0 to 1. Sequence estimates use 65,536 paths across 8 scrambles; batch standard error is an approximation, not a certified error bound. Analytic results have no sampling uncertainty. Excess work is rejected rather than lowering accuracy.",
+      "save":"Save profiler settings","saving":"Saving profiler settings…","saveFailed":"Could not save profiler settings.","retrySave":"Retry profiler save",
+      "basisUnavailable":"Profiler basis unavailable. Rerun the EMP analysis to obtain a server-owned fit.",
+      "descriptions":{
+        "rule1":"A point strictly beyond {{threshold}} chart sigma on either side.",
+        "rule2":"{{window}} consecutive points strictly on the same side of center.",
+        "rule3":"{{window}} consecutive points strictly increasing or decreasing.",
+        "rule4":"{{window}} consecutive points alternating up and down; ties break the run.",
+        "rule5":"At least {{count}} of {{window}} points beyond {{threshold}} sigma on the same side.",
+        "rule6":"At least {{count}} of {{window}} points beyond {{threshold}} sigma on the same side.",
+        "rule7":"{{window}} consecutive points strictly inside ±{{threshold}} sigma.",
+        "rule8":"{{window}} consecutive points strictly outside ±{{threshold}} sigma, on either side."
+      }
+    },
     "misclassification": {
       "title":"Misclassification Probabilities","basis":"Normal-model basis","probability":"Probability (0–1)",
       "lowerTolerance":"Lower tolerance limit","upperTolerance":"Upper tolerance limit","derivedWidth":"Derived tolerance width: {{value}}",

@@ -50,6 +50,9 @@ pub(super) fn validate_settings(settings: &MsaSettings) -> Result<(), AppError> 
     }) {
         return Err(invalid("Explicit tolerance width conflicts with absolute EMP endpoints"));
     }
+    if let Some(profile) = &options.shift_profile {
+        super::shift::validate(profile)?;
+    }
     Ok(())
 }
 
@@ -81,6 +84,11 @@ pub(super) fn basis(
         .filter(|(name, _)| name.contains('*'))
         .map(|(_, v)| v)
         .sum::<f64>();
+    let bias_variance = factors
+        .iter()
+        .filter(|(name, _)| !name.contains('*') && !matches!(name.as_str(), "part" | "part(operator)"))
+        .map(|(_, v)| v)
+        .sum::<f64>();
     let reproducibility = component("reproducibility")?;
     let model_variance = component("totalVariation")?;
     if interaction_variance > reproducibility + 1e-10 * model_variance.max(1.0) {
@@ -90,7 +98,7 @@ pub(super) fn basis(
     }
     let result = MsaEmpBasis {
         part_variance: component("partVariation")?,
-        bias_variance: (reproducibility - interaction_variance).max(0.0),
+        bias_variance,
         interaction_variance,
         repeatability_variance: component("repeatability")?,
         model_variance,

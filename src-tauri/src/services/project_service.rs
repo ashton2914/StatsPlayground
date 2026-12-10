@@ -1010,6 +1010,7 @@ impl<'a> ProjectService<'a> {
         self.state
             .graph_new_epoch
             .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        self.state.msa_emp_shift.invalidate()?;
         if let Some(cb) = &progress_cb {
             cb(total, total, "完成", 0, 0);
         }

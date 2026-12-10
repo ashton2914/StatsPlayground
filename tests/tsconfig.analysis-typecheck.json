@@ -12,6 +12,7 @@
     "../src/types/msa.ts",
     "./msaAnalysis.test.ts",
     "./msaMcpParity.test.ts",
+    "./msaEmpShift.test.ts",
     "./controlChartAnalysis.test.ts",
     "./paretoAnalysis.test.ts",
     "./processScreening.test.ts",

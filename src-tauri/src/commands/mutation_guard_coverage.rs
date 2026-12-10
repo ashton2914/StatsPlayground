@@ -437,6 +437,8 @@ mod tests {
                 "commands::msa_commands::run_msa",
                 CommandClass::ReadOnly,
             ),
+            ("commands::msa_commands::run_msa_emp_shift", CommandClass::ReadOnly),
+            ("commands::msa_commands::cancel_msa_emp_shift", CommandClass::ReadOnly),
             (
                 "commands::tabulate_commands::prepare_tabulate_session",
                 CommandClass::ReadOnly,

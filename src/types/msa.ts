@@ -118,6 +118,7 @@ export interface MsaResponse extends Omit<MsaRequest, "definition"> {
   method?: MsaMethod;
   emp?: MsaEmpResults;
   empReports?: MsaEmpReports;
+  empShiftBasis?: import("./msaEmpShift").MsaEmpShiftBasis;
   observations: number;
   iterations: number;
   convergenceScore: number | null;

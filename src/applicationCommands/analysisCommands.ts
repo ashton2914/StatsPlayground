@@ -1,6 +1,8 @@
 import {projectDocumentNames} from "@/stores/documentStore";
 import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAdapter";
 import { createMsaDefinition, MSA_STUDIES, MSA_MODELS, msaToleranceError } from "@/types/msa";
+import { isValidMsaEmpShiftSettings } from "@/types/msaEmpShift";
+import { runMsaEmpShiftCommand } from "./msaEmpCommands";
 import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
 import { createControlChartDefinition, CONTROL_CHART_TYPES, isValidControlChartMemory } from "@/types/controlChart";
 import { createParetoDocument } from "@/components/analysis/adapters/paretoAnalysisAdapter";
@@ -92,7 +94,7 @@ export interface AnalysisCommandSchema<Kind extends AnalysisKind> {
   run: AnalysisCommandJsonSchema;
 }
 
-type AnalysisCommandJsonType = "object" | "array" | "string" | "number" | "boolean" | "null";
+type AnalysisCommandJsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
 
 export interface AnalysisCommandJsonSchema {
   type: AnalysisCommandJsonType | AnalysisCommandJsonType[];
@@ -659,6 +661,9 @@ export const analysisCreateAdapters = {
     async create(input, context) {
       const error = msaToleranceError(input.draft.definition.settings);
       if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
+      const profile = input.draft.definition.settings.empReports?.shiftProfile;
+      if (profile !== undefined && !isValidMsaEmpShiftSettings(profile))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.shift.invalidSettings"));
       const document = createMsaDocument(context.analysisId,context.name,{sourceDatasetId:input.sourceDatasetId,definition:input.draft.definition},context.createdAt);
       return input.draft.presentation ? { ...document, presentation: clone(input.draft.presentation) } : document;
     },
@@ -777,6 +782,9 @@ export const analysisUpdateValidators = {
     buildNext(current,input,updatedAt) {
       const error = msaToleranceError(input.draft.definition.settings);
       if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
+      const profile = input.draft.definition.settings.empReports?.shiftProfile;
+      if (profile !== undefined && !isValidMsaEmpShiftSettings(profile))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.shift.invalidSettings"));
       const next = { ...current,definition:clone(input.draft.definition),
         presentation:clone(input.draft.presentation ?? current.presentation),updatedAt };
       return { ...next,configRevision:createNextConfigRevision(current,next) };
@@ -906,6 +914,38 @@ export const analysisCommandSchemas = (() => {
   const msaRoles = objectSchema({ required:["response","part","operator","third","reference","order"],properties:{
     response:msaField,part:nullableSchema(msaField),operator:nullableSchema(msaField),third:nullableSchema(msaField),reference:nullableSchema(msaField),order:nullableSchema(msaField),
   },additionalProperties:false });
+  const shiftThreshold = numberSchema({ minimum: Number.MIN_VALUE, maximum: 12 });
+  const shiftWindow = { type: "integer" as const, minimum: 1, maximum: 256 };
+  const shiftRule = (properties: Record<string, AnalysisCommandJsonSchema>) => objectSchema({
+    required: ["enabled", ...Object.keys(properties)],
+    properties: { enabled: booleanSchema(), ...properties }, additionalProperties: false,
+  });
+  const shiftProfile = objectSchema({
+    required: ["schemaVersion","meanShift","shiftedPartSd","biasSd","repeatabilitySd","inControlPartSd","subgroupSize","subgroupCount","rules"],
+    properties: {
+      schemaVersion: { type: "number", const: 1 }, meanShift: numberSchema(),
+      shiftedPartSd: numberSchema({minimum:0}), biasSd: numberSchema({minimum:0}),
+      repeatabilitySd: numberSchema({minimum:0}), inControlPartSd: numberSchema({minimum:0}),
+      subgroupSize: {type:"integer",minimum:1,maximum:10000}, subgroupCount: shiftWindow,
+      rules: objectSchema({
+        required: ["rule1","rule2","rule3","rule4","rule5","rule6","rule7","rule8"],
+        properties: {
+          rule1: shiftRule({threshold:shiftThreshold}), rule2: shiftRule({window:{...shiftWindow,minimum:2}}),
+          rule3: shiftRule({window:{...shiftWindow,minimum:2}}), rule4: shiftRule({window:{...shiftWindow,minimum:3}}),
+          rule5: shiftRule({window:shiftWindow,count:shiftWindow,threshold:shiftThreshold}),
+          rule6: shiftRule({window:shiftWindow,count:shiftWindow,threshold:shiftThreshold}),
+          rule7: shiftRule({window:shiftWindow,threshold:shiftThreshold}),
+          rule8: shiftRule({window:shiftWindow,threshold:shiftThreshold}),
+        }, additionalProperties:false,
+      }),
+      curve: objectSchema({
+        required:["input","lower","upper","points"],
+        properties:{input:enumSchema(["meanShift","shiftedPartSd","biasSd","repeatabilitySd","inControlPartSd"]),
+          lower:numberSchema(),upper:numberSchema(),points:{type:"integer",minimum:2,maximum:21}},
+        additionalProperties:false,
+      }),
+    }, additionalProperties:false,
+  });
   const msaSettings = objectSchema({ required:["model","estimator","confidenceLevel","sigmaMultiplier","tolerance","referenceValue","tolerancePortion","historicalSigma","maxIterations","convergenceLimit","missingPolicy"],
     properties:{
       empReports: objectSchema({
@@ -917,6 +957,7 @@ export const analysisCommandSchemas = (() => {
           measurementIncrement: nullableSchema(numberSchema({ minimum: Number.MIN_VALUE })),
           lowerTolerance: nullableSchema(numberSchema()),
           upperTolerance: nullableSchema(numberSchema()),
+          shiftProfile,
         },
         additionalProperties: false,
       }),
@@ -1752,5 +1793,8 @@ export function createAnalysisCommandHandlers(
     return { item, definition: clone(item.definition), dataset, state };
   }
 
-  return { create, update, run };
+  return { create, update, run,
+    shiftProfile:(input:Parameters<typeof runMsaEmpShiftCommand>[0],controls?:{signal?:AbortSignal})=>
+      runMsaEmpShiftCommand(input,{...resolvedDependencies,runAnalysis:run},controls?.signal),
+  };
 }

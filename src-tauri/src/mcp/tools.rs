@@ -1761,6 +1761,16 @@ pub struct AnalysisRunToolInput {
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MsaEmpShiftToolInput {
+    pub analysis_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<crate::models::msa_emp_shift::MsaEmpShiftSettings>,
+}
+
+pub type MsaEmpShiftToolOutput = ToolCommandResult<crate::models::msa_emp_shift::MsaEmpShiftResponse>;
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DatasetMeta {
     pub id: String,
     pub name: String,
@@ -2195,6 +2205,12 @@ pub fn tool_catalog() -> Vec<McpToolCatalogEntry> {
             "Run an Analysis document",
             false,
         ),
+        entry::<MsaEmpShiftToolInput, MsaEmpShiftToolOutput>(
+            "statsplayground_analysis_msa_shift_profile",
+            "analysis.msaShiftProfile",
+            "Preview EMP shift detection probabilities without changing the saved analysis; uses saved settings or optional overrides",
+            true,
+        ),
         entry::<ReportCreateToolInput, ReportCreateToolOutput>(
             "statsplayground_report_create",
             "report.create",
@@ -2284,6 +2300,7 @@ fn validate_tool_input(command: &str, value: Value) -> Result<Value, McpError> {
         "analysis.create" => normalize_json::<AnalysisCreateToolInput>(value),
         "analysis.update" => normalize_json::<AnalysisUpdateToolInput>(value),
         "analysis.run" => normalize_json::<AnalysisRunToolInput>(value),
+        "analysis.msaShiftProfile" => normalize_json::<MsaEmpShiftToolInput>(value),
         "report.create" => normalize_json::<ReportCreateToolInput>(value),
         "report.update" => normalize_json::<ReportUpdateToolInput>(value),
         "snapshot.create" => normalize_json::<SnapshotCreateToolInput>(value),
@@ -2356,6 +2373,7 @@ fn serialize_tool_output(
             serialize_output::<AnalysisCommandResultData>(command, response)
         }
         "analysis.run" => serialize_output::<AnalysisRunResultData>(command, response),
+        "analysis.msaShiftProfile" => serialize_output::<crate::models::msa_emp_shift::MsaEmpShiftResponse>(command, response),
         "report.create" | "report.update" => {
             serialize_output::<ReportCommandResultData>(command, response)
         }
@@ -2609,6 +2627,21 @@ mod tests {
     };
     use rmcp::model::{CallToolRequestParams, CallToolResponse};
     use serde::Deserialize;
+
+    #[test]
+    fn msa_emp_shift_mcp_read_tool_preserves_settings_and_rejects_unknown_fields() {
+        let tool=tool_catalog().into_iter().find(|entry| entry.command=="analysis.msaShiftProfile")
+            .expect("EMP profiler must be exposed as a read tool");
+        assert_eq!(tool.name,"statsplayground_analysis_msa_shift_profile");
+        assert!(tool.read_only);
+        let settings=crate::models::msa_emp_shift::MsaEmpShiftSettings::from_components(3.0,1.0,1.0);
+        let value=json!({"analysisId":"emp-1","settings":settings});
+        assert_eq!(validate_tool_input("analysis.msaShiftProfile",value.clone()).unwrap(),value);
+        assert!(validate_tool_input("analysis.msaShiftProfile",json!({"analysisId":"emp-1","cachedProbability":0.5})).is_err());
+        let mut bad=value;
+        bad["settings"]["cachedProbability"]=json!(0.5);
+        assert!(validate_tool_input("analysis.msaShiftProfile",bad).is_err());
+    }
 
     #[test]
     fn bundled_guide_examples_use_valid_catalog_arguments() {

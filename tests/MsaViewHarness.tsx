@@ -7,6 +7,8 @@ import { createMsaDocument } from "../src/components/analysis/adapters/msaAnalys
 import { createMsaDefinition, withMsaMethod, type MsaLauncher, type MsaMethod, type MsaRequest, type MsaResponse, type MsaStudy, type MsaChartPreferences } from "../src/types/msa";
 import type { DatasetMeta } from "../src/types/data";
 import type { MsaEmpGrrReport, MsaEmpReports, MsaEmpReportSettings } from "../src/types/msaEmp";
+import { shiftSettings, shiftResponse } from "./msaEmpShiftFixture";
+import type { MsaEmpShiftRequest } from "../src/types/msaEmpShift";
 import i18n from "../src/i18n";
 import "../src/index.css";
 import "../src/components/msa/msa.css";
@@ -77,11 +79,13 @@ function empReportFixture(): MsaEmpReports {
   };
 }
 
-export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", method, persisted, chartSaveFailure, holdChartSave=false, advancedEmp=false }: {
+export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", method, persisted, chartSaveFailure, holdChartSave=false, advancedEmp=false, readOnly=false, holdProfiles=false }: {
   locale?:string;dark?:boolean;dispersionType?:"range"|"standardDeviation";study?:MsaStudy;persisted?:MsaChartPreferences;
   chartSaveFailure?: "beforeUpdate" | "afterUpdate"; holdChartSave?: boolean;
   method?: MsaMethod;
   advancedEmp?: boolean;
+  readOnly?: boolean;
+  holdProfiles?: boolean;
 }) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
   let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
@@ -100,11 +104,27 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
   const saveAttempt = useRef(0);
   const [attempts, setAttempts] = useState(0);
   const [finishSave, setFinishSave] = useState<(() => void) | null>(null);
-  const dataset:DatasetMeta={id:"fixture",name:"Shareable reference",sourcePath:null,sourceType:"manual",rowCount:3,colCount:1,generation:0,createdAt:"now",updatedAt:"now"};
-  const runtime = useMemo(() => ({getDatasetGeneration:async()=>0,runMsa:async(request: MsaRequest):Promise<MsaResponse>=>{
+  const [profileRequests,setProfileRequests] = useState(0);
+  const [profileCancels,setProfileCancels] = useState(0);
+  const [pendingProfiles,setPendingProfiles] = useState<{id:number;finish:()=>void}[]>([]);
+  const profileSerial = useRef(0);
+  const [sourceVersion,setSourceVersion] = useState(0);
+  const dataset:DatasetMeta={id:"fixture",name:"Shareable reference",sourcePath:null,sourceType:"manual",rowCount:3,colCount:1,generation:0,createdAt:"now",updatedAt:`now-${sourceVersion}`};
+  const runtime = useMemo(() => ({getDatasetGeneration:async()=>0,
+    runMsaEmpShift:async(request:MsaEmpShiftRequest)=>{
+      const id=++profileSerial.current;
+      setProfileRequests((count)=>count+1);
+      if (holdProfiles) await new Promise<void>((finish)=>setPendingProfiles((pending)=>[...pending,{id,finish}]));
+      return shiftResponse(request);
+    },
+    cancelMsaEmpShift:async()=>{setProfileCancels((count)=>count+1);},
+    runMsa:async(request: MsaRequest):Promise<MsaResponse>=>{
       const {definition,...identity}=request;
       return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,method:definition.settings.method,
         ...(advancedEmp && definition.settings.method === "emp" ? { empReports: empReportFixture() } : {}),
+        ...(advancedEmp && definition.settings.method === "emp" ? {empShiftBasis:{
+          token:`basis-${request.configRevision}-${sourceVersion}`,defaults:shiftSettings(),fitReused:request.configRevision>1,
+        }} : {}),
         ...(definition.settings.method === "emp" ? { emp: {
           basis: "varianceComponents" as const, testRetestError: 1, probableError: 0.67449, degreesOfFreedom: null,
           intraclassNoBias: 0.81, intraclassWithBias: 0.65, intraclassWithInteraction: 0.6,
@@ -148,17 +168,25 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
         ]}:null,
         points:[10,11,12].map((y,i)=>({rowId:String(i+1),x:i+1,y:study==="linearityBias"?y-10:y,group:"measurements",fitted:study==="linearityBias"?i+1:10,lower:study==="linearityBias"?i:7,upper:study==="linearityBias"?i+2:13})),
       };
-    }}), [advancedEmp, study]);
+    }}), [advancedEmp, study, holdProfiles, sourceVersion]);
   return <div style={{width:"100%",minWidth:0}} lang={locale}><AnalysisView item={item} dataset={dataset}
-    onDefinitionChange={async (patch) => {
+    onDefinitionChange={readOnly ? undefined : async (patch) => {
       const attempt = ++saveAttempt.current;
       setAttempts(attempt);
       if (holdChartSave) await new Promise<void>((resolve) => setFinishSave(() => resolve));
       if (attempt === 1 && chartSaveFailure === "beforeUpdate") throw new Error("project_catalog_session_stale");
       if (patch.presentation?.layout === "msa-v1") setItem({ ...item, presentation: patch.presentation });
+      if (patch.definition?.kind === "msa") setItem({...item,definition:patch.definition,configRevision:patch.configRevision ?? item.configRevision+1});
       if (attempt === 1 && chartSaveFailure === "afterUpdate") throw new Error("project_document_revision_conflict");
     }} runtime={runtime} /><output aria-label="Saved chart preferences">{JSON.stringify(item.presentation.charts)}</output>
     <output aria-label="Chart preference save attempts">{attempts}</output>
+    <output aria-label="Saved EMP profiler settings" style={{overflowWrap:"anywhere"}}>{JSON.stringify(item.definition.settings.empReports?.shiftProfile)}</output>
+    <output aria-label="Shift profile requests">{profileRequests}</output>
+    <output aria-label="Shift profile cancellations">{profileCancels}</output>
+    {holdProfiles && <button onClick={()=>setSourceVersion((version)=>version+1)}>Replace profiler dataset</button>}
+    {pendingProfiles.map(({id,finish})=><button key={id} onClick={()=>{
+      finish();setPendingProfiles((pending)=>pending.filter((profile)=>profile.id!==id));
+    }}>Finish shift profile {id}</button>)}
     {finishSave && <button onClick={() => { finishSave(); setFinishSave(null); }}>Finish chart save</button>}
     </div>;
 }

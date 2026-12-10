@@ -32,7 +32,7 @@ export function comparisonOption(report: MsaEmpComparison, display: MsaEmpCompar
     series:[{
       type:display.style === "connected" ? "line" : "scatter",
       data:report.groups.map((group) => group.value),symbolSize:8,
-      markLine:lines.length ? {symbol:"none",silent:true,label:{formatter:"{b}"},data:lines} : undefined,
+      markLine:lines.length ? {symbol:"none",silent:true,label:{formatter:"{b}",position:"insideEndTop"},data:lines} : undefined,
       markArea:display.limits !== false && display.shading ? {
         silent:true,itemStyle:{opacity:0.08},data:[[{yAxis:first.lower},{yAxis:first.upper}]],
       } : undefined,

@@ -27,6 +27,7 @@ pub struct WorkflowRunJournalEntry {
 pub struct AppState {
     pub graph_new: crate::services::graph_new_service::GraphNewRuntime,
     pub graph_new_epoch: AtomicU64,
+    pub msa_emp_shift: crate::services::msa_service::MsaEmpShiftRuntime,
     pub db: SharedDatabase,
     pub(crate) project_transition: Mutex<()>,
     pub(crate) project_group_requests: crate::services::project_migration_request::MigrationRequests,
@@ -53,6 +54,7 @@ impl AppState {
         Ok(Self {
             graph_new: Default::default(),
             graph_new_epoch: AtomicU64::new(0),
+            msa_emp_shift: Default::default(),
             db: SharedDatabase::temporary(engine),
             project_transition: Mutex::new(()),
             project_migrations: Default::default(),
@@ -98,6 +100,7 @@ impl AppState {
         *table_navigation = Arc::new(replacement_navigation);
         *tabulate_sessions = Arc::new(replacement_tabulate);
         self.graph_new_epoch.fetch_add(1, Ordering::AcqRel);
+        self.msa_emp_shift.invalidate()?;
         // Clear column display props
         let mut display = self
             .column_display

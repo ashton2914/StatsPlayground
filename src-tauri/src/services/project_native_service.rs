@@ -131,6 +131,7 @@ impl<'a> NativeProjectService<'a> {
             .write()
             .map_err(|error| AppError::Database(error.to_string()))?;
         self.state.graph_new_epoch.fetch_add(1, Ordering::AcqRel);
+        self.state.msa_emp_shift.invalidate()?;
         self.state.graph_new.shutdown()?;
         live_navigation.shutdown()?;
         live_tabulate.shutdown()?;
@@ -158,6 +159,7 @@ impl<'a> NativeProjectService<'a> {
         *live_database = Some(database);
         self.state.save_coordinator.require_native_context();
         self.state.graph_new_epoch.fetch_add(1, Ordering::AcqRel);
+        self.state.msa_emp_shift.invalidate()?;
         Ok(ProjectOpenSummary {
             project,
             settings_revision: header.committed_revision,
@@ -275,6 +277,7 @@ impl<'a> NativeProjectService<'a> {
             .write()
             .map_err(|e| AppError::Database(e.to_string()))?;
         self.state.graph_new_epoch.fetch_add(1, Ordering::AcqRel);
+        self.state.msa_emp_shift.invalidate()?;
         self.state.graph_new.shutdown()?;
         live_navigation.shutdown()?;
         live_tabulate.shutdown()?;

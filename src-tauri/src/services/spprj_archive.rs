@@ -10948,6 +10948,14 @@ mod tests {
             let mut conflicting = emp.clone();
             conflicting["definition"]["settings"]["tolerance"] = json!(29.0);
             assert!(validate_analysis_value(&conflicting,"Conflicting EMP tolerance").is_err());
+            emp["definition"]["settings"]["empReports"]["shiftProfile"] =
+                serde_json::to_value(crate::models::msa_emp_shift::MsaEmpShiftSettings::from_components(3.0,1.0,1.0)).unwrap();
+            let mut invalid_profile = emp.clone();
+            invalid_profile["definition"]["settings"]["empReports"]["shiftProfile"]["subgroupSize"] = json!(0);
+            assert!(validate_analysis_value(&invalid_profile,"Invalid EMP profiler").is_err());
+            invalid_profile = emp.clone();
+            invalid_profile["definition"]["settings"]["empReports"]["shiftProfile"]["cachedProbability"] = json!(0.9);
+            assert!(validate_analysis_value(&invalid_profile,"No persisted profiler results").is_err());
             emp["presentation"]["charts"]["emp"] = json!({
                 "aiagLabels":true, "discriminationRatio":true
             });

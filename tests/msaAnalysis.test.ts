@@ -7,6 +7,7 @@ import { analysisExecutors } from "../src/components/analysis/analysisExecutors"
 import { describeAnalysisDocument } from "../src/components/analysis/analysisEditorRegistry";
 import { createMsaChartPresentationPatch } from "../src/components/analysis/analysisGraphPolicies";
 import { biasOption, comparisonOption, componentOption, gaugePatternOption, histogramOption, stabilityOption, subgroupOption } from "../src/components/analysis/renderers/msaChartOptions";
+import { init as initChart } from "echarts";
 import { createAnalysisExecutionController, executeAnalysisWithFence } from "../src/components/analysis/useAnalysisExecution";
 import { resolveReportDependency } from "../src/components/report/ReportEmbed";
 import { parseReportMarkdown } from "../src/utils/reportParser";
@@ -94,6 +95,14 @@ const empReportSettingsSchema = settingsSchema?.properties?.empReports;
 assert.equal(empReportSettingsSchema?.additionalProperties, false, "EMP report settings must use a strict optional schema");
 assert.equal(empReportSettingsSchema?.properties?.schemaVersion.const, 1);
 assert.equal(settingsSchema?.required?.includes("empReports"), false, "Old MSA definitions must not require advanced settings");
+const shiftSchema = empReportSettingsSchema?.properties?.shiftProfile;
+assert.equal(shiftSchema?.additionalProperties, false, "Profiler settings require a strict versioned contract");
+assert.equal(shiftSchema?.properties?.schemaVersion.const, 1);
+assert.equal(shiftSchema?.properties?.rules.additionalProperties, false);
+for (let rule = 1; rule <= 8; rule++) {
+  assert.equal(shiftSchema?.properties?.rules.properties?.[`rule${rule}`]?.properties?.enabled.type, "boolean");
+}
+assert.equal(empReportSettingsSchema?.required?.includes("shiftProfile"), false, "Older EMP settings do not require a profiler");
 const empReportPresentationSchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.emp;
 assert.equal(empReportPresentationSchema?.additionalProperties, false, "EMP display options must be validated independently of statistical settings");
 assert.equal(empReportPresentationSchema?.properties?.aiagLabels.type, "boolean");
@@ -115,6 +124,22 @@ const comparisonData = {
 };
 const comparisonChart = JSON.parse(JSON.stringify(comparisonOption(comparisonData, {style:"needles",shading:true}, (key) => key)));
 assert.equal(comparisonChart.series[0].type, "scatter");
+const narrowComparison = initChart(null, undefined, { renderer:"svg", ssr:true, width:420, height:400 });
+try {
+  narrowComparison.setOption(comparisonOption(comparisonData, {}, (key) => key));
+  narrowComparison.renderToSVGString();
+  const labels = narrowComparison.getZr().storage.getDisplayList().filter((element) =>
+    element.type === "tspan" && ["centerLine","lower","upper"].includes(element.style.text));
+  assert.equal(labels.length,3,"Every comparison reference line must have a rendered label");
+  for (const element of labels) {
+    const bounds = element.getBoundingRect().clone();
+    if (element.transform) bounds.applyTransform(element.transform);
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 420,
+      `Comparison label ${element.style.text} must remain inside a narrow chart: ${bounds.x + bounds.width}`);
+  }
+} finally {
+  narrowComparison.dispose();
+}
 assert.equal(comparisonChart.series[0].markArea.data[0][0].yAxis, 9);
 assert.ok(comparisonChart.yAxis.min < 9 && comparisonChart.yAxis.max > 12,
   "ANOM axes must include both decision limits, not only observed statistics");
@@ -192,6 +217,10 @@ const reportSource=readFileSync(new URL("../src/components/analysis/renderers/Ms
 for(const primitive of ["AnalysisFrame","AnalysisStack","AnalysisText","AnalysisTable","AnalysisButton","AnalysisGraph"])assert.ok(reportSource.includes(`<${primitive}`),primitive);
 assert.equal(/<(table|button)\b/.test(reportSource),false);
 assert.equal(/DistributionView|FitYByXView/.test(reportSource),false);
+const profilerSource=readFileSync(new URL("../src/components/analysis/renderers/MsaEmpShiftProfiler.tsx",import.meta.url),"utf8");
+for(const primitive of ["AnalysisFrame","AnalysisStack","AnalysisText","AnalysisTable","AnalysisButton","AnalysisGraph"])
+  assert.ok(profilerSource.includes(`<${primitive}`),`EMP profiler ${primitive}`);
+assert.equal(/<(table|button)\b/.test(profilerSource),false);
 const presentationChange=createMsaChartPresentationPatch(document,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater",diagnostics:{rawObservations:true,limits:false},comparisons:{style:"connected",shading:true}},"later");
 assert.equal(presentationChange.statisticalInputsChanged,false);
 assert.equal(presentationChange.patch.definition,undefined);

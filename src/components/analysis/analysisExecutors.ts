@@ -21,6 +21,7 @@ import type { FitYByXRequest, FitYByXResponse } from "@/types/fitYByX";
 import type { FitModelRequest, FitModelResult } from "@/types/fitModel";
 import type { HypothesisTestRequest, HypothesisTestResponse } from "@/types/hypothesisTest";
 import type { MsaRequest, MsaResponse } from "@/types/msa";
+import type { MsaEmpShiftIdentity, MsaEmpShiftRequest, MsaEmpShiftResponse } from "@/types/msaEmpShift";
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
@@ -53,6 +54,8 @@ export interface AnalysisExecutionDependencies {
   runFitModel?: (request: FitModelRequest) => Promise<FitModelResult>;
   runHypothesisTest?: (request: HypothesisTestRequest) => Promise<HypothesisTestResponse>;
   runMsa?: (request: MsaRequest) => Promise<MsaResponse>;
+  runMsaEmpShift?: (request: MsaEmpShiftRequest) => Promise<MsaEmpShiftResponse>;
+  cancelMsaEmpShift?: (identity: MsaEmpShiftIdentity) => Promise<void>;
   runControlChart?: (request: ControlChartRequest) => Promise<ControlChartResponse>;
   runPareto?: (request: ParetoRequest) => Promise<ParetoResponse>;
   runProcessScreening?: (request: ProcessScreeningRequest) => Promise<ProcessScreeningResponse>;

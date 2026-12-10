@@ -68,6 +68,7 @@ import {
   type HypothesisTestAnalysisEditorItem,
 } from "./analysis/adapters";
 import { toAnalysisEditorItem } from "./analysis/analysisEditorRegistry";
+import { msaReportUpdateDraft } from "./analysis/adapters/msaAnalysisAdapter";
 import {
   DistributionDialog,
   type DistributionFieldInfo,
@@ -3292,7 +3293,7 @@ export function Workspace() {
                     }
                   }}
                   onDefinitionChange={readOnly ? undefined : (patch) => {
-                    if (item.analysisKind === "msa" && patch.presentation?.layout === "msa-v1") {
+                    if (item.analysisKind === "msa" && (patch.presentation?.layout === "msa-v1" || patch.definition?.kind === "msa")) {
                       return applicationRuntime.execute(
                         {
                           type: "analysis.update",
@@ -3300,7 +3301,7 @@ export function Workspace() {
                             analysisId: item.id,
                             analysisKind: "msa",
                             expectedConfigRevision: item.configRevision,
-                            draft: { definition: item.definition, presentation: patch.presentation },
+                            draft: msaReportUpdateDraft(item, patch),
                           },
                         },
                         { kind: "ui" },

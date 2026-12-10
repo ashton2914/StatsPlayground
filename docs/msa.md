@@ -182,8 +182,8 @@ unavailability reasons; overflow is an error, not a null success.
 
 Advanced options are optional under `settings.empReports` with `schemaVersion:1`.
 Legacy definitions remain unchanged; presentation-only edits do not add options
-or change estimators. The separate comparison reports are described below;
-integrated linearity, misclassification and shift profiling remain separate work.
+or change estimators. Separate comparison, integrated linearity,
+misclassification and shift-profiler reports are described below.
 
 ### Formal ANOM comparisons
 
@@ -312,6 +312,73 @@ Narrow intervals retain their independently computed width to avoid CDF
 cancellation. Convergence/work failures are explicit errors; only probability
 roundoff within 1e-9 of [0,1] is clipped. These numerical bounds are not claims
 of distributional or reference-platform parity.
+
+### EMP Shift Detection Profiler method
+
+The profiler models independent normal subgroup means with fresh rule history.
+Their variance is `part SD^2/n + bias SD^2 + repeatability SD^2/n`: bias is
+constant within each subgroup, not reduced by subgroup size. In-control part
+SD determines the chart sigma; shifted part SD determines the alternative.
+The mean shift is an additive change in measurement units. Initial component
+SDs use the fitted full model, including interaction in the bias component,
+independently of the EMP R&R interaction-display preference. Defaults are ten
+subgroups of size one, zero mean shift and only rule 1 enabled.
+
+The eight Nelson-style rules use standardized subgroup means about the
+in-control center. Defaults are: one point beyond 3 sigma; nine points on one
+side; six strictly increasing/decreasing; fourteen strictly alternating;
+two of three beyond 2 sigma on the same side; four of five beyond 1 sigma on
+the same side; fifteen strictly within 1 sigma; eight strictly outside 1 sigma
+on either side. Threshold comparisons are strict. Ties break trends and
+alternation; center points break same-side runs. Window rules require their
+entire window, never source-data history. Combined rules mean any signal,
+not the sum of separate rule probabilities. Windows and positive thresholds
+are configurable. Disabling every rule gives no signals.
+
+Rule 1 alone uses normal tails and `-expm1(k*log1p(-p))`; zero shifted variance
+has an explicit point-mass interpretation. Sequence rules use 65,536 paths
+in eight deterministically scrambled Halton batches, with nested affine digit
+permutations, independent additive rotations, normal inverse-CDF draws and
+common paths for all curve points. Digit expansion continues below 1e-10;
+this avoids the high-dimensional sequence correlations of additive shifts
+alone. Reported uncertainty is the
+standard error across eight batch estimates, not a certified confidence bound.
+False-alarm probability is calculated separately under the in-control model.
+The independent reference-grid acceptance target is absolute probability error
+at most .003; numerical validation results are recorded with acceptance evidence.
+
+Bounds are 1-256 subgroups, size 1-10,000, at most 21 curve points, and
+16,777,216 point-path-subgroup evaluations, including the current input and
+false alarm. Excess work is rejected, never met by reducing the path count.
+Curve axes are the five continuous inputs; subgroup size/count are not curve
+axes. Every point must have finite representable scales and positive control
+sigma. Only settings persist in the Analysis definition; fitted bases, tokens,
+requests and results are ephemeral and server-owned. Missing/expired/stale
+bases require rerunning the analysis, never frontend-fitted substitutes.
+
+Open **Shift Detection Profiler** in the EMP report to start a preview.
+Closing its frame cancels outstanding computation. Editing inputs previews
+without changing the document, coalescing edits for 300 ms before calculation;
+**Save profiler settings** uses the common
+revisioned Analysis update. Failed saves retain editable inputs and offer a
+retry, including failures reported after a document update. Read-only report
+embeddings display persisted inputs and probabilities but cannot edit or save.
+
+The read application command `analysis.msaShiftProfile`, exposed as
+`statsplayground_analysis_msa_shift_profile`, accepts `analysisId` and optional
+complete `settings`. Omitting settings uses the saved profile or server-issued
+full-model defaults. It does not mutate the Analysis or project revision.
+Its native calculation runs on a blocking worker, outside the UI/DB lock.
+Responses echo the complete Analysis, dataset, revision, request and basis
+identity; obsolete results are hidden before paint.
+
+The ephemeral server cache holds at most 16 fitted bases, four core fits
+within a 16 MiB serialized-response/key budget, four active calculations and
+32 cancellation identities.
+Core reuse excludes only `shiftProfile` from the fit key. Project incarnation,
+physical dataset table identity, generation and metadata versions fence reuse;
+project replacement cancels active work. A profile result can be reused only
+for matching basis/settings, with the new request identity echoed.
 
 ### EMP chart display
 

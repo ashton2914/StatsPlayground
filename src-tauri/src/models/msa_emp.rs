@@ -11,6 +11,8 @@ pub struct MsaEmpReportSettings {
     pub measurement_increment: Option<f64>,
     pub lower_tolerance: Option<f64>,
     pub upper_tolerance: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shift_profile: Option<super::msa_emp_shift::MsaEmpShiftSettings>,
 }
 
 impl Default for MsaEmpReportSettings {
@@ -22,6 +24,7 @@ impl Default for MsaEmpReportSettings {
             measurement_increment: None,
             lower_tolerance: None,
             upper_tolerance: None,
+            shift_profile: None,
         }
     }
 }

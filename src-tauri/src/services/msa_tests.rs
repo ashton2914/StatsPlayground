@@ -105,6 +105,136 @@ fn emp_options(request: &MsaRequest, include_interactions: bool) -> MsaRequest {
     serde_json::from_value(value).expect("Versioned EMP report settings should be accepted")
 }
 
+pub(super) fn shift_service_fixture() -> (crate::state::AppState,MsaRequest) {
+    let state = crate::state::AppState::new().unwrap();
+    let req = emp_request();
+    seed_shift_fixture(&state,&req);
+    (state,req)
+}
+
+fn seed_shift_fixture(state:&crate::state::AppState,req:&MsaRequest) {
+    let db = state.db.lock().unwrap();
+    db.create_empty_table(&req.dataset_id,"EMP shift",&["y".into(),"part".into(),"op".into()],
+        &["DOUBLE".into(),"VARCHAR".into(),"VARCHAR".into()]).unwrap();
+    let table = DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(&req.dataset_id));
+    let sql = format!("INSERT INTO {table} (_row_id,y,part,op) VALUES ($1,$2,$3,$4)");
+    for (i,r) in emp_component_fixture().iter().enumerate() {
+        db.conn().execute(&sql,duckdb::params![i as i64+1,r.y,&r.part,&r.operator]).unwrap();
+    }
+}
+
+pub(super) fn shift_request(response:&MsaResponse,id:&str)->crate::models::msa_emp_shift::MsaEmpShiftRequest {
+    use crate::models::msa_emp_shift::*;
+    let basis = response.emp_shift_basis.as_ref().expect("EMP run must issue a server-owned fitted basis");
+    MsaEmpShiftRequest {
+        identity:MsaEmpShiftIdentity{
+            analysis_kind:response.analysis_kind.clone(),analysis_id:response.analysis_id.clone(),
+            dataset_id:response.dataset_id.clone(),generation:response.generation,
+            config_revision:response.config_revision,request_fingerprint:response.request_fingerprint.clone(),
+            basis_token:basis.token.clone(),profile_request_id:id.into(),
+        },settings:basis.defaults.clone(),
+    }
+}
+
+#[test]
+fn msa_emp_shift_service_basis_defaults_and_reuse() {
+    let (state,mut req) = shift_service_fixture();
+    let service = MsaService::new(&state);
+    let first = service.run(req.clone()).unwrap();
+    let input = shift_request(&first,"first");
+    assert!((input.settings.shifted_part_sd-3.0).abs()<1e-10);
+    assert!((input.settings.bias_sd-3.0_f64.sqrt()).abs()<1e-10,"include full reproducibility");
+    assert!((input.settings.repeatability_sd-1.0).abs()<1e-10);
+    let output = service.profile_shift(input.clone()).unwrap();
+    assert_eq!(output.identity,input.identity);
+    assert_eq!(output.settings,input.settings);
+    req.config_revision += 1;
+    req.request_fingerprint = "profile-save".into();
+    let mut options = crate::models::msa_emp::MsaEmpReportSettings::default();
+    let mut profile = input.settings.clone();
+    profile.mean_shift=1.0;
+    options.shift_profile=Some(profile);
+    // Keep every other report input identical to the original optional defaults.
+    req.definition.settings.emp_reports=Some(options.clone());
+    let baseline_with_options = service.run(req.clone()).unwrap();
+    options.shift_profile.as_mut().unwrap().mean_shift=2.0;
+    req.definition.settings.emp_reports=Some(options);
+    req.config_revision += 1;
+    req.request_fingerprint = "profile-save-2".into();
+    let reused=service.run(req.clone()).unwrap();
+    assert!(reused.emp_shift_basis.as_ref().unwrap().fit_reused,"profiler-only save must not refit");
+    assert_ne!(baseline_with_options.emp_shift_basis.as_ref().unwrap().token,reused.emp_shift_basis.as_ref().unwrap().token);
+    assert!(service.profile_shift(shift_request(&baseline_with_options,"old-revision")).is_err());
+    req.definition.settings.confidence_level=0.9;
+    req.config_revision+=1;
+    req.request_fingerprint="other-statistical-input".into();
+    assert!(!service.run(req).unwrap().emp_shift_basis.as_ref().unwrap().fit_reused,
+        "every other statistical input must miss the profiler-only fit cache");
+}
+
+#[test]
+fn msa_emp_shift_service_rejects_mismatched_fences_and_missing_basis() {
+    let (state,req)=shift_service_fixture();
+    let service=MsaService::new(&state);
+    let response=service.run(req).unwrap();
+    let input=shift_request(&response,"fence");
+    for field in ["analysisKind","analysisId","datasetId","generation","configRevision","requestFingerprint","basisToken"] {
+        let mut value=serde_json::to_value(&input).unwrap();
+        value["identity"][field]=if matches!(field,"generation"|"configRevision"){serde_json::json!(999)}else{serde_json::json!("wrong")};
+        let bad=serde_json::from_value(value).unwrap();
+        assert!(service.profile_shift(bad).is_err(),"must reject {field}");
+    }
+}
+
+#[test]
+fn msa_emp_shift_service_cancellation_before_registration_is_fenced() {
+    let (state,req)=shift_service_fixture();
+    let service=MsaService::new(&state);
+    let response=service.run(req).unwrap();
+    let input=shift_request(&response,"cancel-before-register");
+    service.cancel_shift(input.identity.clone()).unwrap();
+    assert!(service.profile_shift(input.clone()).is_err(),"cancellation cannot lose a scheduling race");
+    let mut other=input;
+    other.identity.profile_request_id="different-request".into();
+    assert!(service.profile_shift(other).is_ok(),"a tombstone cannot cancel a different request");
+}
+
+#[test]
+fn msa_emp_shift_service_invalidates_reused_project_and_table_ids() {
+    let (state,req)=shift_service_fixture();
+    let first=MsaService::new(&state).run(req.clone()).unwrap();
+    let old=shift_request(&first,"old-project");
+    state.reset_db().unwrap();
+    seed_shift_fixture(&state,&req);
+    assert!(MsaService::new(&state).profile_shift(old).is_err(),"project incarnation defeats reused IDs/generation");
+    let second=MsaService::new(&state).run(req.clone()).unwrap();
+    let old=shift_request(&second,"old-physical-table");
+    {
+        let db=state.db.lock().unwrap();
+        db.delete_dataset(&req.dataset_id).unwrap();
+    }
+    seed_shift_fixture(&state,&req);
+    assert!(MsaService::new(&state).profile_shift(old).is_err(),"physical incarnation defeats reused IDs/generation");
+}
+
+#[test]
+fn msa_emp_shift_service_bounds_basis_cache_and_checks_dataset_versions() {
+    let (state,mut req)=shift_service_fixture();
+    let service=MsaService::new(&state);
+    let original=service.run(req.clone()).unwrap();
+    for i in 0..17 {
+        req.analysis_id=format!("other-{i}");
+        service.run(req.clone()).unwrap();
+    }
+    assert!(service.profile_shift(shift_request(&original,"evicted")).is_err(),"bounded cache must evict old bases");
+    let current=service.run(req.clone()).unwrap();
+    {
+        let db=state.db.lock().unwrap();
+        db.conn().execute("UPDATE _meta_datasets SET updated_at=? WHERE id=?",duckdb::params!["replacement-version",&req.dataset_id]).unwrap();
+    }
+    assert!(service.profile_shift(shift_request(&current,"old-version")).is_err());
+}
+
 #[test]
 fn msa_emp_misclassification_full_model_and_derived_tolerance() {
     let rows = emp_component_fixture();
@@ -352,6 +482,30 @@ fn msa_emp_grr_conventions() {
         serde_json::to_value(&out.components).unwrap(),
         included["components"]
     );
+}
+
+#[test]
+fn msa_emp_grr_preserves_small_atomic_bias_with_large_interaction() {
+    let mut req = emp_request();
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    let mut rows = Vec::new();
+    for (operator, op) in [("a", -1.0), ("b", 1.0)] {
+        for (part, pv) in [("p", -1.0), ("q", 1.0)] {
+            for error in [-0.5, 0.5] {
+                let y = 50_000_000.000000015 * op + 50_000_000.000000015 * pv
+                    + 50_000_000.0 * op * pv + error;
+                rows.push(row(y, part, operator, rows.len() + 1));
+            }
+        }
+    }
+    let out = compute(&req, &rows).unwrap();
+    let operator = out.components.iter().find(|c| c.source == "operator").unwrap().variance;
+    near(operator, 3.0, 1e-12);
+    let reports = serde_json::to_value(&out).unwrap();
+    let components = reports["empReports"]["empGaugeRr"]["components"].as_array().unwrap();
+    let variance = |name| components.iter().find(|c| c["source"] == name).unwrap()["variance"].as_f64().unwrap();
+    near(variance("reproducibility"), 3.0, 1e-12);
+    near(variance("gaugeRR"), 3.5, 1e-12);
 }
 
 #[test]

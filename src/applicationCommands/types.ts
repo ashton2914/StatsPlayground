@@ -504,6 +504,10 @@ export type ApplicationCommandRegistry = {
   "analysis.create": { input: AnalysisCreateInput; data: AnalysisCommandResult };
   "analysis.update": { input: AnalysisUpdateInput; data: AnalysisCommandResult };
   "analysis.run": { input: AnalysisRunInput; data: AnalysisRunResult };
+  "analysis.msaShiftProfile": {
+    input: { analysisId:string; settings?:import("@/types/msaEmpShift").MsaEmpShiftSettings };
+    data: import("@/types/msaEmpShift").MsaEmpShiftResponse;
+  };
   "graph.create": { input: GraphCreateInput; data: GraphCommandResult };
   "graph.update": { input: GraphUpdateInput; data: GraphCommandResult };
   "report.create": { input: ReportCreateInput; data: ReportCommandResult };
