@@ -38,12 +38,26 @@ export interface MsaDefinition {
   settings: MsaSettings;
 }
 export interface MsaChartPreferences {
+  diagnostics?: MsaDiagnosticDisplayOptions;
   emp?: MsaEmpDisplayPreferences;
   section?: "overview" | "pattern" | "diagnostics";
   percentage?: "contributionPercent" | "studyPercent";
   facet?: string;
   operator?: string;
 }
+export interface MsaDiagnosticDisplayOptions {
+  centerLine?: boolean;
+  connectPoints?: boolean;
+  limits?: boolean;
+  limitLabels?: boolean;
+  shading?: boolean;
+  separators?: boolean;
+  rawObservations?: boolean;
+}
+export const MSA_DIAGNOSTIC_DEFAULTS: Required<MsaDiagnosticDisplayOptions> = {
+  centerLine:true,connectPoints:true,limits:true,limitLabels:true,
+  shading:false,separators:false,rawObservations:false,
+};
 export type MsaLauncher = "msa" | "variabilityGauge";
 export interface MsaPresentation { schemaVersion: 1; layout: "msa-v1"; launcher?: MsaLauncher; charts?: MsaChartPreferences }
 export interface MsaChartLimits { center: number; lower: number; upper: number }

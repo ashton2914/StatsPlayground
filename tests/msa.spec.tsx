@@ -1,6 +1,26 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("EMP diagnostic display settings persist without changing the study", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 1000 });
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" dark />);
+  await component.getByRole("button", { name: "Diagnostics", exact: true }).click();
+  await component.getByRole("button", { name: "Chart display", exact: true }).click();
+  await component.getByRole("checkbox", { name: "Connect points", exact: true }).uncheck();
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"connectPoints":false');
+  await component.getByRole("checkbox", { name: "Raw observations", exact: true }).check();
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"rawObservations":true');
+  await expect(component.locator("canvas")).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await component.unmount();
+  const reopened = await mount(<MsaViewHarness study="crossed" method="emp" persisted={{
+    section:"diagnostics",diagnostics:{connectPoints:false,rawObservations:true},
+  }} />);
+  await reopened.getByRole("button", { name: "Chart display", exact: true }).click();
+  await expect(reopened.getByRole("checkbox", { name: "Connect points", exact: true })).not.toBeChecked();
+  await expect(reopened.getByRole("checkbox", { name: "Raw observations", exact: true })).toBeChecked();
+});
+
 test("EMP advanced Gauge R&R and resolution reports persist display-only options", async ({ mount, page }) => {
   await page.setViewportSize({ width: 460, height: 1000 });
   const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);

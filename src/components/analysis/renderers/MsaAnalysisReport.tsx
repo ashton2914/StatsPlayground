@@ -4,8 +4,8 @@ import type { EChartsOption } from "echarts";
 
 import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import type { AnalysisExecutionState } from "@/components/analysis/useAnalysisExecution";
-import { Select } from "@/components/ui";
-import { msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types/msa";
+import { Checkbox, Select } from "@/components/ui";
+import { MSA_DIAGNOSTIC_DEFAULTS, msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types/msa";
 import { MsaChart } from "./MsaChart";
 import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
 import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
@@ -174,8 +174,17 @@ function MsaCoreCharts({ result, preferences, preferenceSaveStatus, onRetryPrefe
           </AnalysisFrame>
           <AnalysisText>{label(gauge.interactionSupported ? "descriptiveInteraction" : "nestedScope")}</AnalysisText>
         </> : <>
-          {chart("dispersion", t(`msa.dispersion.${result.dispersion?.chartType ?? "range"}Chart`), subgroupOption(groups, result.dispersion?.chartType === "standardDeviation" ? "standardDeviation" : "range", gauge.dispersionLimits, label, centers?.dispersion))}
-          {chart("subgroup-means", result.method === "emp" ? t("msa.emp.averageChart") : label(gauge.meanLimits ? "xbar" : "descriptiveMeans"), subgroupOption(groups, "mean", gauge.meanLimits, label, centers?.mean))}
+          {result.method === "emp" && <AnalysisFrame title={t("msa.diagnosticDisplay.title")} defaultExpanded={false}>
+            <div className="analysis-msa-controls">
+              {(Object.keys(MSA_DIAGNOSTIC_DEFAULTS) as (keyof typeof MSA_DIAGNOSTIC_DEFAULTS)[]).map((option) => <Checkbox key={option}
+                checked={prefs.diagnostics?.[option] ?? MSA_DIAGNOSTIC_DEFAULTS[option]} disabled={preferenceSaveStatus === "saving"}
+                onChange={(event) => update({diagnostics:{...prefs.diagnostics,[option]:event.target.checked}})}>
+                {t(`msa.diagnosticDisplay.${option}`)}
+              </Checkbox>)}
+            </div>
+          </AnalysisFrame>}
+          {chart("dispersion", t(`msa.dispersion.${result.dispersion?.chartType ?? "range"}Chart`), subgroupOption(groups, result.dispersion?.chartType === "standardDeviation" ? "standardDeviation" : "range", gauge.dispersionLimits, label, centers?.dispersion, prefs.diagnostics))}
+          {chart("subgroup-means", result.method === "emp" ? t("msa.emp.averageChart") : label(gauge.meanLimits ? "xbar" : "descriptiveMeans"), subgroupOption(groups, "mean", gauge.meanLimits, label, centers?.mean, prefs.diagnostics))}
           <AnalysisText role="status">{gauge.limitsUnavailableReason ? label(gauge.limitsUnavailableReason) : label("subgroupAssumptions")}</AnalysisText>
         </>}
       </>}

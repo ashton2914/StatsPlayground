@@ -179,6 +179,11 @@
     "legacyJmpWorkflow":"保留已保存的计算设置。更改方法、模型或离散类型后采用当前流程；其他编辑不会改变计算。",
     "empDispersion":"对于重复、平衡的单因子或双因子交叉设计，EMP 结果采用极差；其他设计采用模型方差。图表仍显示所选的极差或标准差。单因子主效应或交叉研究请将操作员留空。",
     "empEstimation":"方差分量：支持的平衡单/双因子设计自动采用 EMS；其他设计采用有界 REML。六种模型均可独立于图表离散类型选择。",
+    "diagnosticDisplay": {
+      "title":"图表显示","centerLine":"中心线","connectPoints":"连接点",
+      "limits":"控制限","limitLabels":"控制限标签","shading":"控制限阴影",
+      "separators":"因子分隔线","rawObservations":"原始观测值"
+    },
     "empReports": {
       "settingsTitle": "EMP 报告设置",
       "measurementIncrement": "测量增量（可选）",

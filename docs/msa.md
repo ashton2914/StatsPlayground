@@ -185,6 +185,17 @@ Legacy definitions remain unchanged; presentation-only edits do not add options
 or change estimators. ANOM, integrated linearity, misclassification and shift
 profiling are not delivered by these three reports.
 
+### EMP chart display
+
+EMP Average/Range/Standard Deviation display controls are stored under
+`presentation.charts.diagnostics`: `centerLine`, `connectPoints`, `limits`,
+`limitLabels`, `shading`, `separators` and `rawObservations`. Omitting them
+retains the original display. Raw observations are overlaid only on the Average
+chart and retain their subgroup/row identity; dispersion charts never mix raw
+measurement units with ranges or standard deviations. Shading and control-limit
+lines require eligible backend limits, independently of descriptive centers.
+These controls do not change estimates, source rows or statistical revisions.
+
 ### Average-and-Range convention
 
 This is a normal-error **Average-and-Range GR&R**, not EMP or a relabeled REML

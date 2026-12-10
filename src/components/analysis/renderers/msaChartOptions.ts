@@ -1,5 +1,5 @@
 import type { EChartsOption, SeriesOption } from "echarts";
-import type { MsaChartLimits, MsaChartSubgroup, MsaResponse } from "@/types/msa";
+import { MSA_DIAGNOSTIC_DEFAULTS, type MsaChartLimits, type MsaChartSubgroup, type MsaDiagnosticDisplayOptions, type MsaResponse } from "@/types/msa";
 
 type Label = (key: string) => string;
 
@@ -54,16 +54,40 @@ export function gaugePatternOption(groups: MsaChartSubgroup[], nested: boolean, 
     yAxis: valueY(label(means ? "mean" : "measurement")), series };
 }
 
-export function subgroupOption(groups: MsaChartSubgroup[], key: "mean" | "range" | "standardDeviation", limits: MsaChartLimits | null, label: Label, center?: number | null): EChartsOption {
+export function subgroupOption(groups: MsaChartSubgroup[], key: "mean" | "range" | "standardDeviation", limits: MsaChartLimits | null, label: Label, center?: number | null, display?: MsaDiagnosticDisplayOptions): EChartsOption {
   const ids = [...new Set(groups.map((g) => g.seriesId))];
+  const options = { ...MSA_DIAGNOSTIC_DEFAULTS, ...display };
+  const centerValue = limits?.center ?? center;
+  const lines = [
+    ...(options.centerLine && centerValue != null ? [{ yAxis:centerValue, name:label("center"), label:{formatter:label("center")} }] : []),
+    ...(options.limits && limits ? [
+      { yAxis:limits.lower, name:label("lcl"), label:{formatter:label("lcl")}, lineStyle:{type:"dashed" as const} },
+      { yAxis:limits.upper, name:label("ucl"), label:{formatter:label("ucl")}, lineStyle:{type:"dashed" as const} },
+    ] : []),
+    ...(options.separators ? groups.flatMap((group, index) =>
+      index > 0 && group.seriesId !== groups[index - 1].seriesId
+        ? [{ xAxis:index - 0.5, label:{show:false}, lineStyle:{type:"dotted" as const} }] : []
+    ) : []),
+  ];
   return { ...base(), xAxis: { type: "category", data: groups.map((g) => `${g.operator}\n${g.part}${g.third === null ? "" : `\n${g.third}`}`),
     axisLabel: { hideOverlap: true, width: 100, overflow: "truncate" } },
     yAxis: { ...valueY(label(key)), scale: key === "mean", min: key === "mean" ? undefined : 0 },
-    series: ids.map((id, i) => ({
-      id, name: groups.find((g) => g.seriesId === id)!.operator, type: "line", connectNulls: false,
+    series: [...ids.map((id, i): SeriesOption => ({
+      id, name: groups.find((g) => g.seriesId === id)!.operator, type: options.connectPoints ? "line" : "scatter", connectNulls: false,
       data: groups.map((g) => g.seriesId === id ? g[key] : null),
-      markLine: i === 0 ? referenceLines(limits, label, center) : undefined,
-    })),
+      markLine: i === 0 && lines.length ? {
+        symbol:"none",silent:true,label:{show:options.limitLabels,position:"insideEndTop"},data:lines,
+      } : undefined,
+      markArea: i === 0 && options.shading && options.limits && limits ? {
+        silent:true,itemStyle:{opacity:0.08},data:[[{yAxis:limits.lower},{yAxis:limits.upper}]],
+      } : undefined,
+    })), ...(key === "mean" && options.rawObservations ? [{
+      id:"raw-observations",name:label("observations"),type:"scatter" as const,symbolSize:4,
+      data:groups.flatMap((group, index) => group.observations.map((point) => ({
+        name:`${label("row")} ${point.rowId} · ${group.operator} / ${group.part}`,
+        value:[index,point.value],
+      }))),
+    }] : [])],
   };
 }
 

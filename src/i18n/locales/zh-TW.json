@@ -179,6 +179,11 @@
     "legacyJmpWorkflow":"保留已儲存的計算設定。變更方法、模型或離散類型後採用目前流程；其他編輯不會改變計算。",
     "empDispersion":"對於重複、平衡的單因子或雙因子交叉設計，EMP 結果採用全距；其他設計採用模型變異數。圖表仍顯示所選的全距或標準差。單因子主效應或交叉研究請將操作員留空。",
     "empEstimation":"變異數分量：支援的平衡單/雙因子設計自動採用 EMS；其他設計採用有界 REML。六種模型均可獨立於圖表離散類型選擇。",
+    "diagnosticDisplay": {
+      "title":"圖表顯示","centerLine":"中心線","connectPoints":"連接點",
+      "limits":"管制界限","limitLabels":"管制界限標籤","shading":"管制界限陰影",
+      "separators":"因子分隔線","rawObservations":"原始觀測值"
+    },
     "empReports": {
       "settingsTitle": "EMP 報告設定",
       "measurementIncrement": "量測增量（選填）",

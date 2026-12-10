@@ -6132,6 +6132,10 @@ fn validate_msa_analysis_presentation(presentation: &Map<String, Value>, context
                 "section" => value.as_str().is_some_and(|s| matches!(s, "overview" | "pattern" | "diagnostics")),
                 "percentage" => value.as_str().is_some_and(|s| matches!(s, "contributionPercent" | "studyPercent")),
                 "facet" | "operator" => value.as_str().is_some(),
+                "diagnostics" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
+                    matches!(name.as_str(), "centerLine" | "connectPoints" | "limits" | "limitLabels" | "shading" | "separators" | "rawObservations")
+                        && flag.is_boolean()
+                )),
                 "emp" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
                     matches!(name.as_str(), "aiagLabels" | "discriminationRatio") && flag.is_boolean()
                 )),
@@ -10861,6 +10865,19 @@ mod tests {
     }
 
     #[test]
+    fn msa_diagnostic_display_preferences_validate_strictly() {
+        let mut presentation = json!({"schemaVersion":1,"layout":"msa-v1","charts":{"diagnostics":{
+            "centerLine":true,"connectPoints":false,"limits":true,"limitLabels":false,
+            "shading":true,"separators":true,"rawObservations":true
+        }}});
+        validate_msa_analysis_presentation(presentation.as_object().unwrap(), "EMP diagnostics").unwrap();
+        for bad in [json!({"limits":1}),json!({"limits":null}),json!({"inventedFlag":true}),json!(null)] {
+            presentation["charts"]["diagnostics"] = bad;
+            assert!(validate_msa_analysis_presentation(presentation.as_object().unwrap(), "EMP invalid diagnostics").is_err());
+        }
+    }
+
+    #[test]
     fn msa_analysis_and_report_embed_round_trip_without_computed_output() {
             let example: Value = serde_json::from_str(include_str!("../../../built-in-skills/sp-msa-analyze/references/examples.json")).unwrap();
             let definition = example["examples"][0]["draft"]["definition"].clone();
@@ -10893,6 +10910,10 @@ mod tests {
             });
             emp["presentation"]["charts"]["emp"] = json!({
                 "aiagLabels":true, "discriminationRatio":true
+            });
+            emp["presentation"]["charts"]["diagnostics"] = json!({
+                "centerLine":true,"connectPoints":false,"limits":true,"limitLabels":false,
+                "shading":true,"separators":true,"rawObservations":true
             });
             validate_analysis_value(&emp,"EMP fixture").unwrap();
             let bundle=super::build_bundle_with_workflows(

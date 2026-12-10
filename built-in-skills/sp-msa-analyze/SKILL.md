@@ -75,6 +75,11 @@ resolution. The resolution bounds are .1/.22/2.2 times probable error.
 AIAG labels and discrimination-ratio visibility live in presentation
 `charts.emp`, not statistical settings. ANOM, shift profilers and
 misclassification are not supplied by these reports.
+EMP chart display preferences under `presentation.charts.diagnostics` are
+`centerLine`, `connectPoints`, `limits`, `limitLabels`, `shading`, `separators`
+and `rawObservations`. They do not change statistical inputs. Raw observations
+apply only to the Average chart; unsupported control limits and their shaded
+band stay absent even when enabled.
 
 The older `calculationMode:"dispersionMethodV1"` definitions defaulted to
 `chartDispersionType:"standardDeviation", estimator:"reml"`. Gauge SD offers

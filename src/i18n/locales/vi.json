@@ -179,6 +179,11 @@
     "legacyJmpWorkflow":"Giữ nguyên thiết lập tính toán đã lưu. Đổi phương pháp, mô hình hoặc loại phân tán sẽ áp dụng quy trình hiện tại; chỉnh sửa khác không đổi phép tính.",
     "empDispersion":"Kết quả EMP dùng khoảng biến thiên cho thiết kế một yếu tố hoặc hai yếu tố giao chéo có lặp và cân bằng; thiết kế khác dùng phương sai mô hình. Biểu đồ vẫn dùng loại phân tán đã chọn. Để trống người đo cho nghiên cứu một yếu tố với mô hình chính hoặc giao chéo.",
     "empEstimation":"Thành phần phương sai: tự động dùng EMS cho thiết kế một/hai yếu tố cân bằng được hỗ trợ; dùng REML có ràng buộc cho thiết kế khác. Cả sáu mô hình độc lập với loại phân tán biểu đồ.",
+    "diagnosticDisplay": {
+      "title":"Hiển thị biểu đồ","centerLine":"Đường tâm","connectPoints":"Nối các điểm",
+      "limits":"Giới hạn kiểm soát","limitLabels":"Nhãn giới hạn","shading":"Tô vùng giới hạn",
+      "separators":"Đường phân cách yếu tố","rawObservations":"Quan sát gốc"
+    },
     "empReports": {
       "settingsTitle": "Cài đặt báo cáo EMP",
       "measurementIncrement": "Bước ghi số đo (tùy chọn)",

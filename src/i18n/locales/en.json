@@ -179,6 +179,11 @@
     "legacyJmpWorkflow":"Saved calculation settings are preserved. Changing the method, model, or dispersion applies the current workflow; other edits do not change calculations.",
     "empDispersion":"EMP Results use ranges for replicated, balanced one-factor or two-factor Crossed designs; other designs use model variances. Chart dispersion remains your selected Range or Standard Deviation. Leave Operator blank for one-factor Main or Crossed studies.",
     "empEstimation":"Variance components: automatic EMS for supported balanced one/two-factor designs; bounded REML for other designs. All six models are available independently of chart dispersion.",
+    "diagnosticDisplay": {
+      "title":"Chart display","centerLine":"Center line","connectPoints":"Connect points",
+      "limits":"Control limits","limitLabels":"Limit labels","shading":"Limit shading",
+      "separators":"Factor separators","rawObservations":"Raw observations"
+    },
     "empReports": {
       "settingsTitle": "EMP report settings",
       "measurementIncrement": "Measurement increment (optional)",

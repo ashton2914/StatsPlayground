@@ -6,7 +6,7 @@ import { createMsaDocument, patchMsaDocument, toMsaEditor } from "../src/compone
 import { analysisExecutors } from "../src/components/analysis/analysisExecutors";
 import { describeAnalysisDocument } from "../src/components/analysis/analysisEditorRegistry";
 import { createMsaChartPresentationPatch } from "../src/components/analysis/analysisGraphPolicies";
-import { biasOption, componentOption, gaugePatternOption, histogramOption, stabilityOption } from "../src/components/analysis/renderers/msaChartOptions";
+import { biasOption, componentOption, gaugePatternOption, histogramOption, stabilityOption, subgroupOption } from "../src/components/analysis/renderers/msaChartOptions";
 import { createAnalysisExecutionController, executeAnalysisWithFence } from "../src/components/analysis/useAnalysisExecution";
 import { resolveReportDependency } from "../src/components/report/ReportEmbed";
 import { parseReportMarkdown } from "../src/utils/reportParser";
@@ -98,6 +98,11 @@ const empReportPresentationSchema = schema.properties?.draft.properties?.present
 assert.equal(empReportPresentationSchema?.additionalProperties, false, "EMP display options must be validated independently of statistical settings");
 assert.equal(empReportPresentationSchema?.properties?.aiagLabels.type, "boolean");
 assert.equal(empReportPresentationSchema?.properties?.discriminationRatio.type, "boolean");
+const diagnosticPresentationSchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.diagnostics;
+assert.equal(diagnosticPresentationSchema?.additionalProperties, false);
+for (const option of ["centerLine","connectPoints","limits","limitLabels","shading","separators","rawObservations"]) {
+  assert.equal(diagnosticPresentationSchema?.properties?.[option]?.type, "boolean");
+}
 const empDefinition = withMsaMethod(gaugeDefinition, "emp");
 const advancedEmpDefinition = {
   ...empDefinition,
@@ -158,7 +163,7 @@ const reportSource=readFileSync(new URL("../src/components/analysis/renderers/Ms
 for(const primitive of ["AnalysisFrame","AnalysisStack","AnalysisText","AnalysisTable","AnalysisButton","AnalysisGraph"])assert.ok(reportSource.includes(`<${primitive}`),primitive);
 assert.equal(/<(table|button)\b/.test(reportSource),false);
 assert.equal(/DistributionView|FitYByXView/.test(reportSource),false);
-const presentationChange=createMsaChartPresentationPatch(document,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater"},"later");
+const presentationChange=createMsaChartPresentationPatch(document,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater",diagnostics:{rawObservations:true,limits:false}},"later");
 assert.equal(presentationChange.statisticalInputsChanged,false);
 assert.equal(presentationChange.patch.definition,undefined);
 assert.equal(presentationChange.patch.configRevision,undefined);
@@ -166,7 +171,7 @@ const presented=analysisUpdateValidators.msa.buildNext(document,{analysisId:docu
   draft:{definition:document.definition,presentation:presentationChange.patch.presentation as typeof document.presentation}},"later");
 assert.equal(presented.configRevision,document.configRevision,"Chart choices must not change statistical revision");
 assert.equal(analysisExecutors.msa.fingerprint(presented),analysisExecutors.msa.fingerprint(document));
-assert.deepEqual(JSON.parse(JSON.stringify(presented)).presentation.charts,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater"});
+assert.deepEqual(JSON.parse(JSON.stringify(presented)).presentation.charts,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater",diagnostics:{rawObservations:true,limits:false}});
 
 const subgroup=(id:string,partId:string,seriesId:string,mean:number):MsaChartSubgroup=>({
   id,partId,seriesId,operator:seriesId,part:partId,third:null,count:2,mean,range:2,standardDeviation:1.414,
@@ -179,6 +184,32 @@ assert.equal(patternSeries[0].data[0].value[1],0,"Genuine zero means must surviv
 assert.equal(patternSeries.every((s)=>s.connectNulls===false),true);
 const nested=gaugePatternOption([subgroup("ap","[a,p]","a",0),subgroup("bp","[b,p]","b",4)],true,true,false,(k)=>k);
 assert.equal((nested.series as {type:string}[]).every((s)=>s.type==="scatter"),true);
+const diagnosticGroups = [subgroup("ap","p","a",0),subgroup("aq","q","a",2),subgroup("bp","p","b",4)];
+const diagnosticLimits = { center: 2, lower: -1, upper: 5 };
+const hiddenDiagnostics = subgroupOption(diagnosticGroups, "mean", diagnosticLimits, (key) => key, 2, {
+  centerLine:false, connectPoints:false, limits:false, limitLabels:false, shading:true,
+});
+const hiddenSeries = hiddenDiagnostics.series as { type:string; markLine?:{data:unknown[]};markArea?:unknown }[];
+assert.equal(hiddenSeries[0].type, "scatter", "Diagnostic points must not remain connected when disabled");
+assert.equal(hiddenSeries[0].markLine, undefined, "Hiding center/limits must remove their marks");
+assert.equal(hiddenSeries[0].markArea, undefined, "Hidden limits must not leave a valid-looking shaded band");
+const fullDiagnostics = subgroupOption(diagnosticGroups, "mean", diagnosticLimits, (key) => key, 2, {
+  centerLine:true,connectPoints:true,limits:true,limitLabels:false,shading:true,separators:true,rawObservations:true,
+});
+const fullSeries = fullDiagnostics.series as { id:string;markLine?:{label:{show:boolean};data:{xAxis?:number}[]};markArea?:unknown;data:{name:string;value:number[]}[] }[];
+assert.equal(fullSeries[0].markLine?.label.show,false);
+assert.deepEqual(fullSeries[0].markLine?.data.filter((mark) => mark.xAxis != null).map((mark) => mark.xAxis), [1.5]);
+assert.ok(fullSeries[0].markArea, "Eligible limits may shade the decision interval");
+const rawDiagnostic = fullSeries.find((series) => series.id === "raw-observations");
+assert.deepEqual(rawDiagnostic?.data.map((point) => point.value), [[0,-1],[0,1],[1,1],[1,3],[2,3],[2,5]]);
+assert.ok(rawDiagnostic?.data[4].name.includes("bp-1"), "Raw points retain row/subgroup association");
+const noLimits = subgroupOption(diagnosticGroups, "range", null, (key) => key, 2, {
+  limits:true,shading:true,rawObservations:true,
+});
+const noLimitsSeries = noLimits.series as {id:string;markLine?:{data:{yAxis:number}[]};markArea?:unknown}[];
+assert.deepEqual(noLimitsSeries[0].markLine?.data.map((mark) => mark.yAxis), [2]);
+assert.equal(noLimitsSeries[0].markArea, undefined);
+assert.equal(noLimitsSeries.some((series) => series.id === "raw-observations"), false, "Raw measurements belong only on the Average chart");
 const composed={...response(req),components:["repeatability","reproducibility","partVariation","gaugeRR","totalVariation"].map((source,i)=>({
   source,variance:i,standardDeviation:i,studyVariation:i,contributionPercent:[0,20,80,20,100][i],studyPercent:[0,44.7,89.4,44.7,100][i],tolerancePercent:null,boundary:i===0,
 }))};

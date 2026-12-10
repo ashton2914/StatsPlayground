@@ -929,6 +929,10 @@ export const analysisCommandSchemas = (() => {
     schemaVersion:{type:"number",const:1},layout:{type:"string",const:"msa-v1"},
     launcher:enumSchema(["msa","variabilityGauge"]),
     charts:objectSchema({properties:{
+      diagnostics: objectSchema({ properties: {
+        centerLine:booleanSchema(),connectPoints:booleanSchema(),limits:booleanSchema(),
+        limitLabels:booleanSchema(),shading:booleanSchema(),separators:booleanSchema(),rawObservations:booleanSchema(),
+      }, additionalProperties:false }),
       emp: objectSchema({ properties: {
         aiagLabels: booleanSchema(), discriminationRatio: booleanSchema(),
       }, additionalProperties: false }),
