@@ -559,14 +559,30 @@ export function Workspace() {
   };
   const sqliteDataLinkPath = useDataLinkStore((state) => state.filePath);
   const refreshState = useDataLinkRefreshStore();
+  const dataLinkRefreshDisabled = readOnly || refreshState.busy || Boolean(refreshingContentTransform);
+  const [showDataLinkRefreshResults, setShowDataLinkRefreshResults] = useState(false);
+  const hasDataLinkRefreshResults = Boolean(refreshState.error || refreshState.outcomes.length);
+  useEffect(() => setShowDataLinkRefreshResults(false), [persistence]);
   const refreshDataLinks = async (tableId?: string) => {
     const { persistence: owner, readOnly } = useProjectStore.getState();
-    if (!owner || readOnly || contentRefreshLock.current) return;
-    const outcomes = await useDataLinkRefreshStore.getState().run(tableId);
+    const refresh = useDataLinkRefreshStore.getState();
+    if (!owner || readOnly || contentRefreshLock.current || refresh.busy) return;
+    setShowDataLinkRefreshResults(false);
+    const outcomes = await refresh.run(tableId);
     if (useProjectStore.getState().persistence !== owner) return;
     setTopologyRetry(value => value + 1);
-    if (tableId && outcomes.some(item => ["credential_required","profile_relink_required","local_changes"].includes(item.status))) {
+    if (tableId && outcomes.some(item => ["credential_required", "profile_relink_required", "local_changes"].includes(item.status))) {
       await openSavedDataLink(tableId, true);
+      return;
+    }
+    const { error, names } = useDataLinkRefreshStore.getState();
+    if (!tableId) {
+      setShowDataLinkRefreshResults(true);
+    } else if (error) {
+      showToast(error, 6500);
+    } else if (outcomes[0]) {
+      const { status } = outcomes[0];
+      showToast(`${names[tableId] ?? tableId}: ${t(`dataLinkRefresh.status.${status}`)}`, 6500);
     }
   };
   const closeDataLink = useDataLinkStore((state) => state.close);
@@ -2674,7 +2690,7 @@ export function Workspace() {
       labels={{expand:t('directory.expand'),collapse:t('directory.collapse'),more:t('directory.more'),transform:t('directory.transform'),normalize:t('directory.normalize')}}
       onActivate={(kind,id)=>{if(kind==='graphNew')handleOpenGraphBuilderNew(id);else activateWorkspaceDocument(kind==='table'?'dataset':kind==='transform'?'tableTransform':kind as WorkspaceDocumentKind,id);}}
       onContextMenu={(kind,id,event)=>{event.preventDefault();event.stopPropagation();void readNativeProjectDirectory().catch(error=>alert(String(error)));setCtxMenu({kind:kind==='transform'?'tableTransform':kind as 'table',id,x:event.clientX,y:event.clientY});}}
-      onOpenDataLink={(id,refresh)=>void openSavedDataLink(id,refresh)}
+      onOpenDataLink={(id) => void openSavedDataLink(id, false)}
       onRefreshTransform={(id, outputId)=>void refreshContentTransform(id, outputId)}
       refreshingTransformId={refreshingContentTransform}
       dataLinkSources={dataLinkSources} renderDataLinkSource={renderDataLinkSource}
@@ -2683,7 +2699,6 @@ export function Workspace() {
       onRefreshDataLink={(id)=>void refreshDataLinks(id)}
       refreshBusy={refreshState.busy}
       dataLinkLabels={{
-        import:t('postgresDataLink.reimport',{defaultValue:'Reimport DataLink'}),
         refresh:t("dataLinkRefresh.refresh"),lastRefresh:t("dataLinkRefresh.lastSuccess"),never:t("dataLinkRefresh.never"),
       }}
       onRename={async(id,name)=>{const error=validateNativeGraphBasename(name);if(error)throw new Error(invalidProjectNameMessage(error));await readNativeProjectDirectory();await renameProjectDirectoryDocument(id,name,tableDirectory.epoch);}}
@@ -3122,6 +3137,17 @@ export function Workspace() {
               <div className={`menu-item${saving ? " menu-item-disabled" : ""}`} onClick={saving ? undefined : () => void handleSave(true)}>{t("menu.saveAs")}</div>
               <div className="menu-sep" />
               <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : () => void createDataLink()}>{t("menu.dataLink")}</div>
+              {persistence && Boolean(tableTopology?.dataLinks?.length) && (
+                <div className={`menu-item${dataLinkRefreshDisabled ? " menu-item-disabled" : ""}`}
+                  onClick={dataLinkRefreshDisabled ? undefined : () => void refreshDataLinks()}>
+                  {t("dataLinkRefresh.refreshAll")}
+                </div>
+              )}
+              {hasDataLinkRefreshResults && !refreshState.busy && (
+                <div className="menu-item" onClick={() => setShowDataLinkRefreshResults(true)}>
+                  {t("dataLinkRefresh.results", { count: refreshState.outcomes.length })}
+                </div>
+              )}
               <div className="menu-sep" />
               <div className="menu-item" onClick={() => setShowPrefs(true)}>{t("menu.preferences")}<span className="menu-shortcut">{modKey},</span></div>
               <div className="menu-sep" />
@@ -3321,22 +3347,6 @@ export function Workspace() {
                   }
                 }}
               >
-                {persistence && (tableTopology?.dataLinks?.length ?? 0) > 0 && <div className="datalink-refresh-controls">
-                  <Button type="button" className="panel-action-btn" disabled={readOnly || refreshState.busy || Boolean(refreshingContentTransform)} onClick={()=>void refreshDataLinks()}>
-                    {t("dataLinkRefresh.refreshAll")}
-                  </Button>
-                  {refreshState.busy && <>
-                    <progress aria-label={t("dataLinkRefresh.progress")} value={refreshState.progress} max={100}/>
-                    <Button type="button" onClick={refreshState.cancel}>{t("dataLinkRefresh.stop")}</Button>
-                  </>}
-                  {refreshState.error && <div role="alert">{refreshState.error}</div>}
-                  {refreshState.outcomes.length > 0 && <details>
-                    <summary>{t("dataLinkRefresh.results", {count:refreshState.outcomes.length})}</summary>
-                    <ul>{refreshState.outcomes.map(item=><li key={item.tableId}>
-                      {refreshState.names[item.tableId] ?? item.tableId}: {t(`dataLinkRefresh.status.${item.status}`)}
-                    </li>)}</ul>
-                  </details>}
-                </div>}
                 {!tableDirectory && dataLinkSources.map(renderDataLinkSource)}
                 {draftSetting?.status === "error" && !dataLinkDrafts.length && (
                   <div role="alert">
@@ -3971,9 +3981,15 @@ export function Workspace() {
                 })}>{t("common.rename")}</div>
                 {persistence&&<><div className={`sp-ctx-item${readOnly?" sp-ctx-item-disabled":""}`} onClick={readOnly?undefined:()=>{setCtxMenu(null);void handleGroupCopy(id);}}>{t('directory.copyGroup')}</div><div className="sp-ctx-item" onClick={()=>{setCtxMenu(null);void handleGroupExport(id);}}>{t('directory.exportGroup')}</div></>}
                 {tableTopology?.dataLinks?.some((link) => link.tableId === id) && (
-                  <div className="sp-ctx-item" onClick={() => { setCtxMenu(null); void openSavedDataLink(id, false); }}>
-                    {t("postgresDataLink.openLink", { defaultValue: "Open DataLink" })}
-                  </div>
+                  <>
+                    <div className="sp-ctx-item" onClick={() => { setCtxMenu(null); void openSavedDataLink(id, false); }}>
+                      {t("postgresDataLink.openLink", { defaultValue: "Open DataLink" })}
+                    </div>
+                    <div className={`sp-ctx-item${dataLinkRefreshDisabled ? " sp-ctx-item-disabled" : ""}`}
+                      onClick={dataLinkRefreshDisabled ? undefined : () => { setCtxMenu(null); void openSavedDataLink(id, true); }}>
+                      {t("postgresDataLink.reimport", { defaultValue: "Reimport DataLink" })}
+                    </div>
+                  </>
                 )}
                 <div className="sp-ctx-sep" />
                 <div className={`sp-ctx-item sp-ctx-danger${readOnly ? " sp-ctx-item-disabled" : ""}`} onClick={readOnly ? undefined : (() => { handleDeleteDataset(id); setCtxMenu(null); })}>{t("common.delete")}</div>
@@ -4169,6 +4185,30 @@ export function Workspace() {
               e.stopPropagation();
               setConfirmDeleteSnapId(snapMenu.id);
             })}>{t("common.delete")}</div>
+          )}
+        </div>
+      )}
+
+      {(refreshState.busy || (showDataLinkRefreshResults && hasDataLinkRefreshResults)) && (
+        <div className="datalink-refresh-controls">
+          {refreshState.busy ? (
+            <>
+              <progress aria-label={t("dataLinkRefresh.progress")} value={refreshState.progress} max={100} />
+              <Button type="button" onClick={refreshState.cancel}>{t("dataLinkRefresh.stop")}</Button>
+            </>
+          ) : (
+            <>
+              <strong>{t("dataLinkRefresh.results", { count: refreshState.outcomes.length })}</strong>
+              <Button type="button" onClick={() => setShowDataLinkRefreshResults(false)}>{t("help.close")}</Button>
+              {refreshState.error && <div role="alert">{refreshState.error}</div>}
+              {refreshState.outcomes.length > 0 && (
+                <ul>{refreshState.outcomes.map(item => (
+                  <li key={item.tableId}>
+                    {refreshState.names[item.tableId] ?? item.tableId}: {t(`dataLinkRefresh.status.${item.status}`)}
+                  </li>
+                ))}</ul>
+              )}
+            </>
           )}
         </div>
       )}

@@ -28,10 +28,8 @@ test("a legacy DataLink remains accessible from its table", async ({ mount }) =>
   await expect(table).toBeVisible();
   await c.getByRole("button", { name: "Source: Cell A source", exact: true }).click();
   await expect(c.getByTestId("selected")).toHaveText("X,open");
-  await table.getByLabel("Reimport: X").click();
-  await expect(c.getByTestId("selected")).toHaveText("X,reimport");
+  await expect(table.getByLabel("Reimport: X")).toHaveCount(0);
   await c.update(<TableDirectoryHarness readOnly />);
-  await expect(table.getByLabel("Reimport: X")).toBeDisabled();
   await expect(table.getByLabel("Refresh: X")).toBeDisabled();
   await expect(c.getByRole("button", { name: "Source: Cell A source", exact: true })).toBeEnabled();
 });
@@ -44,7 +42,6 @@ test("DataLink shows the persisted refresh time and disables competing actions",
   const time = await page.evaluate(() => new Date("2026-12-09T05:00:00Z").toLocaleString());
   await expect(timestamp).toHaveText(`Last successful refresh: ${time}`);
   await expect(content.getByLabel("Refresh: X")).toBeDisabled();
-  await expect(content.getByLabel("Reimport: X")).toBeDisabled();
   await expect(content.getByLabel("Run Transform: Subset")).toBeDisabled();
 });
 
@@ -67,8 +64,7 @@ test("sources, Transform outputs, and Join inputs are visible without duplicatin
   await expect(c.getByTestId("directory-document-B")).toHaveCount(1);
   await first.getByRole("button", { name: "B", exact: true }).click();
   await expect(c.getByTestId("selected")).toHaveText("B");
-  await first.getByLabel("Reimport: X").click();
-  await expect(c.getByTestId("selected")).toHaveText("X,reimport");
+  await expect(first.getByLabel("Reimport: X")).toHaveCount(0);
 });
 
 test("refreshing a source, a Transform, and an output addresses one node at a time", async ({ mount }) => {

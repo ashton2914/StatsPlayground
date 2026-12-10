@@ -16,12 +16,12 @@ export function TableDirectoryHarness({readOnly=false,fail=false,withDataLinkSou
  const drop=(event:React.DragEvent,target:string)=>{event.preventDefault();const p=JSON.parse(event.dataTransfer.getData('application/x-sp-item'));setCalls(n=>n+1);if(fail){setError('move failed');return;}const group=model.groups.find(g=>g.tables.some(t=>t.id===p.tableId))!;setTopology({...topology,committedRevision:topology.committedRevision+1,tables:topology.tables.map(t=>group.tables.some(m=>m.id===t.id)?{...t,folder:target}:t)});};
  const directory=(path:string)=><TableDirectory model={model} folder={path} readOnly={readOnly} refreshBusy={busy} selectedIds={selected}
   labels={{expand:'Expand table',collapse:'Collapse table',more:'More',transform:'Transform',normalize:'Normalize'}}
-  dataLinkLabels={{import:"Reimport",refresh:"Refresh",lastRefresh:"Last successful refresh",never:"Not refreshed yet"}}
+  dataLinkLabels={{refresh:"Refresh",lastRefresh:"Last successful refresh",never:"Not refreshed yet"}}
   dataLinkSources={withDataLinkSources ? [{id:"source-a",name:"DataLink 1"},{id:"source-b",name:"DataLink 2"}] : undefined}
   renderDataLinkSource={({id,name})=><button onClick={()=>setSelected([id])}>{name}</button>}
   onActivateDataLink={id=>setSelected([id])}
   onRefreshDataLink={id=>setRefreshes(current=>[...current,`source:${id}`])}
-  onOpenDataLink={(id,refresh)=>setSelected([id,refresh?"reimport":"open"])}
+  onOpenDataLink={id=>setSelected([id,"open"])}
   onRefreshTransform={(id,output)=>setRefreshes(current=>[...current,`${id}:${output}`])}
   onActivate={(_,id)=>setSelected([id])} onContextMenu={()=>{}}
   onRename={async(id,name)=>setTopology({...topology,tables:topology.tables.map(t=>t.id===id?{...t,name}:t)})}
