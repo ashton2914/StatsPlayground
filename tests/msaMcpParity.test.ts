@@ -30,6 +30,7 @@ const commands:Command[]=[
     definition:advancedEmp,presentation:{schemaVersion:1,layout:"msa-v1",launcher:"variabilityGauge",charts:{
       section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},
       diagnostics:{connectPoints:false,rawObservations:true,shading:true},
+      comparisons:{centerLine:false,limits:true,shading:true,style:"needles"},
     }},
   }}},
 ];
@@ -90,6 +91,6 @@ assert.equal(mcp.requests[2]?.definition.settings.estimator,"auto");
 assert.deepEqual(mcp.requests[2]?.definition.settings.empReports, advancedEmp.settings.empReports);
 assert.equal(mcp.requests[2]?.configRevision,3);
 assert.equal(mcp.documents()[0]?.configRevision,3,"EMP method updates advance the statistical revision");
-assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},diagnostics:{connectPoints:false,rawObservations:true,shading:true}});
+assert.deepEqual((mcp.documents()[0]?.presentation as {charts:unknown}).charts,{section:"diagnostics",percentage:"studyPercent",facet:"",operator:"A",emp:{aiagLabels:true,discriminationRatio:true},diagnostics:{connectPoints:false,rawObservations:true,shading:true},comparisons:{centerLine:false,limits:true,shading:true,style:"needles"}});
 await lease.dispose();await ui.runtime.shutdown();await mcp.runtime.shutdown();
 console.log("MSA UI/MCP broker create-update-run results and persisted-document parity passed");

@@ -1,6 +1,38 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("EMP formal comparisons show decisions and preserve display choices", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 1000 });
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp dark />);
+  await component.getByRole("button", { name: "ANOM Bias Comparison", exact: true }).click();
+  await expect(component.getByText("Operator-by-part interaction mean square", { exact: true })).toBeVisible();
+  await expect(component.getByRole("cell", { name: "Above", exact: true })).toBeVisible();
+  await component.getByRole("combobox", { name: "Comparison point style", exact: true }).selectOption("needles");
+  await component.getByRole("checkbox", { name: "Decision-limit shading", exact: true }).check();
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"style":"needles"');
+  await expect(component.getByLabel("Saved chart preferences")).toContainText('"shading":true');
+  await component.getByRole("button", { name: "ANOM Test-Retest Error Comparison", exact: true }).click();
+  await expect(component.getByText("Deterministic joint-distribution calibration (65536 paths)", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("EMP comparison alpha is an editable statistical input", async ({ mount }) => {
+  const component = await mount(<MsaGaugeDialogHarness legacy={false} method="emp" />);
+  await component.getByText("EMP report settings", { exact: true }).click();
+  await component.getByRole("spinbutton", { name: "Comparison alpha", exact: true }).fill("0.01");
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  expect(JSON.parse(await component.getByLabel("Submitted MSA").innerText()).empReports.alpha).toBe(0.01);
+});
+
+test("EMP comparisons render translated decisions at narrow width", async ({ mount, page }) => {
+  await page.setViewportSize({ width:460,height:900 });
+  const component = await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp locale="zh-CN" />);
+  await component.getByRole("button", { name:"ANOM 偏倚比较",exact:true }).click();
+  await expect(component.getByRole("cell", { name:"高于上限",exact:true })).toBeVisible();
+  await expect(component.getByRole("combobox", { name:"比较点样式",exact:true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("EMP diagnostic display settings persist without changing the study", async ({ mount, page }) => {
   await page.setViewportSize({ width: 460, height: 1000 });
   const component = await mount(<MsaViewHarness study="crossed" method="emp" dark />);

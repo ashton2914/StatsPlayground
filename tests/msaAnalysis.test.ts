@@ -6,7 +6,7 @@ import { createMsaDocument, patchMsaDocument, toMsaEditor } from "../src/compone
 import { analysisExecutors } from "../src/components/analysis/analysisExecutors";
 import { describeAnalysisDocument } from "../src/components/analysis/analysisEditorRegistry";
 import { createMsaChartPresentationPatch } from "../src/components/analysis/analysisGraphPolicies";
-import { biasOption, componentOption, gaugePatternOption, histogramOption, stabilityOption, subgroupOption } from "../src/components/analysis/renderers/msaChartOptions";
+import { biasOption, comparisonOption, componentOption, gaugePatternOption, histogramOption, stabilityOption, subgroupOption } from "../src/components/analysis/renderers/msaChartOptions";
 import { createAnalysisExecutionController, executeAnalysisWithFence } from "../src/components/analysis/useAnalysisExecution";
 import { resolveReportDependency } from "../src/components/report/ReportEmbed";
 import { parseReportMarkdown } from "../src/utils/reportParser";
@@ -99,6 +99,26 @@ assert.equal(empReportPresentationSchema?.additionalProperties, false, "EMP disp
 assert.equal(empReportPresentationSchema?.properties?.aiagLabels.type, "boolean");
 assert.equal(empReportPresentationSchema?.properties?.discriminationRatio.type, "boolean");
 const diagnosticPresentationSchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.diagnostics;
+const comparisonsSchema = schema.properties?.draft.properties?.presentation.properties?.charts.properties?.comparisons;
+assert.equal(comparisonsSchema?.additionalProperties, false, "Comparison presentation must be strict and optional");
+assert.deepEqual(comparisonsSchema?.properties?.style.enum, ["points", "needles", "connected"]);
+for (const option of ["centerLine", "limits", "shading"]) assert.equal(comparisonsSchema?.properties?.[option]?.type, "boolean");
+const comparisonData = {
+  factor:"operator" as const, method:"mean" as const, alpha:0.05, denominatorDf:12, center:10,
+  criticalMethod:"studentT" as const, calibrationSamples:0, unavailableReason:null,
+  groups:[{level:"A",value:12,lower:9,upper:11,decision:"above" as const}],
+};
+const comparisonChart = JSON.parse(JSON.stringify(comparisonOption(comparisonData, {style:"needles",shading:true}, (key) => key)));
+assert.equal(comparisonChart.series[0].type, "scatter");
+assert.equal(comparisonChart.series[0].markArea.data[0][0].yAxis, 9);
+assert.ok(comparisonChart.yAxis.min < 9 && comparisonChart.yAxis.max > 12,
+  "ANOM axes must include both decision limits, not only observed statistics");
+assert.ok(comparisonChart.series[0].markLine.data.some((line: unknown) => Array.isArray(line)
+  && line[0].coord[1] === 10 && line[1].coord[1] === 12), "Needles connect each actual value to its comparison center");
+const hiddenComparisonChart = JSON.parse(JSON.stringify(comparisonOption(comparisonData, {style:"connected",limits:false,centerLine:false,shading:true}, (key) => key)));
+assert.equal(hiddenComparisonChart.series[0].type, "line");
+assert.equal(hiddenComparisonChart.series[0].markLine, undefined);
+assert.equal(hiddenComparisonChart.series[0].markArea, undefined, "Shading cannot imply decision limits after limits are hidden");
 assert.equal(diagnosticPresentationSchema?.additionalProperties, false);
 for (const option of ["centerLine","connectPoints","limits","limitLabels","shading","separators","rawObservations"]) {
   assert.equal(diagnosticPresentationSchema?.properties?.[option]?.type, "boolean");
@@ -163,7 +183,7 @@ const reportSource=readFileSync(new URL("../src/components/analysis/renderers/Ms
 for(const primitive of ["AnalysisFrame","AnalysisStack","AnalysisText","AnalysisTable","AnalysisButton","AnalysisGraph"])assert.ok(reportSource.includes(`<${primitive}`),primitive);
 assert.equal(/<(table|button)\b/.test(reportSource),false);
 assert.equal(/DistributionView|FitYByXView/.test(reportSource),false);
-const presentationChange=createMsaChartPresentationPatch(document,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater",diagnostics:{rawObservations:true,limits:false}},"later");
+const presentationChange=createMsaChartPresentationPatch(document,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater",diagnostics:{rawObservations:true,limits:false},comparisons:{style:"connected",shading:true}},"later");
 assert.equal(presentationChange.statisticalInputsChanged,false);
 assert.equal(presentationChange.patch.definition,undefined);
 assert.equal(presentationChange.patch.configRevision,undefined);
@@ -171,7 +191,7 @@ const presented=analysisUpdateValidators.msa.buildNext(document,{analysisId:docu
   draft:{definition:document.definition,presentation:presentationChange.patch.presentation as typeof document.presentation}},"later");
 assert.equal(presented.configRevision,document.configRevision,"Chart choices must not change statistical revision");
 assert.equal(analysisExecutors.msa.fingerprint(presented),analysisExecutors.msa.fingerprint(document));
-assert.deepEqual(JSON.parse(JSON.stringify(presented)).presentation.charts,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater",diagnostics:{rawObservations:true,limits:false}});
+assert.deepEqual(JSON.parse(JSON.stringify(presented)).presentation.charts,{section:"diagnostics",percentage:"studyPercent",facet:"A/B",operator:"rater",diagnostics:{rawObservations:true,limits:false},comparisons:{style:"connected",shading:true}});
 
 const subgroup=(id:string,partId:string,seriesId:string,mean:number):MsaChartSubgroup=>({
   id,partId,seriesId,operator:seriesId,part:partId,third:null,count:2,mean,range:2,standardDeviation:1.414,

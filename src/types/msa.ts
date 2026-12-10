@@ -38,6 +38,7 @@ export interface MsaDefinition {
   settings: MsaSettings;
 }
 export interface MsaChartPreferences {
+  comparisons?: import("./msaEmp").MsaEmpComparisonDisplay;
   diagnostics?: MsaDiagnosticDisplayOptions;
   emp?: MsaEmpDisplayPreferences;
   section?: "overview" | "pattern" | "diagnostics";

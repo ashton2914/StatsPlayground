@@ -72,4 +72,36 @@ pub struct MsaEmpReports {
     pub emp_gauge_rr: MsaEmpGrrReport,
     pub aiag_gauge_rr: MsaEmpGrrReport,
     pub effective_resolution: MsaEmpResolutionReport,
+    pub comparisons: MsaEmpComparisons,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaEmpComparisonLevel {
+    pub level: String,
+    pub value: f64,
+    pub lower: f64,
+    pub upper: f64,
+    pub decision: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaEmpComparison {
+    pub factor: String,
+    pub method: String,
+    pub alpha: f64,
+    pub denominator_df: Option<f64>,
+    pub center: Option<f64>,
+    pub critical_method: Option<String>,
+    pub calibration_samples: usize,
+    pub groups: Vec<MsaEmpComparisonLevel>,
+    pub unavailable_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaEmpComparisons {
+    pub bias: MsaEmpComparison,
+    pub test_retest: MsaEmpComparison,
 }

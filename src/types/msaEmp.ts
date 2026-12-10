@@ -14,6 +14,25 @@ export interface MsaEmpDisplayPreferences {
   discriminationRatio?: boolean;
 }
 
+export interface MsaEmpComparisonDisplay {
+  centerLine?: boolean;
+  limits?: boolean;
+  shading?: boolean;
+  style?: "points" | "needles" | "connected";
+}
+
+export interface MsaEmpComparison {
+  factor: "operator";
+  method: "mean" | "range" | "variance";
+  alpha: number;
+  denominatorDf: number | null;
+  center: number | null;
+  criticalMethod: "studentT" | "fRatio" | "jointHalton" | null;
+  calibrationSamples: number;
+  groups: { level: string; value: number; lower: number; upper: number; decision: "below" | "within" | "above" }[];
+  unavailableReason: string | null;
+}
+
 export interface MsaEmpDiscriminationRatio {
   source: string;
   value: number | null;
@@ -45,4 +64,5 @@ export interface MsaEmpReports {
   empGaugeRr: MsaEmpGrrReport;
   aiagGaugeRr: MsaEmpGrrReport;
   effectiveResolution: MsaEmpResolutionReport;
+  comparisons: { bias: MsaEmpComparison; testRetest: MsaEmpComparison };
 }

@@ -179,6 +179,21 @@
     "legacyJmpWorkflow":"Giữ nguyên thiết lập tính toán đã lưu. Đổi phương pháp, mô hình hoặc loại phân tán sẽ áp dụng quy trình hiện tại; chỉnh sửa khác không đổi phép tính.",
     "empDispersion":"Kết quả EMP dùng khoảng biến thiên cho thiết kế một yếu tố hoặc hai yếu tố giao chéo có lặp và cân bằng; thiết kế khác dùng phương sai mô hình. Biểu đồ vẫn dùng loại phân tán đã chọn. Để trống người đo cho nghiên cứu một yếu tố với mô hình chính hoặc giao chéo.",
     "empEstimation":"Thành phần phương sai: tự động dùng EMS cho thiết kế một/hai yếu tố cân bằng được hỗ trợ; dùng REML có ràng buộc cho thiết kế khác. Cả sáu mô hình độc lập với loại phân tán biểu đồ.",
+    "empComparisons": {
+      "bias":"So sánh độ chệch ANOM","testRetest":"So sánh sai số đo lặp ANOM","alpha":"Alpha so sánh",
+      "denominatorDf":"Bậc tự do của thành phần sai số","centerLine":"Đường tâm so sánh","limits":"Giới hạn quyết định",
+      "shading":"Tô vùng giới hạn quyết định","style":"Kiểu điểm so sánh","points":"Điểm","needles":"Đường kim","connected":"Điểm nối",
+      "value":"Thống kê nhóm","lower":"Giới hạn quyết định dưới","upper":"Giới hạn quyết định trên","decision":"Quyết định",
+      "above":"Phía trên","below":"Phía dưới","within":"Trong giới hạn","decisions":"Quyết định so sánh đồng thời","plot":"Đồ thị so sánh",
+      "calibration":"Hiệu chuẩn phân phối đồng thời xác định ({{count}} đường mô phỏng)",
+      "approximation":"Giới hạn hiệu chuẩn số là xấp xỉ; cần thận trọng với quyết định rất gần giới hạn.",
+      "bases":{"mean":"Trung bình bình phương tương tác người đo × chi tiết","range":"Trung bình khoảng biến thiên trong ô theo người đo","variance":"Phương sai gộp trong ô theo người đo"},
+      "critical":{"studentT":"Giới hạn Student t đồng thời chính xác cho hai nhóm","fRatio":"Giới hạn tỷ số F đồng thời chính xác cho hai nhóm"},
+      "reasons":{"balancedCrossedRequired":"So sánh chính thức theo người đo cần thiết kế chéo hai yếu tố đầy đủ với số lần lặp bằng nhau.",
+        "operatorRequired":"Gán yếu tố người đo để so sánh chính thức.","zeroErrorStratum":"Thành phần sai số tương tác bằng không; không có giới hạn quyết định độ chệch.",
+        "zeroDispersion":"Độ phân tán trong ô bằng không; không có giới hạn quyết định độ phân tán.",
+        "calibrationScope":"Hiệu chuẩn đồng thời hỗ trợ 2–12 người đo, alpha 0,001–0,2; so sánh khoảng biến thiên còn cần tối đa 32 ô và 50 lần lặp mỗi ô. Giới hạn t/F chính xác cho hai nhóm không dùng các giới hạn hiệu chuẩn này."}
+    },
     "diagnosticDisplay": {
       "title":"Hiển thị biểu đồ","centerLine":"Đường tâm","connectPoints":"Nối các điểm",
       "limits":"Giới hạn kiểm soát","limitLabels":"Nhãn giới hạn","shading":"Tô vùng giới hạn",

@@ -179,6 +179,21 @@
     "legacyJmpWorkflow":"保留已儲存的計算設定。變更方法、模型或離散類型後採用目前流程；其他編輯不會改變計算。",
     "empDispersion":"對於重複、平衡的單因子或雙因子交叉設計，EMP 結果採用全距；其他設計採用模型變異數。圖表仍顯示所選的全距或標準差。單因子主效應或交叉研究請將操作員留空。",
     "empEstimation":"變異數分量：支援的平衡單/雙因子設計自動採用 EMS；其他設計採用有界 REML。六種模型均可獨立於圖表離散類型選擇。",
+    "empComparisons": {
+      "bias":"ANOM 偏倚比較","testRetest":"ANOM 重複量測誤差比較","alpha":"比較顯著水準",
+      "denominatorDf":"誤差項自由度","centerLine":"比較中心線","limits":"決策界限",
+      "shading":"決策界限陰影","style":"比較點樣式","points":"散點","needles":"針狀線","connected":"連接點",
+      "value":"組統計量","lower":"決策下限","upper":"決策上限","decision":"判定",
+      "above":"高於上限","below":"低於下限","within":"界限內","decisions":"同時比較判定","plot":"比較圖",
+      "calibration":"確定性聯合分布校準（{{count}} 條模擬路徑）",
+      "approximation":"數值校準決策界限為近似值；統計量非常接近決策界限時應審慎判斷。",
+      "bases":{"mean":"操作員與零件交互作用均方","range":"依操作員彙總單元內全距平均值","variance":"依操作員彙總單元內合併變異數"},
+      "critical":{"studentT":"精確的兩組同時 Student t 決策界限","fRatio":"精確的兩組同時 F 比率決策界限"},
+      "reasons":{"balancedCrossedRequired":"正式操作員比較需要完整、等重複次數的雙因子交叉設計。",
+        "operatorRequired":"請指定操作員因子以進行正式比較。","zeroErrorStratum":"交互作用誤差項為零，無法計算偏倚決策界限。",
+        "zeroDispersion":"單元內離散程度為零，無法計算離散程度決策界限。",
+        "calibrationScope":"聯合校準支援 2–12 名操作員及 0.001–0.2 的顯著水準；全距比較還需要最多 32 個單元且每單元最多 50 次重複。精確的兩組 t/F 決策界限不受這些校準範圍限制。"}
+    },
     "diagnosticDisplay": {
       "title":"圖表顯示","centerLine":"中心線","connectPoints":"連接點",
       "limits":"管制界限","limitLabels":"管制界限標籤","shading":"管制界限陰影",

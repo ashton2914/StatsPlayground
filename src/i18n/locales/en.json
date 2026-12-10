@@ -179,6 +179,21 @@
     "legacyJmpWorkflow":"Saved calculation settings are preserved. Changing the method, model, or dispersion applies the current workflow; other edits do not change calculations.",
     "empDispersion":"EMP Results use ranges for replicated, balanced one-factor or two-factor Crossed designs; other designs use model variances. Chart dispersion remains your selected Range or Standard Deviation. Leave Operator blank for one-factor Main or Crossed studies.",
     "empEstimation":"Variance components: automatic EMS for supported balanced one/two-factor designs; bounded REML for other designs. All six models are available independently of chart dispersion.",
+    "empComparisons": {
+      "bias":"ANOM Bias Comparison","testRetest":"ANOM Test-Retest Error Comparison","alpha":"Comparison alpha",
+      "denominatorDf":"Error-stratum degrees of freedom","centerLine":"Comparison center line","limits":"Decision limits",
+      "shading":"Decision-limit shading","style":"Comparison point style","points":"Points","needles":"Needles","connected":"Connected points",
+      "value":"Group statistic","lower":"Lower decision limit","upper":"Upper decision limit","decision":"Decision",
+      "above":"Above","below":"Below","within":"Within","decisions":"Simultaneous comparison decisions","plot":"Comparison plot",
+      "calibration":"Deterministic joint-distribution calibration ({{count}} paths)",
+      "approximation":"Numerically calibrated limits are approximate; use caution for decisions very close to a limit.",
+      "bases":{"mean":"Operator-by-part interaction mean square","range":"Mean of within-cell ranges by operator","variance":"Pooled within-cell variances by operator"},
+      "critical":{"studentT":"Exact simultaneous two-group Student t limits","fRatio":"Exact simultaneous two-group F-ratio limits"},
+      "reasons":{"balancedCrossedRequired":"Formal operator comparisons require a complete, equally replicated two-factor Crossed design.",
+        "operatorRequired":"Assign an operator factor for formal operator comparisons.","zeroErrorStratum":"The interaction error stratum is zero; bias decision limits are unavailable.",
+        "zeroDispersion":"Within-cell dispersion is zero; dispersion decision limits are unavailable.",
+        "calibrationScope":"Joint calibration supports 2–12 operators and alpha 0.001–0.2; range comparisons also require at most 32 cells and 50 repeats per cell. Exact two-group t/F limits do not use these calibration bounds."}
+    },
     "diagnosticDisplay": {
       "title":"Chart display","centerLine":"Center line","connectPoints":"Connect points",
       "limits":"Control limits","limitLabels":"Limit labels","shading":"Limit shading",

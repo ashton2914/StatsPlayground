@@ -36,6 +36,18 @@ function empReportFixture(): MsaEmpReports {
       smallestEffectiveIncrement: 0.1483878, largestEffectiveIncrement: 1.483878,
       recommendation: "finerThanNecessary", unavailableReason: null,
     },
+    comparisons: {
+      bias: { factor:"operator",method:"mean",alpha:0.05,denominatorDf:12,center:10,criticalMethod:"studentT",calibrationSamples:0,
+        unavailableReason:null,groups:[
+          {level:"A",value:10,lower:9,upper:11,decision:"within"},
+          {level:"B",value:12,lower:9,upper:11,decision:"above"},
+        ] },
+      testRetest: { factor:"operator",method:"variance",alpha:0.05,denominatorDf:8,center:1,criticalMethod:"jointHalton",calibrationSamples:65536,
+        unavailableReason:null,groups:[
+          {level:"A",value:0.8,lower:0.3,upper:2,decision:"within"},
+          {level:"B",value:1.2,lower:0.3,upper:2,decision:"within"},
+        ] },
+    },
   };
 }
 

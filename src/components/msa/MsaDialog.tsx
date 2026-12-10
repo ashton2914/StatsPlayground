@@ -212,6 +212,9 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
           {method === "emp" && <details>
             <summary>{t("msa.empReports.settingsTitle")}</summary>
             <div className="sp-msa-grid">
+              <NumberField label={t("msa.empComparisons.alpha")}
+                value={definition.settings.empReports?.alpha ?? 0.05} step="any"
+                onValueChange={(value) => updateEmpReports({ alpha: value ?? 0 })} />
               <NumberField label={t("msa.empReports.measurementIncrement")}
                 value={definition.settings.empReports?.measurementIncrement ?? ""} step="any" min={Number.MIN_VALUE}
                 onValueChange={(value) => updateEmpReports({ measurementIncrement: value })} />

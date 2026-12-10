@@ -15,6 +15,10 @@ mod charts;
 mod emp;
 #[path = "msa_emp_reports.rs"]
 mod emp_reports;
+#[path = "msa_emp_comparisons.rs"]
+mod emp_comparisons;
+#[path = "msa_emp_numerics.rs"]
+mod emp_numerics;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MsaRow {

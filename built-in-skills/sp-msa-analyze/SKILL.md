@@ -73,8 +73,19 @@ Optional report settings use `schemaVersion:1`, `alpha:0.05`,
 increment only if known. An inferred increment is not verified instrument
 resolution. The resolution bounds are .1/.22/2.2 times probable error.
 AIAG labels and discrimination-ratio visibility live in presentation
-`charts.emp`, not statistical settings. ANOM, shift profilers and
-misclassification are not supplied by these reports.
+`charts.emp`, not statistical settings. Shift profilers and misclassification
+are not supplied by these reports.
+`result.empReports.comparisons` contains formal operator bias and test-retest
+ANOM comparisons for eligible complete, equally replicated two-factor Crossed
+designs. Bias uses the operator-by-part interaction mean square and actual DF.
+SD dispersion compares pooled within-cell variances; Range compares average
+within-cell ranges. Inspect alpha, method, critical-value method, numerical
+path count, per-group decisions and explicit unavailability reasons. Joint
+Halton calibration is approximate, not reference-platform table parity.
+Calibration supports 2–12 operators, alpha .001–.2 and, for ranges, at most
+32 cells and 50 repeats per cell. Exact two-group t/F limits do not use those
+calibration bounds. `charts.comparisons` controls `centerLine`, `limits`,
+`shading` and `style:"points"|"needles"|"connected"` without changing statistics.
 EMP chart display preferences under `presentation.charts.diagnostics` are
 `centerLine`, `connectPoints`, `limits`, `limitLabels`, `shading`, `separators`
 and `rawObservations`. They do not change statistical inputs. Raw observations

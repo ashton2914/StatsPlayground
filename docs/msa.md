@@ -182,8 +182,65 @@ unavailability reasons; overflow is an error, not a null success.
 
 Advanced options are optional under `settings.empReports` with `schemaVersion:1`.
 Legacy definitions remain unchanged; presentation-only edits do not add options
-or change estimators. ANOM, integrated linearity, misclassification and shift
-profiling are not delivered by these three reports.
+or change estimators. The separate comparison reports are described below;
+integrated linearity, misclassification and shift profiling remain separate work.
+
+### Formal ANOM comparisons
+
+EMP adds **ANOM Bias Comparison** and **ANOM Test-Retest Error Comparison**
+for complete, equally replicated, two-factor Crossed designs with at least two
+operators, two parts and two repeats per cell. They compare operator levels,
+not part-to-part variation. Unequal replication and other supported core models
+retain their original results but do not receive unsupported inferential limits.
+Incomplete crossings remain an existing core validation error. A missing operator
+or zero error stratum/dispersion has an explicit reason, not zero-width limits.
+
+Bias comparisons use the operator-by-part interaction mean square, denominator
+DF `(a-1)(b-1)` and standard error
+`sqrt(MSinteraction/(b*n) * (1-1/a))` for each operator mean minus the grand mean.
+Their simultaneous critical distribution is
+`max(abs(Zi-Zbar))/sqrt(1-1/a)/sqrt(ChiSquare(df)/df)`.
+Two groups reduce exactly to a two-sided Student t critical value.
+Product differences cancel from these contrasts; they do not inflate the error
+term. These are simultaneous ANOM decisions, not separate Bonferroni t tests.
+
+With Standard Deviation selected, the dispersion comparison uses pooled
+within-cell **variances** by operator (not standard deviations), each with
+`v=b*(n-1)` actual DF. Under independent normal errors, their proportions have
+the joint `Dirichlet(v/2,...,v/2)` distribution. Two groups reduce exactly to the
+F-ratio transform. With Range selected, each operator contributes the average
+of `b` independent within-cell normal ranges of size `n`; the joint null law
+is calibrated directly, without inventing t/F degrees of freedom for ranges.
+
+Other simultaneous critical values use 65,536 Halton points across eight
+deterministic random shifts. Mean limits calibrate the maximum absolute
+studentized centered contrast. Variance/range limits use equal marginal tails
+and calibrate the joint probability that **any** group crosses either bound to
+alpha. Normal-range draws use conditional uniform order statistics followed by
+the normal quantile transform. Range marginal quantiles are calibrated from the
+joint sample; variance marginal quantiles use the beta distribution. Results
+identify this numerical approximation and path count. Decisions very near a
+limit should not be treated as exact. Only distribution parameters enter the
+bounded critical-value cache; source data and fitted results are not cached.
+
+Numerical calibration is supported for 2–12 operators and alpha .001–.2.
+Range calibration additionally requires at most 32 cells and 50 repeats per
+cell. Outside this scope, the comparison explains why limits are unavailable;
+it never silently lowers the numerical budget or substitutes independent tests.
+The exact two-group t/F procedures are not subject to those calibration bounds.
+`settings.empReports.alpha` is a statistical input. Chart preferences
+`presentation.charts.comparisons` (`centerLine`, `limits`, `shading`,
+`style:"points"|"needles"|"connected"`) are presentation only.
+
+References: the [ANOM simultaneous-model formulation](https://rdrr.io/cran/ANOM/man/ANOM.html),
+[Nelson's ANOM critical values](https://www.jstor.org/stable/1269290),
+[ANOM-type normal-variance test](https://www.jstor.org/stable/1271132)
+and [Wheeler's range examples](https://www.qualitydigest.com/inside/statistics-column/analysis-means-techniques-070819.html).
+Independent normal/chi-square simulation checks the three-group mean critical
+value (about 2.665 at DF 12 and alpha .05), variance-proportion limits, and
+replicated-range limits. Published range/variance tables can be conservative;
+these numerically joint-calibrated limits are not claimed to reproduce their
+rounded values or another platform's defaults exactly.
 
 ### EMP chart display
 
@@ -407,9 +464,9 @@ independent approximately normal repeated errors and stable within-cell
 variance; deliberate part differences are not evidence of process incapability.
 Short Phase I studies have uncertain limits. I/MR needs at least three retained
 observations with distinct explicit chronological values and nonzero MRbar;
-sigma=MRbar/1.128, I=mean±3sigma, MR=[0,3.267MRbar]. No extra run rules,
-full EMP suite, ANOM, modeled misclassification, effective resolution or
-process Cp/Cpk/Pp/Ppk are introduced.
+sigma=MRbar/1.128, I=mean±3sigma, MR=[0,3.267MRbar]. These core charts do not
+add extra run rules, modeled misclassification or process Cp/Cpk/Pp/Ppk.
+The dedicated EMP reports and formal comparisons above are separate outputs.
 
 Public formula/scope references:
 - [NIST X-bar/R/S formulas and constants](https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc321.htm)

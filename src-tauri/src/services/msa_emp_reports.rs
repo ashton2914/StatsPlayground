@@ -289,6 +289,9 @@ pub(super) fn compute(
             &rows.iter().map(|r| r.y).collect::<Vec<_>>(),
             definition.settings.emp_reports.as_ref().and_then(|s| s.measurement_increment),
         )?,
+        comparisons: super::emp_comparisons::compute(
+            definition, rows, &basis, definition.settings.emp_reports.as_ref().map_or(0.05, |settings| settings.alpha),
+        )?,
     })
 }
 

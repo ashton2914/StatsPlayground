@@ -9,6 +9,7 @@ import { MSA_DIAGNOSTIC_DEFAULTS, msaCategory, type MsaChartPreferences, type Ms
 import { MsaChart } from "./MsaChart";
 import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
 import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
+import { MsaEmpComparisons } from "./MsaEmpComparisons";
 import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
 
 export function MsaAnalysisReport({ state, datasetMissing, preferences, preferenceSaveStatus, onRetryPreferences, onPreferencesChange }: {
@@ -62,6 +63,11 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
             ...preferences, emp: { ...preferences?.emp, ...patch },
           }) : undefined} />
         <MsaEmpResolutionReport report={result.empReports.effectiveResolution} format={format} />
+        {result.empReports.comparisons && <MsaEmpComparisons reports={result.empReports.comparisons} format={format}
+          display={preferences?.comparisons} disabled={preferenceSaveStatus === "saving"}
+          onDisplayChange={onPreferencesChange ? (patch) => onPreferencesChange({
+            ...preferences, comparisons: { ...preferences?.comparisons, ...patch },
+          }) : undefined} />}
       </>}
       <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}
         preferenceSaveStatus={preferenceSaveStatus} onRetryPreferences={onRetryPreferences} onPreferencesChange={onPreferencesChange} />

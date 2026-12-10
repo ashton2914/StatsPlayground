@@ -106,6 +106,86 @@ fn emp_options(request: &MsaRequest, include_interactions: bool) -> MsaRequest {
 }
 
 #[test]
+fn msa_emp_anom_two_groups_matches_t_reference() {
+    let out = compute(&emp_request(), &emp_component_fixture()).unwrap();
+    let json = serde_json::to_value(out).unwrap();
+    let bias = &json["empReports"]["comparisons"]["bias"];
+    assert_eq!(bias["denominatorDf"], 1.0, "Crossed bias uses the interaction stratum");
+    let groups = bias["groups"].as_array().expect("Formal bias comparisons must be returned");
+    // Interaction MS = 5, b*n = 4, variance of a centered operator mean = 5/8.
+    let half_width = 12.7062047364321 * (0.625_f64).sqrt();
+    assert!((groups[0]["lower"].as_f64().unwrap() - (10.0 - half_width)).abs() < 1e-8);
+    assert!((groups[0]["upper"].as_f64().unwrap() - (10.0 + half_width)).abs() < 1e-8);
+    assert_eq!(groups[0]["decision"], "within");
+    let mut changed_product = emp_component_fixture();
+    for r in &mut changed_product {
+        r.y += if r.part == "p" { -1000.0 } else { 1000.0 };
+    }
+    let changed = serde_json::to_value(compute(&emp_request(), &changed_product).unwrap()).unwrap();
+    let next = &changed["empReports"]["comparisons"]["bias"]["groups"][0];
+    assert!((next["lower"].as_f64().unwrap() - groups[0]["lower"].as_f64().unwrap()).abs() < 1e-7);
+}
+
+#[test]
+fn msa_emp_variance_anom_two_groups_matches_f_reference() {
+    let mut req = emp_request();
+    req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
+    let out = serde_json::to_value(compute(&req, &emp_component_fixture()).unwrap()).unwrap();
+    let report = &out["empReports"]["comparisons"]["testRetest"];
+    assert_eq!(report["method"], "variance");
+    assert_eq!(report["denominatorDf"], 2.0);
+    // F(.975;2,2)=39. Each operator variance / pooled variance has bounds .05,1.95.
+    let group = &report["groups"][0];
+    assert!((group["lower"].as_f64().expect("variance ANOM limit") - 0.05).abs() < 1e-9);
+    assert!((group["upper"].as_f64().unwrap() - 1.95).abs() < 1e-9);
+}
+
+fn emp_comparison_fixture(operators: usize, parts: usize, replicates: usize) -> Vec<MsaRow> {
+    let mut rows = vec![];
+    for a in 0..operators {
+        for b in 0..parts {
+            for r in 0..replicates {
+                rows.push(row(100.0 + 10.0 * b as f64 + (a * b) as f64 / 10.0
+                    + (r as f64 - (replicates - 1) as f64 / 2.0) * (a + 1) as f64,
+                    &format!("p{b}"), &format!("a{a}"), rows.len() + 1));
+            }
+        }
+    }
+    rows
+}
+
+#[test]
+fn msa_emp_anom_published_replicated_range_reference_and_eligibility() {
+    let req = emp_request();
+    let rows = emp_comparison_fixture(2, 4, 4);
+    let out = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    let report = &out["empReports"]["comparisons"]["testRetest"];
+    let center = report["center"].as_f64().expect("range comparison center");
+    let group = &report["groups"][0];
+    assert!((group["lower"].as_f64().unwrap() / center - 0.703).abs() < 0.006);
+    assert!((group["upper"].as_f64().unwrap() / center - 1.297).abs() < 0.006);
+    assert_eq!(report["method"], "range");
+    assert_eq!(report["criticalMethod"], "jointHalton");
+    assert_eq!(report["groups"][0]["decision"], "below");
+    assert_eq!(report["groups"][1]["decision"], "above");
+    let out = serde_json::to_value(compute(&req, &rows[..rows.len()-1]).unwrap()).unwrap();
+    assert_eq!(out["empReports"]["comparisons"]["bias"]["unavailableReason"], "balancedCrossedRequired");
+    // Preserve the existing core rejection of incomplete crossings.
+    assert!(compute(&req, &rows[..rows.len()-4]).is_err());
+    let zero = emp_comparison_fixture(2, 4, 4).into_iter().map(|mut row| {
+        row.y = row.part.trim_start_matches('p').parse::<f64>().unwrap(); row
+    }).collect::<Vec<_>>();
+    let out = serde_json::to_value(compute(&req, &zero).unwrap()).unwrap();
+    assert_eq!(out["empReports"]["comparisons"]["testRetest"]["unavailableReason"], "zeroDispersion");
+    let mut limited = emp_options(&req, false);
+    limited.definition.settings.emp_reports.as_mut().unwrap().alpha = 0.9;
+    let out = serde_json::to_value(compute(&limited, &rows).unwrap()).unwrap();
+    assert_eq!(out["empReports"]["comparisons"]["testRetest"]["unavailableReason"], "calibrationScope");
+    assert!(out["empReports"]["comparisons"]["bias"]["unavailableReason"].is_null(),
+        "Exact two-group mean comparisons do not require a simulated tail");
+}
+
+#[test]
 fn msa_emp_grr_conventions() {
     let mut req = emp_request();
     req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
@@ -266,6 +346,7 @@ fn msa_emp_one_factor_boundaries_and_unbalanced_range_routing() {
         row(11., "q", "", 4),
     ];
     let out = compute(&req, &rows).unwrap();
+    assert_eq!(out.emp_reports.as_ref().unwrap().comparisons.bias.unavailable_reason.as_deref(), Some("operatorRequired"));
     assert!(out
         .charts
         .gauge

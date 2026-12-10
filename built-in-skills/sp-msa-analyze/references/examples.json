@@ -71,7 +71,10 @@
         },
         "presentation": {
           "schemaVersion":1,"layout":"msa-v1",
-          "charts":{"emp":{"aiagLabels":true,"discriminationRatio":true}}
+          "charts":{
+            "emp":{"aiagLabels":true,"discriminationRatio":true},
+            "comparisons":{"centerLine":true,"limits":true,"shading":true,"style":"points"}
+          }
         }
       }
     }

@@ -179,6 +179,21 @@
     "legacyJmpWorkflow":"保留已保存的计算设置。更改方法、模型或离散类型后采用当前流程；其他编辑不会改变计算。",
     "empDispersion":"对于重复、平衡的单因子或双因子交叉设计，EMP 结果采用极差；其他设计采用模型方差。图表仍显示所选的极差或标准差。单因子主效应或交叉研究请将操作员留空。",
     "empEstimation":"方差分量：支持的平衡单/双因子设计自动采用 EMS；其他设计采用有界 REML。六种模型均可独立于图表离散类型选择。",
+    "empComparisons": {
+      "bias":"ANOM 偏倚比较","testRetest":"ANOM 重复测量误差比较","alpha":"比较显著性水平",
+      "denominatorDf":"误差项自由度","centerLine":"比较中心线","limits":"决策限",
+      "shading":"决策限阴影","style":"比较点样式","points":"散点","needles":"针状线","connected":"连接点",
+      "value":"组统计量","lower":"决策下限","upper":"决策上限","decision":"判定",
+      "above":"高于上限","below":"低于下限","within":"限内","decisions":"同时比较判定","plot":"比较图",
+      "calibration":"确定性联合分布校准（{{count}} 条模拟路径）",
+      "approximation":"数值校准决策限为近似值；统计量非常接近决策限时应谨慎判断。",
+      "bases":{"mean":"操作员与零件交互作用均方","range":"按操作员汇总单元内极差均值","variance":"按操作员汇总单元内合并方差"},
+      "critical":{"studentT":"精确的两组同时 Student t 决策限","fRatio":"精确的两组同时 F 比率决策限"},
+      "reasons":{"balancedCrossedRequired":"正式操作员比较要求完整、等重复次数的双因素交叉设计。",
+        "operatorRequired":"请指定操作员因素以进行正式比较。","zeroErrorStratum":"交互作用误差项为零，无法计算偏倚决策限。",
+        "zeroDispersion":"单元内离散程度为零，无法计算离散程度决策限。",
+        "calibrationScope":"联合校准支持 2–12 名操作员及 0.001–0.2 的显著性水平；极差比较还要求最多 32 个单元且每单元最多 50 次重复。精确的两组 t/F 决策限不受这些校准范围限制。"}
+    },
     "diagnosticDisplay": {
       "title":"图表显示","centerLine":"中心线","connectPoints":"连接点",
       "limits":"控制限","limitLabels":"控制限标签","shading":"控制限阴影",

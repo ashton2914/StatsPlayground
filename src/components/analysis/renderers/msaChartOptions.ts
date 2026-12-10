@@ -1,7 +1,44 @@
 import type { EChartsOption, SeriesOption } from "echarts";
 import { MSA_DIAGNOSTIC_DEFAULTS, type MsaChartLimits, type MsaChartSubgroup, type MsaDiagnosticDisplayOptions, type MsaResponse } from "@/types/msa";
+import type { MsaEmpComparison, MsaEmpComparisonDisplay } from "@/types/msaEmp";
 
 type Label = (key: string) => string;
+
+export function comparisonOption(report: MsaEmpComparison, display: MsaEmpComparisonDisplay = {}, label: Label): EChartsOption {
+  const first = report.groups[0];
+  if (!first || report.center == null || report.unavailableReason) return {};
+  const center = report.center;
+  const extent = report.groups.map((group) => group.value);
+  if (display.centerLine !== false) extent.push(center);
+  if (display.limits !== false) extent.push(first.lower, first.upper);
+  const minimum = Math.min(...extent), maximum = Math.max(...extent);
+  const padding = (maximum - minimum) * 0.05;
+  const lines = [
+    ...(display.centerLine !== false ? [{yAxis:center,name:label("centerLine")}] : []),
+    ...(display.limits !== false ? [
+      {yAxis:first.lower,name:label("lower")}, {yAxis:first.upper,name:label("upper")},
+    ] : []),
+    ...(display.style === "needles" ? report.groups.map((group, index) => [
+      {coord:[index,center],lineStyle:{type:"solid" as const}},
+      {coord:[index,group.value],label:{show:false}},
+    ] as [{coord:number[];lineStyle:{type:"solid"}},{coord:number[];label:{show:false}}]) : []),
+  ];
+  return {
+    ...base(), xAxis:{type:"category",data:report.groups.map((group) => group.level),axisLabel:{hideOverlap:true}},
+    yAxis:{...valueY(label("value")),scale:true,
+      min:minimum < maximum ? (Number.isFinite(minimum - padding) ? minimum - padding : minimum) : undefined,
+      max:minimum < maximum ? (Number.isFinite(maximum + padding) ? maximum + padding : maximum) : undefined,
+    },
+    series:[{
+      type:display.style === "connected" ? "line" : "scatter",
+      data:report.groups.map((group) => group.value),symbolSize:8,
+      markLine:lines.length ? {symbol:"none",silent:true,label:{formatter:"{b}"},data:lines} : undefined,
+      markArea:display.limits !== false && display.shading ? {
+        silent:true,itemStyle:{opacity:0.08},data:[[{yAxis:first.lower},{yAxis:first.upper}]],
+      } : undefined,
+    }],
+  };
+}
 
 const valueY = (name?: string) => ({
   type: "value" as const, scale: true, name,
