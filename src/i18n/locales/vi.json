@@ -14,6 +14,7 @@
   "connectionProfiles": {
     "importOdbc": "Nhập bản chụp ODBC: {{name}}",
     "title": "Kết nối lưu trên máy", "saved": "Kết nối đã lưu", "embedded": "Cài đặt trong dự án / nhập lại mật khẩu",
+    "projectSettings": "Dùng cài đặt kết nối của dự án",
     "name": "Tên kết nối", "save": "Lưu kết nối", "delete": "Xóa kết nối cục bộ",
     "missing": "Không tìm thấy kết nối cục bộ", "relink": "Dự án giữ nguyên cài đặt nhúng. Chọn kết nối cục bộ phù hợp để liên kết lại hoặc nhập lại mật khẩu.",
     "remember": "Ghi nhớ mật khẩu trên thiết bị Windows này", "useStored": "Dùng mật khẩu lưu trong Windows",

@@ -14,6 +14,7 @@
   "connectionProfiles": {
     "importOdbc": "Import ODBC snapshot: {{name}}",
     "title": "Local saved connections", "saved": "Saved connection", "embedded": "Embedded settings / password reentry",
+    "projectSettings": "Project connection settings",
     "name": "Connection name", "save": "Save connection", "delete": "Delete local connection",
     "missing": "Local connection not found", "relink": "This project keeps its embedded settings. Select a matching local connection to relink, or reenter the password.",
     "remember": "Remember password on this Windows device", "useStored": "Use Windows stored password",

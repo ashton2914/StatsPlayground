@@ -232,6 +232,35 @@ const saved = {
   },
 } as const;
 
+for (const language of ["en", "zh-CN"]) {
+  test(`reimport credentials stay aligned in a compact ${language} dialog`, async ({ mount, page }, testInfo) => {
+    await page.setViewportSize({ width: 420, height: 470 });
+    if (language === "zh-CN") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    const component = await mount(<DataLinkHarness language={language} saved={saved} />);
+    const dialog = component.getByRole("dialog");
+    const connection = dialog.getByRole("combobox", { name: language === "en" ? "Saved connection" : "已保存连接" });
+    const password = dialog.getByLabel(language === "en" ? "Password" : "密码", { exact: true });
+    const bounds = await dialog.boundingBox();
+    const connectionBounds = await connection.boundingBox();
+    const passwordBounds = await password.boundingBox();
+
+    expect(connectionBounds!.width).toBeGreaterThan(270);
+    expect(connectionBounds!.x).toBe(passwordBounds!.x);
+    expect(connectionBounds!.width).toBe(passwordBounds!.width);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(420);
+    await expect(dialog.getByText("Source A → Local data", { exact: true })).toBeVisible();
+    const cancel = dialog.getByRole("button", { name: language === "en" ? "Cancel" : "取消", exact: true });
+    await expect(cancel).toBeInViewport();
+    const heading = dialog.getByRole("heading", { level: 2 });
+    await expect(heading).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(connection).toBeFocused();
+    await dialog.screenshot({ path: testInfo.outputPath(`reimport-${language}.png`) });
+  });
+}
+
 test("modified DataLink requires a deliberate choice and cancel leaves the table alone", async ({ mount }) => {
   const component = await mount(<DataLinkHarness saved={saved} />);
   await expect(component.getByRole("alert")).toContainText("This table has changed");
