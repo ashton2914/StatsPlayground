@@ -1051,8 +1051,18 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border-color);
+  position: fixed;
+  inset-inline-end: 12px;
+  bottom: 36px;
+  z-index: 100;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 50vh;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--border-main);
+  border-radius: 6px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-menu);
   font-size: 12px;
 }
 
@@ -1062,10 +1072,14 @@
   max-width: 100%;
 }
 
-.datalink-refresh-controls details,
+.datalink-refresh-controls ul,
 .datalink-refresh-controls [role="alert"] {
   flex-basis: 100%;
   overflow-wrap: anywhere;
+}
+
+.datalink-refresh-controls strong {
+  flex: 1;
 }
 
 .datalink-refresh-controls ul {

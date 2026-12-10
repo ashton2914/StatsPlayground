@@ -50,3 +50,21 @@ test("opening a downstream document clears the active DataLink", async ({ mount,
   await expect(dataLink).toHaveAttribute("aria-pressed", "false");
   await expect(workspace.getByRole("heading", { name: "DataLink 1", exact: true })).toHaveCount(0);
 });
+
+test("Content keeps one linked-table refresh action and leaves project refresh in File", async ({ mount, page }) => {
+  const workspace = await mount(<WorkspaceDataLinkHarness linkedTable />);
+  const row = workspace.getByTestId("directory-document-returns");
+  await expect(row.getByRole("button", { name: "Refresh: returns" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Reimport DataLink: returns" })).toHaveCount(0);
+  await expect(workspace.locator(".dataset-list").getByText(/Refresh all DataLinks|Refresh results/)).toHaveCount(0);
+
+  await row.click({ button: "right" });
+  await expect(page.locator(".sp-ctx-menu").getByText("Reimport DataLink", { exact: true })).toBeVisible();
+  await workspace.getByRole("button", { name: "File", exact: true }).click();
+  await expect(workspace.getByText("Refresh all DataLinks", { exact: true })).toBeVisible();
+  await workspace.getByText("Refresh results (1)", { exact: true }).click();
+  const outcome = workspace.getByText("returns: Refreshed", { exact: true });
+  await expect(outcome).toBeVisible();
+  await workspace.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(outcome).toHaveCount(0);
+});

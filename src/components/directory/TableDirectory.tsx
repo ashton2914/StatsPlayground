@@ -17,10 +17,10 @@ export interface TableDirectoryProps {
   labels: { expand: string; collapse: string; more: string; transform: string; normalize: string };
   onRefreshTransform?: (transformId: string, outputTableId: string) => void;
   refreshingTransformId?: string | null;
-  onOpenDataLink?: (tableId: string, refresh: boolean) => void;
+  onOpenDataLink?: (tableId: string) => void;
   onRefreshDataLink?: (tableId: string) => void;
   refreshBusy?: boolean;
-  dataLinkLabels?: { import: string; refresh?: string; lastRefresh?: string; never?: string };
+  dataLinkLabels?: { refresh?: string; lastRefresh?: string; never?: string };
   dataLinkSources?: ContentSource[];
   renderDataLinkSource?: (source: ContentSource) => ReactNode;
   onActivateDataLink?: (id: string) => void;
@@ -181,21 +181,13 @@ export function TableDirectory(props: TableDirectoryProps) {
                 <i className="fa-solid fa-arrows-rotate" aria-hidden="true" />
               </button>
             )}
-            {dataLink && props.onOpenDataLink && (
-              <button type="button" className="sp-content-action" disabled={refreshDisabled}
-                title={props.dataLinkLabels?.import} aria-label={`${props.dataLinkLabels?.import}: ${node.name}`}
-                onClick={(event) => { event.stopPropagation(); props.onOpenDataLink?.(node.id, true); }}
-                onDoubleClick={(event) => event.stopPropagation()}>
-                <i className="fa-solid fa-file-import" aria-hidden="true" />
-              </button>
-            )}
           </div>
         )}
         {dataLink && (!node.source || layout.parents.get(node.id) !== node.source.id) && (
           <div className="sp-content-references">
             <button type="button" className="btn-text" onClick={() => node.source
               ? props.onActivateDataLink?.(node.source.id)
-              : props.onOpenDataLink?.(node.id, false)}>
+              : props.onOpenDataLink?.(node.id)}>
               {t("workspace.contentSource", { name: node.source?.name ?? dataLink.name })}
             </button>
           </div>
