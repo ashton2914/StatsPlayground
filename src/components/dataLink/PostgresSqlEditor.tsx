@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { dataLinkService } from "@/services/dataLinkService";
@@ -20,6 +20,8 @@ interface Props {
 
 export function PostgresSqlEditor({ definition, credentials, object, selection, queryDraft, disabled, readOnly, onChange }: Props) {
   const { t } = useTranslation();
+  const descriptionId = useId();
+  const [showGenerated, setShowGenerated] = useState(false);
   const [cachedQuery, setCachedQuery] = useState<PostgresQueryDefinition>(queryDraft ?? selection.customQuery ?? { version: 1, sql: "", parameters: [] });
   const [description, setDescription] = useState<{ key: string; value: PostgresQueryDescription } | null>(null);
   const [status, setStatus] = useState<"valid" | "busy" | null>(null);
@@ -27,6 +29,7 @@ export function PostgresSqlEditor({ definition, credentials, object, selection, 
   const revision = useRef(0);
   const selectionKey = JSON.stringify(selection);
   const generated = description?.key === selectionKey ? description.value : null;
+  const expanded = showGenerated && generated !== null;
   const customQuery = selection.customQuery;
   const change = (query: PostgresQueryDefinition | undefined) => {
     revision.current++;
@@ -60,6 +63,7 @@ export function PostgresSqlEditor({ definition, credentials, object, selection, 
     try {
       const value = await dataLinkService.describePostgresQuery(definition, credentials, { ...object, selection });
       setDescription({ key: selectionKey, value });
+      setShowGenerated(true);
     } catch (failure) {
       reportError(failure);
     } finally {
@@ -72,17 +76,30 @@ export function PostgresSqlEditor({ definition, credentials, object, selection, 
   return (
     <fieldset className="postgres-sql-editor" disabled={disabled || status === "busy"}>
       <legend>{t("postgresSql.title")}</legend>
-      <button type="button" className="btn-text" onClick={() => void describe()}>{t("postgresSql.showGenerated")}</button>
-      {generated && (
-        <div className="postgres-sql-description">
-          <pre aria-label={t("postgresSql.generated")}>{generated.sql}</pre>
-          <strong>{t("postgresSql.parameters")}</strong>
-          <pre>{JSON.stringify(generated.parameters, null, 2)}</pre>
-          <strong>{t("postgresSql.previewWrapper")}</strong>
-          <pre>{generated.previewSql}</pre>
-          <p>{t("postgresSql.previewLimit", { limit: generated.previewLimit, fetch: generated.previewFetchLimit, parameter: generated.parameters.length + 1 })}</p>
-        </div>
-      )}
+      <button
+        type="button"
+        className="btn-text"
+        aria-expanded={expanded}
+        aria-controls={descriptionId}
+        onClick={() => {
+          if (expanded) setShowGenerated(false);
+          else void describe();
+        }}
+      >
+        {t(expanded ? "postgresSql.hideGenerated" : "postgresSql.showGenerated")}
+      </button>
+      <div id={descriptionId} className="postgres-sql-description" hidden={!expanded}>
+        {generated && (
+          <>
+            <pre aria-label={t("postgresSql.generated")}>{generated.sql}</pre>
+            <strong>{t("postgresSql.parameters")}</strong>
+            <pre>{JSON.stringify(generated.parameters, null, 2)}</pre>
+            <strong>{t("postgresSql.previewWrapper")}</strong>
+            <pre>{generated.previewSql}</pre>
+            <p>{t("postgresSql.previewLimit", { limit: generated.previewLimit, fetch: generated.previewFetchLimit, parameter: generated.parameters.length + 1 })}</p>
+          </>
+        )}
+      </div>
       <label>
         <input type="checkbox" checked={Boolean(customQuery)} disabled={readOnly}
           onChange={(event) => change(event.target.checked ? (cachedQuery.sql ? cachedQuery : {

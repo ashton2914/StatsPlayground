@@ -27,6 +27,7 @@
   "postgresSql": {
     "title": "PostgreSQL query",
     "showGenerated": "Show generated SQL",
+    "hideGenerated": "Hide generated SQL",
     "generated": "Generated PostgreSQL SQL",
     "parameters": "Bound parameters (in placeholder order)",
     "previewWrapper": "Preview-only wrapper",
