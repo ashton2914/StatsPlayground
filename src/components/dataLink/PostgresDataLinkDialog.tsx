@@ -221,6 +221,16 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
   const [error, setError] = useState<DataLinkError | null>(null);
   const [refreshCommitted, setRefreshCommitted] = useState(false);
   const formId = useId();
+  const reimportTitle = useRef<HTMLHeadingElement>(null);
+  const isReimport = saved?.refresh === true;
+  useEffect(() => {
+    if (!isReimport) return;
+    const opener = document.activeElement;
+    reimportTitle.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [isReimport]);
   const fieldErrors = validateServerConnection(definition, credentials);
   const hasFieldErrors = Object.keys(fieldErrors).length > 0;
   const fieldProps = (field: ServerConnectionField) => ({
@@ -500,28 +510,46 @@ export function PostgresDataLinkDialog({ existingDatasetNames, onClose, onImport
 
   if (saved?.refresh) return (
     <div className="sp-dialog-overlay datalink-overlay">
-      <div className="sp-dialog" role="dialog" aria-modal="true" aria-labelledby={`${formId}-refresh`}>
-        <h2 id={`${formId}-refresh`}>{t("postgresDataLink.reimport", { defaultValue: "Reimport DataLink" })}</h2>
-        <p>{saved.link.name} → {saved.tableName}</p>
-        {modified && <p role="alert">{t("postgresDataLink.modified", {
-          defaultValue: "This table has changed since the last import. Replace it or keep it and import into a new table.",
-        })}</p>}
-        {refreshCommitted && error && <p role="status">{t("postgresDataLink.refreshDisplayFailed")}</p>}
-        {!refreshCommitted && profilePanel}
-        {!refreshCommitted && !integrated && <label>
-          <span id={`${formId}-password-label`}>{t("postgresDataLink.password")}</span>
-          <input {...fieldProps("password")} type="password" placeholder={fieldErrorText("password")}
-            value={credentials.password} autoComplete="current-password"
-            onChange={(event) => setCredentials({ ...credentials, password: event.target.value })} disabled={isBusy} />
-          {fieldHint("password")}
-        </label>}
-        {error && <p role="alert">{error.message}</p>}
-        <footer className="datalink-actions">
-          <button disabled={isBusy} onClick={onClose}>{t(refreshCommitted ? "serverBatch.close" : "common.cancel")}</button>
-          {!refreshCommitted && modified && <button disabled={isBusy || hasFieldErrors} onClick={() => void refreshLink(true)}>
+      <div className="sp-dialog datalink-reimport-dialog" role="dialog" aria-modal="true" aria-labelledby={`${formId}-refresh`}
+        onKeyDown={(event) => {
+          if (event.key !== "Tab") return;
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:enabled, input:enabled, select:enabled");
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (!first || (event.shiftKey ? event.target === first || event.target === reimportTitle.current : event.target === last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+          }
+        }}>
+        <header className="datalink-header datalink-reimport-header">
+          <h2 ref={reimportTitle} tabIndex={-1} id={`${formId}-refresh`}>{t("postgresDataLink.reimport", { defaultValue: "Reimport DataLink" })}</h2>
+          <p>{saved.link.name} → {saved.tableName}</p>
+        </header>
+        <div className="sp-dialog-body datalink-reimport-body">
+          {modified && !refreshCommitted && <p className="datalink-reimport-warning" role="alert">{t("postgresDataLink.modified", {
+            defaultValue: "This table has changed since the last import. Replace it or keep it and import into a new table.",
+          })}</p>}
+          {refreshCommitted && error && <p role="status">{t("postgresDataLink.refreshDisplayFailed")}</p>}
+          {!refreshCommitted && profilePanel}
+          {!refreshCommitted && !integrated && <label className="datalink-reimport-password">
+            <span id={`${formId}-password-label`}>{t("postgresDataLink.password")}</span>
+            <input {...fieldProps("password")} className="sp-dialog-input" type="password"
+              placeholder={fieldErrorText("password")} value={credentials.password} autoComplete="current-password"
+              onChange={(event) => setCredentials({ ...credentials, password: event.target.value })} disabled={isBusy} />
+            {fieldHint("password")}
+          </label>}
+          {error && <p className="sp-dialog-error" role="alert">{error.message}</p>}
+        </div>
+        <footer className="sp-dialog-actions datalink-reimport-actions">
+          <button type="button" className="sp-dialog-btn" disabled={isBusy} onClick={onClose}>
+            {t(refreshCommitted ? "serverBatch.close" : "common.cancel")}
+          </button>
+          {!refreshCommitted && modified && <button type="button" className="sp-dialog-btn"
+            disabled={isBusy || hasFieldErrors} onClick={() => void refreshLink(true)}>
             {t("postgresDataLink.importNewTable", { defaultValue: "Import into a new table" })}
           </button>}
-          {(!refreshCommitted || isBusy) && <button className="btn-primary" disabled={isBusy || hasFieldErrors} onClick={() => void refreshLink(false)}>
+          {(!refreshCommitted || isBusy) && <button type="button" className="sp-dialog-btn sp-dialog-btn-primary"
+            disabled={isBusy || hasFieldErrors} onClick={() => void refreshLink(false)}>
             {isBusy ? t("postgresDataLink.importing") : modified
               ? t("postgresDataLink.replaceTable", { defaultValue: "Replace current table" })
               : t("postgresDataLink.reimport", { defaultValue: "Reimport DataLink" })}

@@ -36,14 +36,15 @@ export function ConnectionProfilePanel({ definition, credentials, disabled, refr
   };
   const invalid = Object.keys(validateServerConnection(definition, { ...credentials, password: "validation-only" })).length > 0;
   const locked = disabled || busy || loading;
-  return <fieldset className="postgres-profile-panel" disabled={locked}>
-    <legend>{t("connectionProfiles.title")}</legend>
+  return <fieldset className="postgres-profile-panel" disabled={locked}
+    aria-label={refresh ? t("postgresDataLink.connection") : undefined}>
+    {!refresh && <legend>{t("connectionProfiles.title")}</legend>}
     <div className="postgres-connection-grid">
       <label>{t("connectionProfiles.saved")}
         <select aria-label={t("connectionProfiles.saved")} value={credentials.profileId ?? ""} onChange={(event) => {
           onApply(profiles.find(({ id }) => id === event.target.value)); setError(null);
         }}>
-          <option value="">{t("connectionProfiles.embedded")}</option>
+          <option value="">{t(refresh ? "connectionProfiles.projectSettings" : "connectionProfiles.embedded")}</option>
           {missing && <option value={credentials.profileId}>{t("connectionProfiles.missing")}</option>}
           {profiles.map((candidate) => <option key={candidate.id} value={candidate.id} disabled={refresh && !matching(candidate)}>{candidate.name}</option>)}
         </select>
@@ -67,16 +68,16 @@ export function ConnectionProfilePanel({ definition, credentials, disabled, refr
         if (profile) { await remove(profile); onApply(undefined); }
       })}>{t("connectionProfiles.delete")}</button>
     </div>}
-    {windows && definition.authenticationType === "usernamePassword" && <>
+    {windows && definition.authenticationType === "usernamePassword" && (!refresh || profile) && <>
       {!refresh && <label><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
         {t("connectionProfiles.remember")}</label>}
       <label><input type="checkbox" checked={Boolean(credentials.useStoredPassword)} disabled={locked || !profile || !matching(profile)}
         onChange={(event) => onStoredPassword(event.target.checked)} />{t("connectionProfiles.useStored")}</label>
-      <button type="button" disabled={locked || !profile} onClick={() => void run(async () => {
+      <button type="button" className={refresh ? "sp-dialog-btn" : undefined} disabled={locked || !profile} onClick={() => void run(async () => {
         if (profile) { await dataLinkService.removeConnectionProfilePassword(profile.id, profile.revision); onStoredPassword(false); }
       })}>{t("connectionProfiles.removePassword")}</button>
     </>}
-    <p>{t("connectionProfiles.localNote")}</p>
+    {!refresh && <p>{t("connectionProfiles.localNote")}</p>}
     {(error || loadError) && <p role="alert">{error ?? loadError} <button type="button" onClick={() => void load()}>{t("common.retry")}</button></p>}
   </fieldset>;
 }

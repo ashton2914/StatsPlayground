@@ -1072,3 +1072,98 @@
   margin: 6px 0;
   padding-left: 18px;
 }
+
+.datalink-reimport-dialog {
+  width: min(520px, 100%);
+  min-width: 0;
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+}
+
+.datalink-reimport-header {
+  display: block;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+
+.datalink-reimport-header p {
+  margin-top: 5px;
+}
+
+.datalink-reimport-body {
+  gap: 14px;
+  padding: 16px 18px;
+  overflow-wrap: anywhere;
+}
+
+.datalink-reimport-body p {
+  margin: 0;
+}
+
+.datalink-reimport-warning {
+  padding: 10px 12px;
+  border: 1px solid var(--border-main);
+  border-radius: 4px;
+  background: var(--bg-main);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.datalink-reimport-body .postgres-profile-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.datalink-reimport-body .postgres-connection-grid {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+
+.datalink-reimport-body .postgres-connection-grid label,
+.datalink-reimport-password {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.datalink-reimport-body .postgres-connection-grid select,
+.datalink-reimport-password input {
+  height: 32px;
+  padding: 5px 8px;
+  border-color: var(--border-input);
+  background: var(--bg-input);
+  font-size: 13px;
+}
+
+.datalink-reimport-body .postgres-connection-grid select:focus,
+.datalink-reimport-password input:focus {
+  border-color: var(--border-input-focus);
+}
+
+.datalink-reimport-actions {
+  flex-wrap: wrap;
+  padding: 12px 18px;
+}
+
+.datalink-reimport-dialog button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.datalink-reimport-body .postgres-profile-panel > p {
+  margin-top: 8px;
+}
+
+@media (max-width: 460px) {
+  .datalink-reimport-actions {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .datalink-reimport-actions .sp-dialog-btn {
+    padding-inline: 8px;
+  }
+}
