@@ -84,6 +84,9 @@ export function AnalysisView({
     );
   }
 
+  if (item.analysisKind === "ocCurve") {
+    return <analysisViewRegistry.ocCurve item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
   if (item.analysisKind === "pareto") {
     return <analysisViewRegistry.pareto item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
   }

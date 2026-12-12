@@ -6,11 +6,11 @@ import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
-import { CONTROL_CHART_TYPES, createControlChartDefinition, isValidControlChartMemory, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
+import { CONTROL_CHART_TYPES, createControlChartDefinition, isValidControlChartMemory, withControlChartType, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
 import "./controlChart.css";
 
-export function ControlChartDialog({ dataset, defaultName, initialValue, onCancel, onSubmit }: {
-  dataset: DatasetMeta; defaultName: string; initialValue?: ControlChartEditorItem;
+export function ControlChartDialog({ dataset, defaultName, initialValue, initialChartType = "imr", onCancel, onSubmit }: {
+  dataset: DatasetMeta; defaultName: string; initialValue?: ControlChartEditorItem; initialChartType?: ControlChartType;
   onCancel: () => void; onSubmit: (name: string, item: ControlChartEditorItem) => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -32,7 +32,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, onCance
       setFields(next);
       if (!initialValue) {
         const response = next.find((f) => f.type === "continuous");
-        if (response) setDefinition(createControlChartDefinition(response));
+        if (response) setDefinition(createControlChartDefinition(response, initialChartType));
         else setError(t("controlChart.noNumeric"));
       }
     }).catch((e: unknown) => { if (active) setError(String(e)); });
@@ -83,12 +83,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, onCance
         {definition && <fieldset disabled={busy} className="sp-control-chart-fields">
           <Select label={t("controlChart.chartType")} value={definition.chartType} onChange={(e) => {
             const chartType = e.target.value as ControlChartType;
-            const baseline = { targetMean: memory?.targetMean ?? NaN, sigma: memory?.sigma ?? NaN };
-            setDefinition({ ...definition, chartType,
-              memory: chartType === "ewma" ? { ...baseline, method: "ewma", lambda: 0.2, limitMultiplier: 3 }
-                : chartType === "cusum" ? { ...baseline, method: "cusum", referenceValue: 0.5, decisionInterval: 5 } : undefined,
-              subgroup: ["xbarR", "xbarS"].includes(chartType) ? definition.subgroup : null,
-              sampleSizeColumn: ["p", "np", "u"].includes(chartType) ? definition.sampleSizeColumn : null });
+            setDefinition(withControlChartType(definition, chartType));
           }}>{CONTROL_CHART_TYPES.map((type) => <option key={type} value={type}>{t(`controlChart.types.${type}`)}</option>)}</Select>
           <div className="sp-control-chart-grid">
             {chooseRole("response", true)}

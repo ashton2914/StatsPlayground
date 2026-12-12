@@ -14,6 +14,17 @@ import type { DatasetMeta } from "@/types/data";
 const dataset: DatasetMeta = { id:"fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:1,
   generation:4,createdAt:"now",updatedAt:"now" };
 const definition=createControlChartDefinition({name:"Measurement",type:"continuous"});
+const launchedEwma=createControlChartDefinition({name:"Measurement",type:"continuous"},"ewma");
+assert.equal(launchedEwma.chartType,"ewma","menu launch must preserve the selected chart type");
+assert.equal(launchedEwma.memory?.method,"ewma");
+assert.ok(Number.isNaN(launchedEwma.memory?.targetMean),"historical target must not be invented");
+assert.ok(Number.isNaN(launchedEwma.memory?.sigma),"historical sigma must not be invented");
+if(launchedEwma.memory?.method==="ewma") assert.equal(launchedEwma.memory.lambda,0.2);
+const launchedCusum=createControlChartDefinition({name:"Measurement",type:"continuous"},"cusum");
+if(launchedCusum.memory?.method==="cusum") {
+  assert.equal(launchedCusum.memory.referenceValue,0.5);
+  assert.equal(launchedCusum.memory.decisionInterval,5);
+} else assert.fail("CUSUM launch must initialize its required settings");
 const ewma = { ...definition, chartType: "ewma", memory: {
   method: "ewma", targetMean: 50, sigma: 2.0539, lambda: 0.3, limitMultiplier: 3,
 } } satisfies ControlChartDefinition;

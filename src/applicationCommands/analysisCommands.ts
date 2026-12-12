@@ -9,6 +9,8 @@ import { createParetoDocument } from "@/components/analysis/adapters/paretoAnaly
 import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation } from "@/types/pareto";
 import { createProcessScreeningDocument } from "@/components/analysis/adapters/processScreeningAnalysisAdapter";
 import { createProcessScreeningDefinition, isProcessScreeningDefinition, type ProcessScreeningDefinition, type ProcessScreeningPresentation } from "@/types/processScreening";
+import { createOcCurveDocument } from "@/components/analysis/adapters/ocCurveAnalysisAdapter";
+import { createOcCurveDefinition, isOcCurveDefinition, type OcCurveDefinition, type OcCurvePresentation } from "@/types/ocCurve";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
 import type {
   AnalysisCommandResult,
@@ -175,6 +177,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "ocCurve") return `${i18n.t("ocCurve.title")} ${items.filter((i) => i.analysisKind === "ocCurve").length + 1}`;
   if (kind === "processScreening") return `${i18n.t("processScreening.title")} ${items.filter((i) => i.analysisKind === "processScreening").length + 1}`;
   if (kind === "pareto") return `${i18n.t("pareto.title")} ${items.filter((i) => i.analysisKind === "pareto").length + 1}`;
   if (kind === "controlChart") return `${i18n.t("controlChart.title")} ${items.filter((i) => i.analysisKind === "controlChart").length + 1}`;
@@ -256,7 +259,16 @@ function validateProcessScreeningDraft(definition: ProcessScreeningDefinition, p
   }
 }
 
+function validateOcCurveDraft(definition: OcCurveDefinition, presentation: OcCurvePresentation | undefined): void {
+  if (!isOcCurveDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "oc-curve-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("ocCurve.invalidDefinition"));
+  }
+}
+
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(document);
   if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.fingerprint(document);
   if (document.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(document);
   if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.fingerprint(document);
@@ -635,6 +647,13 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  ocCurve: {
+    async create(input, context) {
+      validateOcCurveDraft(input.draft.definition, input.draft.presentation);
+      return createOcCurveDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   processScreening: {
     async create(input, context) {
       validateProcessScreeningDraft(input.draft.definition, input.draft.presentation);
@@ -755,6 +774,13 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  ocCurve: {
+    buildNext(current, input, updatedAt) {
+      validateOcCurveDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
   processScreening: {
     buildNext(current, input, updatedAt) {
       validateProcessScreeningDraft(input.draft.definition, input.draft.presentation);
@@ -870,6 +896,44 @@ export const analysisUpdateValidators = {
 } satisfies { [Kind in AnalysisKind]: AnalysisUpdateValidator<Kind> };
 
 export const analysisCommandSchemas = (() => {
+  const ocLevel: AnalysisCommandJsonSchema = { oneOf: [
+    objectSchema({ required: ["kind", "value"], properties: {
+      kind: { type: "string", const: "fraction" }, value: { type: "number", minimum: 0, maximum: 1 },
+    }, additionalProperties: false }),
+    objectSchema({ required: ["kind", "value"], properties: {
+      kind: { type: "string", const: "lotCount" }, value: { type: "integer", minimum: 0, maximum: 1_000_000 },
+    }, additionalProperties: false }),
+  ], type: "object" };
+  const ocDefinition = objectSchema({
+    required: ["kind", "model", "plans", "plotRange", "evaluationPoints", "riskPoints"],
+    properties: {
+      kind: { type: "string", const: "ocCurve" },
+      model: { type: "object", oneOf: [
+        objectSchema({ required: ["type"], properties: { type: { type: "string", const: "binomial" } }, additionalProperties: false }),
+        objectSchema({ required: ["type", "lotSize"], properties: {
+          type: { type: "string", const: "hypergeometric" }, lotSize: { type: "integer", minimum: 1, maximum: 1_000_000 },
+        }, additionalProperties: false }),
+      ] },
+      plans: { type: "array", minItems: 1, maxItems: 8, items: objectSchema({
+        required: ["id", "name", "sampleSize", "acceptanceNumber"], properties: {
+          id: stringSchema(), name: stringSchema(), sampleSize: { type: "integer", minimum: 1, maximum: 10_000 },
+          acceptanceNumber: { type: "integer", minimum: 0, maximum: 10_000 },
+        }, additionalProperties: false,
+      }) },
+      plotRange: objectSchema({ required: ["lowerPercent", "upperPercent"], properties: {
+        lowerPercent: { type: "number", minimum: 0, maximum: 100 }, upperPercent: { type: "number", minimum: 0, maximum: 100 },
+      }, additionalProperties: false }),
+      evaluationPoints: { type: "array", minItems: 0, maxItems: 8, items: ocLevel },
+      riskPoints: nullableSchema(objectSchema({ required: ["aql", "ltpd", "alphaTarget", "betaTarget"], properties: {
+        aql: ocLevel, ltpd: ocLevel,
+        alphaTarget: nullableSchema({ type: "number", minimum: 0, maximum: 1 }),
+        betaTarget: nullableSchema({ type: "number", minimum: 0, maximum: 1 }),
+      }, additionalProperties: false })),
+    }, additionalProperties: false,
+  });
+  const ocPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "oc-curve-v1" },
+  }, additionalProperties: false });
   const msaField = objectSchema({ required:["name","type"],properties:{ columnId:stringSchema(),name:stringSchema(),type:enumSchema(["continuous","nominal","ordinal"]) },additionalProperties:false });
   const screeningField = { ...msaField, properties: { ...msaField.properties, type: enumSchema(["continuous"]) } };
   const screeningDefinition = objectSchema({
@@ -1266,6 +1330,22 @@ export const analysisCommandSchemas = (() => {
     additionalProperties: false,
   });
   return {
+    ocCurve: {
+      analysisKind: "ocCurve", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "ocCurve" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: {
+          name: stringSchema(), definition: ocDefinition, presentation: ocPresentation,
+        }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "ocCurve" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: {
+          definition: ocDefinition, presentation: ocPresentation,
+        }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
     processScreening: {
       analysisKind: "processScreening", supportsGraphPresentation: false, supportsReportEmbedding: false,
       create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
@@ -1456,6 +1536,13 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  ocCurve: {
+    analysisKind: "ocCurve",
+    create: { analysisKind: "ocCurve", sourceDatasetId: "dataset-1", draft: { definition: createOcCurveDefinition() } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "ocCurve",
+      draft: { definition: { ...createOcCurveDefinition(), plotRange: { lowerPercent: 0, upperPercent: 20 } } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
   processScreening: {
     analysisKind: "processScreening",
     create: { analysisKind: "processScreening", sourceDatasetId: "dataset-1",

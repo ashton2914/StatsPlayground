@@ -280,7 +280,7 @@ interface WorkflowDocumentCommitBase {
 }
 
 export interface WorkflowReportDependency {
-  kind: "table" | "graph" | "fitYByX" | "hypothesisTest" | "tabulate" | "distribution" | "msa" | "pareto";
+  kind: "table" | "graph" | "fitYByX" | "hypothesisTest" | "tabulate" | "distribution" | "msa" | "pareto" | "ocCurve";
   documentId: string;
 }
 

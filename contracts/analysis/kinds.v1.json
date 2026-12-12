@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "ocCurve",
+      "documentSchemaVersion": 1,
+      "definitionKind": "ocCurve",
+      "presentation": { "schemaVersion": 1, "layout": "oc-curve-v1" }
+    },
+    {
       "analysisKind": "processScreening",
       "documentSchemaVersion": 1,
       "definitionKind": "processScreening",

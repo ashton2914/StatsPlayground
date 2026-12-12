@@ -4061,7 +4061,7 @@ fn parse_report_embed_line(line: &str) -> Option<ProjectDocumentRef> {
         "table" => ProjectDocumentKind::Table,
         "graph" => ProjectDocumentKind::Graph,
         "fitYByX" => ProjectDocumentKind::Analysis,
-        "hypothesisTest" | "msa" | "pareto" => ProjectDocumentKind::Analysis,
+        "hypothesisTest" | "msa" | "pareto" | "ocCurve" => ProjectDocumentKind::Analysis,
         "tabulate" => ProjectDocumentKind::Tabulate,
         "distribution" => ProjectDocumentKind::Distribution,
         _ => return None,
@@ -5698,6 +5698,15 @@ pub(crate) fn is_supported_analysis_kind(kind: &str) -> bool {
 
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
     AnalysisValidatorContract {
+        analysis_kind: "ocCurve",
+        document_schema_version: 1,
+        definition_kind: "ocCurve",
+        presentation_schema_version: 1,
+        presentation_layout: "oc-curve-v1",
+        validate_definition: validate_oc_curve_definition,
+        validate_presentation: validate_oc_curve_presentation,
+    },
+    AnalysisValidatorContract {
         analysis_kind: "processScreening",
         document_schema_version: 1,
         definition_kind: "processScreening",
@@ -6076,6 +6085,21 @@ fn validate_process_screening_definition(definition: &Map<String, Value>, contex
 fn validate_process_screening_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
     if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
         return Err(AppError::FileIO(format!("{context} unsupported Process Screening presentation field")));
+    }
+    Ok(())
+}
+
+fn validate_oc_curve_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value::<crate::models::oc_curve::OcCurveDefinition>(
+        Value::Object(definition.clone()),
+    ).map_err(|e| AppError::FileIO(format!("{context} invalid OC definition: {e}")))?;
+    crate::services::oc_curve_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid OC definition: {e}")))
+}
+
+fn validate_oc_curve_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported OC presentation field")));
     }
     Ok(())
 }
@@ -10757,6 +10781,59 @@ mod tests {
         let reopened = read_project_file(path.to_str().unwrap()).unwrap();
         std::fs::remove_file(path).unwrap();
         assert_eq!(reopened.analyses, vec![analysis]);
+    }
+
+    #[test]
+    fn oc_curve_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"ocCurve","id":"oc-1","name":"Sampling",
+            "configRevision":2,"source":{"datasetId":"empty-context"},
+            "definition":{"kind":"ocCurve","model":{"type":"binomial"},
+                "plans":[{"id":"a","name":"A","sampleSize":50,"acceptanceNumber":1}],
+                "plotRange":{"lowerPercent":0,"upperPercent":10},"evaluationPoints":[],"riskPoints":null},
+            "presentation":{"schemaVersion":1,"layout":"oc-curve-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "OC fixture").unwrap();
+        let mut finite = analysis.clone();
+        finite["definition"]["model"] = json!({"type":"hypergeometric","lotSize":1000});
+        finite["definition"]["evaluationPoints"] = json!([{"kind":"lotCount","value":10}]);
+        validate_analysis_value(&finite, "finite OC").unwrap();
+        for (key, value) in [
+            ("kind", json!("pareto")), ("result", json!({})),
+            ("model", json!({"type":"binomial","lotSize":1000})),
+            ("model", json!({"type":"hypergeometric","lotSize":1_000_001})),
+            ("evaluationPoints", json!([{"kind":"lotCount","value":1}])),
+            ("plans", json!([{"id":"a","name":"A","sampleSize":2,"acceptanceNumber":3}])),
+            ("plans", json!([{"id":"a","name":"A","sampleSize":1.5,"acceptanceNumber":0}])),
+        ] {
+            let mut bad = analysis.clone();
+            bad["definition"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid OC").is_err(), "{key}");
+        }
+        let mut bad = analysis.clone();
+        bad["definition"].as_object_mut().unwrap().remove("riskPoints");
+        assert!(validate_analysis_value(&bad, "missing OC nullable input").is_err());
+        for (key, value) in [("layout", json!("pareto-v1")), ("result", json!({}))] {
+            let mut bad = analysis.clone();
+            bad["presentation"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid OC presentation").is_err());
+        }
+        let report = report_doc("report-oc", "Sampling", "{{sp-embed kind=\"ocCurve\" id=\"oc-1\"}}");
+        let bundle = super::build_bundle_with_workflows(
+            "OC Curves".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("oc-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+        assert_eq!(parse_report_embed_line("{{sp-embed kind=\"ocCurve\" id=\"oc-1\"}}").unwrap().kind, ProjectDocumentKind::Analysis);
     }
 
     #[test]

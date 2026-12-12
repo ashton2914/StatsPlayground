@@ -46,6 +46,11 @@ function applyAnalysisPatch(analysis: AnalysisDocument, patch: AnalysisDocumentP
     ...(patch.configRevision !== undefined ? { configRevision: patch.configRevision } : {}),
     ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
   };
+  if (analysis.analysisKind === "ocCurve") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "ocCurve" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "oc-curve-v1" ? { presentation: patch.presentation } : {}) };
+  }
   if (analysis.analysisKind === "pareto") {
     return { ...analysis, ...shared,
       ...(patch.definition?.kind === "pareto" ? { definition: patch.definition } : {}),

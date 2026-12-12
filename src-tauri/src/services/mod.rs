@@ -106,5 +106,8 @@ pub mod msa_service;
 pub mod control_chart_service;
 pub mod pareto_service;
 pub mod process_screening_service;
+pub mod oc_curve_service;
+#[cfg(test)]
+mod oc_curve_tests;
 #[cfg(test)]
 mod msa_tests;

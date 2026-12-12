@@ -32,7 +32,7 @@ interface AnalysisKindManifest {
   kinds: AnalysisKindManifestEntry[];
 }
 
-type ExecutableJsonType = "object" | "array" | "string" | "number" | "boolean" | "null";
+type ExecutableJsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
 
 interface ExecutableSchema {
   type: ExecutableJsonType | ExecutableJsonType[];
@@ -88,7 +88,8 @@ function describeType(value: unknown): ExecutableJsonType {
 function typeMatches(schema: ExecutableSchema, value: unknown): boolean {
   const expected = Array.isArray(schema.type) ? schema.type : [schema.type];
   const actual = describeType(value);
-  return expected.includes(actual);
+  return expected.includes(actual)
+    || actual === "number" && Number.isInteger(value) && expected.includes("integer");
 }
 
 function validateSchema(
@@ -191,7 +192,7 @@ function objectProperty(schema: AnalysisCommandJsonSchema, path: string[]): Exec
 }
 
 assert.equal(manifest.schemaVersion, 1);
-assert.deepEqual(manifestKinds, ["controlChart", "distribution", "fitModel", "fitYByX", "hypothesisTest", "msa", "pareto", "processScreening"]);
+assert.deepEqual(manifestKinds, ["controlChart", "distribution", "fitModel", "fitYByX", "hypothesisTest", "msa", "ocCurve", "pareto", "processScreening"]);
 
 for (const [layer, registry] of Object.entries(registries)) {
   assert.deepEqual(Object.keys(registry).sort(), manifestKinds, `${layer} registry must match the manifest`);

@@ -137,6 +137,7 @@ export function createWorkspaceAnalysisGraphConfigPatch(
   }
   if (document.analysisKind === "msa") throw new Error("MSA graphs are not editable");
   if (document.analysisKind === "controlChart") throw new Error("Control charts are not editable in Graph Builder");
+  if (document.analysisKind === "ocCurve") throw new Error("OC curves are not editable in Graph Builder");
   if (document.analysisKind === "pareto") throw new Error("Pareto charts are not editable in Graph Builder");
   if (document.analysisKind === "processScreening") throw new Error("Process Screening charts are not editable in Graph Builder");
   if (document.analysisKind === "hypothesisTest") {

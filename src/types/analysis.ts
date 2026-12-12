@@ -3,6 +3,7 @@ import type { MsaDefinition, MsaPresentation } from "./msa";
 import type { ControlChartDefinition, ControlChartPresentation } from "./controlChart";
 import type { ParetoDefinition, ParetoPresentation } from "./pareto";
 import type { ProcessScreeningDefinition, ProcessScreeningPresentation } from "./processScreening";
+import type { OcCurveDefinition, OcCurvePresentation } from "./ocCurve";
 
 import type { DistributionAnalysisConfig, DistributionItem } from "./distribution";
 import type { EmbeddedGraphConfig } from "./graphBuilder";
@@ -18,7 +19,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -45,6 +46,7 @@ export type AnalysisPresentation =
   | ControlChartPresentation
   | ParetoPresentation
   | ProcessScreeningPresentation
+  | OcCurvePresentation
   | HypothesisTestAnalysisPresentation;
 
 export interface DistributionAnalysisDefinition {
@@ -140,7 +142,15 @@ export type AnalysisDocument =
   | MsaAnalysisDocument
   | ControlChartAnalysisDocument
   | ParetoAnalysisDocument
-  | ProcessScreeningAnalysisDocument;
+  | ProcessScreeningAnalysisDocument
+  | OcCurveAnalysisDocument;
+
+export interface OcCurveAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "ocCurve";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: OcCurveDefinition; presentation: OcCurvePresentation;
+  createdAt: string; updatedAt: string;
+}
 
 export interface ProcessScreeningAnalysisDocument {
   schemaVersion: 1; documentType: "analysis"; analysisKind: "processScreening";

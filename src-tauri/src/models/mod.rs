@@ -22,3 +22,4 @@ pub mod msa_emp_shift;
 pub mod control_chart;
 pub mod pareto;
 pub mod process_screening;
+pub mod oc_curve;

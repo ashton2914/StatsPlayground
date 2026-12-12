@@ -1,6 +1,28 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { ControlChartHarness } from "./ControlChartHarness";
 
+test("chart-menu launch preselects subgroup roles without applying",async({mount})=>{
+  const component=await mount(<ControlChartHarness mode="dialog" initialChartType="xbarS" />);
+  await expect(component.getByRole("combobox",{name:"Chart type",exact:true})).toHaveValue("xbarS");
+  await expect(component.getByRole("combobox",{name:"Subgroup ID",exact:true})).toBeVisible();
+  await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeDisabled();
+  await expect(component.getByLabel("Submitted definition")).toBeEmpty();
+});
+
+test("chart-menu EWMA launch requires historical inputs",async({mount})=>{
+  const component=await mount(<ControlChartHarness mode="dialog" initialChartType="ewma" />);
+  await expect(component.getByRole("combobox",{name:"Chart type",exact:true})).toHaveValue("ewma");
+  await expect(component.getByRole("spinbutton",{name:"Historical target mean",exact:true})).toHaveValue("");
+  await expect(component.getByRole("spinbutton",{name:"Historical process sigma",exact:true})).toHaveValue("");
+  await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeDisabled();
+});
+
+test("saved analysis takes precedence over a menu launch default",async({mount})=>{
+  const component=await mount(<ControlChartHarness mode="edit" chartType="cusum" initialChartType="ewma" />);
+  await expect(component.getByRole("combobox",{name:"Chart type",exact:true})).toHaveValue("cusum");
+  await expect(component.getByRole("spinbutton",{name:"Historical target mean",exact:true})).toHaveValue("325");
+});
+
 test("chart selector exposes the correct roles and all ten choices",async({mount})=>{
   const component=await mount(<ControlChartHarness mode="dialog" />);
   const type=component.getByRole("combobox",{name:"Chart type",exact:true});

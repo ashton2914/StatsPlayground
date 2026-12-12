@@ -54,7 +54,11 @@ import { FitYByXRoleDialog } from "./fitYByX";
 import { HypothesisTestDialog } from "./hypothesisTest";
 import { MsaDialog } from "./msa/MsaDialog";
 import { ControlChartDialog } from "./controlChart/ControlChartDialog";
+import { QualityEngineeringMenu } from "./QualityEngineeringMenu";
+import { MenuBar, MenuDropdown } from "./ui/MenuBar";
+import type { ControlChartType } from "@/types/controlChart";
 import { ParetoDialog } from "./pareto/ParetoDialog";
+import { OcCurveDialog } from "./ocCurve/OcCurveDialog";
 import { ProcessScreeningDialog } from "./processScreening/ProcessScreeningDialog";
 import {
   FitModelRoleDialog,
@@ -233,67 +237,6 @@ function TableZoomControl() {
         aria-label={t("workspace.zoomIn", { defaultValue: "Zoom in" })}
       >+</button>
     </span>
-  );
-}
-
-function MenuBar({ children }: { children: React.ReactNode }) {
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (barRef.current && !barRef.current.contains(e.target as Node)) setOpenMenu(null);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
-  return (
-    <div className="menu-bar-menus" ref={barRef}>
-      {typeof children === "object" && Array.isArray(children)
-        ? children.map((child: any) =>
-            child && child.type === MenuDropdown
-              ? { ...child, props: { ...child.props, openMenu, setOpenMenu } }
-              : child
-          )
-        : children}
-    </div>
-  );
-}
-
-function MenuDropdown({ label, children, openMenu, setOpenMenu }: {
-  label: string;
-  children: React.ReactNode;
-  openMenu?: string | null;
-  setOpenMenu?: (menu: string | null) => void;
-}) {
-  const isOpen = openMenu === label;
-
-  const handleClick = () => {
-    setOpenMenu?.(isOpen ? null : label);
-  };
-
-  const handleMouseEnter = () => {
-    if (openMenu && openMenu !== label) {
-      setOpenMenu?.(label);
-    }
-  };
-
-  return (
-    <div className="menu-dropdown">
-      <button
-        className="menu-dropdown-trigger"
-        onClick={handleClick}
-        onMouseEnter={handleMouseEnter}
-      >
-        {label}
-      </button>
-      {isOpen && (
-        <div className="menu-dropdown-panel" onClick={() => setOpenMenu?.(null)}>
-          {children}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -506,8 +449,9 @@ export function Workspace() {
   const [showFitModelDialog, setShowFitModelDialog] = useState(false);
   const [showHypothesisTestDialog, setShowHypothesisTestDialog] = useState(false);
   const [showMsaDialog, setShowMsaDialog] = useState<"msa" | "variabilityGauge" | null>(null);
-  const [showControlChartDialog, setShowControlChartDialog] = useState(false);
+  const [showControlChartDialog, setShowControlChartDialog] = useState<ControlChartType | null>(null);
   const [showParetoDialog, setShowParetoDialog] = useState(false);
+  const [showOcCurveDialog, setShowOcCurveDialog] = useState(false);
   const [showProcessScreeningDialog, setShowProcessScreeningDialog] = useState(false);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
@@ -1237,7 +1181,7 @@ export function Workspace() {
     const requestedDatasetId = dataset.id;
     const requestEpoch = distributionEditRequestEpochRef.current + 1;
     distributionEditRequestEpochRef.current = requestEpoch;
-    if (analysis.analysisKind === "processScreening" || analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
+    if (analysis.analysisKind === "ocCurve" || analysis.analysisKind === "processScreening" || analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
       setEditingAnalysisId(id);
       return;
     }
@@ -2992,21 +2936,12 @@ export function Workspace() {
                 {t("menu.hypothesisTest", { defaultValue: "Hypothesis Test" })}
               </div>
               <div className="menu-sep" />
-              <details className="msa-menu-group">
-                <summary className="menu-item" onClick={(event)=>event.stopPropagation()}>{t("msa.qualityAndProcess")}</summary>
-                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
-                  onClick={() => setShowControlChartDialog(true)}>{t("controlChart.title")}</button>
-                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
-                  onClick={() => setShowParetoDialog(true)}>{t("pareto.title")}</button>
-                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
-                  onClick={() => setShowProcessScreeningDialog(true)}>{t("processScreening.title")}</button>
-                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
-                   onClick={() => void handleCreateDistribution(true)}>{t("processCapability.title")}</button>
-                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
-                  onClick={()=>setShowMsaDialog("variabilityGauge")}>{t("msa.variabilityGaugeTitle")}</button>
-                <button type="button" className="menu-item msa-menu-study" disabled={!activeDatasetId || readOnly}
-                  onClick={()=>setShowMsaDialog("msa")}>{t("msa.title")}</button>
-              </details>
+              <QualityEngineeringMenu disabled={!activeDatasetId || readOnly}
+                onControlChart={setShowControlChartDialog} onPareto={() => setShowParetoDialog(true)}
+                onOcCurve={() => setShowOcCurveDialog(true)}
+                onScreening={() => setShowProcessScreeningDialog(true)}
+                onCapability={() => void handleCreateDistribution(true)}
+                onGaugeStudy={() => setShowMsaDialog("variabilityGauge")} onMsa={() => setShowMsaDialog("msa")} />
             </MenuDropdown>
             <MenuDropdown label={t("menu.report")}>
               <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : handleCreateReport}>{t("menu.newReport")}</div>
@@ -3377,6 +3312,7 @@ export function Workspace() {
                   hypothesisTestOptions={options("analysis","hypothesisTest")??hypothesisTestAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   msaOptions={options("analysis","msa")??analysisItems.filter((a)=>a.analysisKind==="msa").map((a)=>({id:a.id,name:a.name}))}
                   paretoOptions={options("analysis","pareto")??analysisItems.filter((a)=>a.analysisKind==="pareto").map((a)=>({id:a.id,name:a.name}))}
+                  ocCurveOptions={options("analysis","ocCurve")??analysisItems.filter((a)=>a.analysisKind==="ocCurve").map((a)=>({id:a.id,name:a.name}))}
                   tabulateOptions={options("tabulate")??tabulates.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   distributionOptions={options("analysis","distribution")??distributionAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   onMarkdownChange={(markdown) => handleReportMarkdownChange(item.id, markdown)}
@@ -3649,6 +3585,15 @@ export function Workspace() {
             setShowProcessScreeningDialog(false);
           }} />
       )}
+      {showOcCurveDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <OcCurveDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("ocCurve.title")} ${analysisItems.filter((a) => a.analysisKind === "ocCurve").length + 1}`}
+          onCancel={() => setShowOcCurveDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "ocCurve",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowOcCurveDialog(false);
+          }} />
+      )}
       {showParetoDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
         <ParetoDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
           defaultName={`${t("pareto.title")} ${analysisItems.filter((a) => a.analysisKind === "pareto").length + 1}`}
@@ -3660,11 +3605,12 @@ export function Workspace() {
       )}
       {showControlChartDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
         <ControlChartDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          initialChartType={showControlChartDialog}
           defaultName={`${t("controlChart.title")} ${analysisItems.filter((a) => a.analysisKind === "controlChart").length + 1}`}
-          onCancel={() => setShowControlChartDialog(false)} onSubmit={async (name, item) => {
+          onCancel={() => setShowControlChartDialog(null)} onSubmit={async (name, item) => {
             await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "controlChart",
               sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
-            setShowControlChartDialog(false);
+            setShowControlChartDialog(null);
           }} />
       )}
       {showMsaDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
@@ -3754,6 +3700,16 @@ export function Workspace() {
             onSubmit={async (_name, item) => {
               await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
                 analysisKind: "processScreening", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "ocCurve") {
+          return <OcCurveDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "ocCurve", expectedConfigRevision: editingAnalysis.configRevision,
                 draft: { definition: item.definition } } }, { kind: "ui" });
               setEditingAnalysisId(null);
             }} />;

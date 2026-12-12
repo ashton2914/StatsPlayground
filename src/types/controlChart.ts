@@ -49,7 +49,16 @@ export interface ControlChartResponse extends Omit<ControlChartRequest, "definit
   chartType: ControlChartType; observations: number;
   charts: ControlChartSeries[]; warnings: string[];
 }
-export function createControlChartDefinition(response: FieldRef): ControlChartDefinition {
-  return { kind: "controlChart", chartType: "imr", response, subgroup: null,
-    order: null, sampleSizeColumn: null, sampleSize: 1 };
+export function withControlChartType(definition: ControlChartDefinition, chartType: ControlChartType): ControlChartDefinition {
+  const { memory, ...base } = definition;
+  const baseline = { targetMean: memory?.targetMean ?? NaN, sigma: memory?.sigma ?? NaN };
+  return { ...base, chartType,
+    ...(chartType === "ewma" ? { memory: { ...baseline, method: "ewma" as const, lambda: 0.2, limitMultiplier: 3 } }
+      : chartType === "cusum" ? { memory: { ...baseline, method: "cusum" as const, referenceValue: 0.5, decisionInterval: 5 } } : {}),
+    subgroup: ["xbarR", "xbarS"].includes(chartType) ? definition.subgroup : null,
+    sampleSizeColumn: ["p", "np", "u"].includes(chartType) ? definition.sampleSizeColumn : null };
+}
+export function createControlChartDefinition(response: FieldRef, chartType: ControlChartType = "imr"): ControlChartDefinition {
+  return withControlChartType({ kind: "controlChart", chartType: "imr", response, subgroup: null,
+    order: null, sampleSizeColumn: null, sampleSize: 1 }, chartType);
 }

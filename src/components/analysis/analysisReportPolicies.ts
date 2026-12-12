@@ -1,7 +1,7 @@
 import type { AnalysisDocument, AnalysisDocumentByKind, AnalysisKind } from "@/types/analysis";
 
 export interface AnalysisReportPolicy<Kind extends AnalysisKind> {
-  dependencyKind: "distribution" | "fitYByX" | "hypothesisTest" | "msa" | "pareto";
+  dependencyKind: "distribution" | "fitYByX" | "hypothesisTest" | "msa" | "pareto" | "ocCurve";
   accepts: (document: AnalysisDocument) => document is AnalysisDocumentByKind[Kind];
 }
 
@@ -24,6 +24,10 @@ export function isHypothesisTestAnalysisDocument(
 }
 
 export const analysisReportPolicies = {
+  ocCurve: {
+    dependencyKind: "ocCurve",
+    accepts: (document: AnalysisDocument): document is AnalysisDocumentByKind["ocCurve"] => document.analysisKind === "ocCurve",
+  },
   processScreening: null,
   pareto: {
     dependencyKind: "pareto",

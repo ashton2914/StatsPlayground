@@ -24,6 +24,8 @@ import type { MsaRequest, MsaResponse } from "@/types/msa";
 import type { MsaEmpShiftIdentity, MsaEmpShiftRequest, MsaEmpShiftResponse } from "@/types/msaEmpShift";
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
+import type { OcCurveRequest, OcCurveResponse } from "@/types/ocCurve";
+import { isOcCurveResponse } from "@/types/ocCurve";
 import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
 import { cloneValue } from "@/utils/cloneValue";
 
@@ -48,6 +50,7 @@ function normalizeFitYByXReportError(error: unknown): string {
 }
 
 export interface AnalysisExecutionDependencies {
+  runOcCurve?: (request: OcCurveRequest) => Promise<OcCurveResponse>;
   getDatasetGeneration: DistributionReportDependencies["getDatasetGeneration"];
   compute?: DistributionReportDependencies["compute"];
   computeFitYByX?: (request: FitYByXRequest) => Promise<FitYByXResponse>;
@@ -62,6 +65,7 @@ export interface AnalysisExecutionDependencies {
 }
 
 export type AnalysisExecutionRequestByKind = {
+  ocCurve: OcCurveRequest;
   processScreening: ProcessScreeningRequest;
   pareto: ParetoRequest;
   controlChart: ControlChartRequest;
@@ -73,6 +77,7 @@ export type AnalysisExecutionRequestByKind = {
 };
 
 export type AnalysisExecutionResponseByKind = {
+  ocCurve: OcCurveResponse;
   processScreening: ProcessScreeningResponse;
   pareto: ParetoResponse;
   controlChart: ControlChartResponse;
@@ -340,6 +345,38 @@ const hypothesisTestExecutor = {
 } satisfies AnalysisExecutor<"hypothesisTest">;
 
 export const analysisExecutors = {
+  ocCurve: {
+    createRequest: (document, generation) => ({
+      analysisKind: "ocCurve", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runOcCurve) return {
+        getDatasetGeneration: overrides.getDatasetGeneration, runOcCurve: overrides.runOcCurve,
+      };
+      const [{ dataService }, { ocCurveService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/ocCurveService"),
+      ]);
+      return { getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runOcCurve: overrides?.runOcCurve ?? ocCurveService.run };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runOcCurve) throw new Error("OC compute dependency is unavailable.");
+      return dependencies.runOcCurve(request);
+    },
+    responseMatches: isOcCurveResponse,
+    responseIdentityError: "OC response identity or result did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   processScreening: {
     createRequest: (document, generation) => ({
       analysisKind: "processScreening", analysisId: document.id, datasetId: document.source.datasetId,
@@ -518,6 +555,10 @@ export function hypothesisTestAnalysisDefinitionFingerprint(
 }
 
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["ocCurve"],
+  generation: number,
+): AnalysisExecutionRequestByKind["ocCurve"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["processScreening"],
   generation: number,
 ): AnalysisExecutionRequestByKind["processScreening"];
@@ -557,6 +598,7 @@ export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind[AnalysisKind],
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
+  if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.createRequest(document, generation);
   if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.createRequest(document, generation);
   if (document.analysisKind === "pareto") return analysisExecutors.pareto.createRequest(document, generation);
   if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.createRequest(document, generation);

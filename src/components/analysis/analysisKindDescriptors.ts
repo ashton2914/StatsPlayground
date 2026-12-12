@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  ocCurve: {
+    identity: { analysisKind: "ocCurve", definitionKind: "ocCurve" },
+    schema: { document: 1, presentation: 1, layout: "oc-curve-v1" },
+    locale: { title: "ocCurve.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   processScreening: {
     identity: { analysisKind: "processScreening", definitionKind: "processScreening" },
     schema: { document: 1, presentation: 1, layout: "process-screening-v1" },

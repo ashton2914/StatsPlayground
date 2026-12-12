@@ -25,10 +25,12 @@ import { toMsaEditor, patchMsaDocument, type MsaEditorItem } from "./adapters/ms
 import { toControlChartEditor, patchControlChartDocument, type ControlChartEditorItem } from "./adapters/controlChartAnalysisAdapter";
 import { toParetoEditor, patchParetoDocument, type ParetoEditorItem } from "./adapters/paretoAnalysisAdapter";
 import { toProcessScreeningEditor, patchProcessScreeningDocument, type ProcessScreeningEditorItem } from "./adapters/processScreeningAnalysisAdapter";
+import { toOcCurveEditor, patchOcCurveDocument, type OcCurveEditorItem } from "./adapters/ocCurveAnalysisAdapter";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 export type AnalysisEditorItemByKind = {
+  ocCurve: OcCurveEditorItem;
   processScreening: ProcessScreeningEditorItem;
   pareto: ParetoEditorItem;
   controlChart: ControlChartEditorItem;
@@ -54,6 +56,14 @@ interface AnalysisEditorPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisEditorRegistry = {
+  ocCurve: {
+    describe: (document, _dataset, t) => [
+      { key: "model", label: t("ocCurve.model"), value: t(`ocCurve.models.${document.definition.model.type}`) },
+      { key: "context", label: t("ocCurve.title"), value: t("ocCurve.context") },
+    ],
+    toEditor: toOcCurveEditor,
+    createPatch: patchOcCurveDocument,
+  },
   processScreening: {
     describe: (document, _dataset, t) => [
       { key: "responses", label: t("processScreening.responses"), value: document.definition.responses.map((f) => f.name).join(", ") },
@@ -118,6 +128,9 @@ export const analysisEditorRegistry = {
 } satisfies { [Kind in AnalysisKind]: AnalysisEditorPolicy<Kind> | null };
 
 export function describeAnalysisDocument(
+  document: AnalysisDocumentByKind["ocCurve"], dataset: DatasetMeta | null, translate: Translate,
+): AnalysisSummaryEntry[];
+export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["processScreening"], dataset: DatasetMeta | null, translate: Translate,
 ): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
@@ -154,6 +167,7 @@ export function describeAnalysisDocument(
   dataset: DatasetMeta | null,
   translate: Translate,
 ): AnalysisSummaryEntry[] {
+  if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.describe(document, dataset, translate);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.describe(document, dataset, translate);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.describe(document, dataset, translate);
   if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.describe(document, dataset, translate);
@@ -170,6 +184,7 @@ export function describeAnalysisDocument(
   return analysisEditorRegistry.hypothesisTest.describe(document, dataset, translate);
 }
 
+export function toAnalysisEditorItem(document: AnalysisDocumentByKind["ocCurve"]): OcCurveEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["processScreening"]): ProcessScreeningEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["pareto"]): ParetoEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["controlChart"]): ControlChartEditorItem;
@@ -189,6 +204,7 @@ export function toAnalysisEditorItem(
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind[AnalysisKind],
 ): AnalysisEditorItemByKind[AnalysisKind] {
+  if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.toEditor(document);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.toEditor(document);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.toEditor(document);
   if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.toEditor(document);
@@ -205,6 +221,7 @@ export function toAnalysisEditorItem(
   return analysisEditorRegistry.hypothesisTest.toEditor(document);
 }
 
+export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["ocCurve"], submitted: OcCurveEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["processScreening"], submitted: ProcessScreeningEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["pareto"], submitted: ParetoEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["controlChart"], submitted: ControlChartEditorItem, updatedAt: string): AnalysisDocumentPatch;
@@ -234,6 +251,7 @@ export function createAnalysisEditorPatch(
   submitted: AnalysisEditorItemByKind[AnalysisKind],
   updatedAt: string,
 ): AnalysisDocumentPatch {
+  if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.createPatch(document, submitted as OcCurveEditorItem, updatedAt);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.createPatch(document, submitted as ProcessScreeningEditorItem, updatedAt);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.createPatch(document, submitted as ParetoEditorItem, updatedAt);
   if (document.analysisKind === "controlChart") return analysisEditorRegistry.controlChart.createPatch(document, submitted as ControlChartEditorItem, updatedAt);

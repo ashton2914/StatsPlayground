@@ -11,8 +11,8 @@ import "../src/index.css";
 
 const dataset: DatasetMeta={id:"spc-fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:4,generation:0,createdAt:"now",updatedAt:"now"};
 
-export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr"}: {
-  mode?:"view"|"dialog"|"edit";locale?:string;dark?:boolean;fail?:boolean;chartType?:ControlChartType;
+export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType}: {
+  mode?:"view"|"dialog"|"edit";locale?:string;dark?:boolean;fail?:boolean;chartType?:ControlChartType;initialChartType?:ControlChartType;
 }) {
   const [ready,setReady]=useState(false);
   const [submitted,setSubmitted]=useState("");
@@ -31,6 +31,7 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
   if(!ready)return null;
   return mode!=="view" ? <div>
     {!submitted && <ControlChartDialog dataset={dataset} defaultName="Reference SPC" onCancel={()=>setSubmitted("cancelled")}
+      initialChartType={initialChartType}
       initialValue={mode==="edit"?{sourceDatasetId:dataset.id,definition}:undefined}
       onSubmit={async(_name,item)=>{if(fail)throw new Error("Cannot save this project");setSubmitted(JSON.stringify(item.definition));}} />}
     <output aria-label="Submitted definition">{submitted}</output>

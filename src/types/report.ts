@@ -1,4 +1,4 @@
-export type ReportEmbedKind = "table" | "graph" | "fitYByX" | "tabulate" | "distribution" | "hypothesisTest" | "msa" | "pareto";
+export type ReportEmbedKind = "table" | "graph" | "fitYByX" | "tabulate" | "distribution" | "hypothesisTest" | "msa" | "pareto" | "ocCurve";
 
 export interface ReportDependency {
   kind: ReportEmbedKind;

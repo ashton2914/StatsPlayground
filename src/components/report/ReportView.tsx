@@ -25,6 +25,7 @@ interface ReportViewProps {
   hypothesisTestOptions: readonly ReportLinkOption[];
   msaOptions?: readonly ReportLinkOption[];
   paretoOptions?: readonly ReportLinkOption[];
+  ocCurveOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
   distributionOptions: readonly ReportLinkOption[];
   onMarkdownChange: (markdown: string) => void;
@@ -40,6 +41,7 @@ export function ReportView({
   hypothesisTestOptions,
   msaOptions,
   paretoOptions,
+  ocCurveOptions,
   tabulateOptions,
   distributionOptions,
   onMarkdownChange,
@@ -105,6 +107,7 @@ export function ReportView({
           hypothesisTestOptions={hypothesisTestOptions}
           msaOptions={msaOptions}
           paretoOptions={paretoOptions}
+          ocCurveOptions={ocCurveOptions}
           tabulateOptions={tabulateOptions}
           distributionOptions={distributionOptions}
         />

@@ -14,6 +14,7 @@ interface ReportToolbarProps {
   hypothesisTestOptions: readonly ReportLinkOption[];
   msaOptions?: readonly ReportLinkOption[];
   paretoOptions?: readonly ReportLinkOption[];
+  ocCurveOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
   distributionOptions: readonly ReportLinkOption[];
 }
@@ -48,6 +49,7 @@ export function ReportToolbar({
   hypothesisTestOptions,
   msaOptions = [],
   paretoOptions = [],
+  ocCurveOptions = [],
   tabulateOptions,
   distributionOptions,
 }: ReportToolbarProps) {
@@ -91,6 +93,7 @@ export function ReportToolbar({
   }, [isInsertOpen, isLinkOpen]);
 
   const groupedOptions = useMemo(() => [
+    { kind: "ocCurve" as const, label: t("ocCurve.title"), items: ocCurveOptions },
     { kind: "pareto" as const, label: t("pareto.title"), items: paretoOptions },
     { kind: "msa" as const, label: t("msa.title"), items: msaOptions },
     { kind: "table" as const, label: t("report.group.table", { defaultValue: "Tables" }), items: tableOptions },
@@ -99,7 +102,7 @@ export function ReportToolbar({
     { kind: "hypothesisTest" as const, label: t("report.group.hypothesisTest", { defaultValue: "Hypothesis Test" }), items: hypothesisTestOptions },
     { kind: "tabulate" as const, label: t("report.group.tabulate", { defaultValue: "Tabulate" }), items: tabulateOptions },
     { kind: "distribution" as const, label: t("report.group.distribution", { defaultValue: "Distributions" }), items: distributionOptions },
-  ].filter((group) => group.items.length > 0), [distributionOptions, fitYByXOptions, graphOptions, hypothesisTestOptions, msaOptions, paretoOptions, t, tableOptions, tabulateOptions]);
+  ].filter((group) => group.items.length > 0), [distributionOptions, fitYByXOptions, graphOptions, hypothesisTestOptions, msaOptions, paretoOptions, ocCurveOptions, t, tableOptions, tabulateOptions]);
 
   const setTextStyle = (value: string) => {
     if (value === "paragraph") {

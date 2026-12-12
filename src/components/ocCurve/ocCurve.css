@@ -1,0 +1,7 @@
+.sp-oc-dialog { width: min(840px, calc(100vw - 32px)); }
+.sp-oc-fields { min-width: 0; display: grid; gap: 12px; }
+.sp-oc-fields p { margin: 0; }
+.sp-oc-input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
+.sp-oc-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.sp-oc-actions .ui-field { flex: 1 1 180px; }
+.sp-oc-swatch { display: inline-block; width: 10px; height: 10px; margin-inline-end: 8px; border-radius: 2px; }

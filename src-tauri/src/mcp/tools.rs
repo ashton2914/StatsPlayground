@@ -1580,8 +1580,42 @@ pub struct ProcessScreeningAnalysisUpdateDraft {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisCreateInput {
+    pub source_dataset_id: String,
+    pub draft: OcCurveAnalysisCreateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisCreateDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: crate::models::oc_curve::OcCurveDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisUpdateInput {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: OcCurveAnalysisUpdateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisUpdateDraft {
+    pub definition: crate::models::oc_curve::OcCurveDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisCreateToolInput {
+    OcCurve(OcCurveAnalysisCreateInput),
     ProcessScreening(ProcessScreeningAnalysisCreateInput),
     Distribution(DistributionAnalysisCreateInput),
     FitYByX(FitYByXAnalysisCreateInput),
@@ -1624,6 +1658,7 @@ pub struct HypothesisTestAnalysisUpdateInput {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisUpdateToolInput {
+    OcCurve(OcCurveAnalysisUpdateInput),
     ProcessScreening(ProcessScreeningAnalysisUpdateInput),
     Distribution(DistributionAnalysisUpdateInput),
     FitYByX(FitYByXAnalysisUpdateInput),
@@ -1684,6 +1719,7 @@ pub struct FitModelAnalysisDefinition {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum AnalysisDefinition {
+    OcCurve(crate::models::oc_curve::OcCurveDefinition),
     ProcessScreening(crate::models::process_screening::ProcessScreeningDefinition),
     Distribution(DistributionAnalysisDefinition),
     FitYByX(FitYByXAnalysisDefinition),
@@ -1786,6 +1822,7 @@ pub struct DatasetMeta {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum AnalysisKind {
+    OcCurve,
     ProcessScreening,
     Distribution,
     FitYByX,
@@ -2981,7 +3018,7 @@ mod tests {
         let variants = entry.input_schema["oneOf"]
             .as_array()
             .expect("analysis create oneOf variants");
-        assert_eq!(variants.len(), 5);
+        assert_eq!(variants.len(), 6);
         assert!(variants.iter().any(|variant| {
             variant["properties"]["analysisKind"]["const"] == json!("distribution")
                 && variant["required"]
@@ -2997,6 +3034,31 @@ mod tests {
             invalid.is_err(),
             "analysis.create accepted a missing draft payload"
         );
+    }
+
+    #[test]
+    fn oc_curve_mcp_accepts_typed_create_update_and_run_output() {
+        let definition = json!({"kind":"ocCurve","model":{"type":"binomial"},
+            "plans":[{"id":"a","name":"A","sampleSize":50,"acceptanceNumber":1}],
+            "plotRange":{"lowerPercent":0.0,"upperPercent":10.0},"evaluationPoints":[],"riskPoints":null});
+        let create = json!({"analysisKind":"ocCurve","sourceDatasetId":"empty-context",
+            "draft":{"name":"Sampling","definition":definition}});
+        assert_eq!(normalize_json::<AnalysisCreateToolInput>(create.clone()).unwrap(), create);
+        assert!(serde_json::from_value::<AnalysisUpdateToolInput>(json!({
+            "analysisKind":"ocCurve","analysisId":"oc-1","expectedConfigRevision":1,
+            "draft":{"definition":definition}
+        })).is_ok());
+        assert!(serde_json::from_value::<AnalysisDefinition>(definition.clone()).is_ok());
+        assert!(serde_json::from_value::<AnalysisExecutionState>(json!({
+            "status":"success","analysisKind":"ocCurve","analysisId":"oc-1","datasetId":"empty-context",
+            "configRevision":1,"request":{},"result":{"plans":[],"comparison":{}}
+        })).is_ok());
+        let mut bad = definition;
+        bad["model"]["unexpected"] = json!(true);
+        assert!(serde_json::from_value::<AnalysisDefinition>(bad).is_err());
+        let mut bad = create;
+        bad["draft"]["definition"].as_object_mut().unwrap().remove("riskPoints");
+        assert!(serde_json::from_value::<AnalysisCreateToolInput>(bad).is_err());
     }
 
     #[test]

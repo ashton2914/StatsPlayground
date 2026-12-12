@@ -16,6 +16,7 @@ export function createMsaChartPresentationPatch(
 }
 
 export type AnalysisGraphRoleByKind = {
+  ocCurve: never;
   processScreening: never;
   pareto: never;
   controlChart: never;
@@ -41,6 +42,7 @@ interface AnalysisGraphPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisGraphPolicies = {
+  ocCurve: null,
   processScreening: null,
   pareto: null,
   controlChart: null,
