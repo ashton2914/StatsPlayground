@@ -1414,6 +1414,7 @@
     "export": "匯出",
     "exporting": "匯出中...",
     "error": "匯出失敗",
+    "groupRequired": "SPTB 僅支援匯出獨立資料表。對於關聯資料表或附有文件的資料表，請在目錄中以滑鼠右鍵按一下來源資料表，然後選擇「{{action}}」。",
     "pickerTitle": {
       "csv": "將資料表匯出為 CSV",
       "sqlite": "將資料表匯出為 SQLite",

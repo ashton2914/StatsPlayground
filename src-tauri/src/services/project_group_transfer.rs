@@ -44,7 +44,7 @@ impl ProjectDatabase {
         cancelled(&check)?;let staged=workspace.path().join("group.spprj");let database=ProjectDatabase::create(&staged,false)?;let context=internal_context(&database)?;
         database.commit_with_effects(&context,&("export_project_table_group",request),|engine|project_group_copy::copy_records(engine,database.epoch(),&records,&rows,"",&check))?;
         database.with_reader(database.epoch(),|engine|super::project_catalog::ProjectCatalog::new(engine).validate_metadata())?;database.prepare_close(database.epoch())?;
-        cancelled(&check)?;std::fs::File::open(&staged)?.sync_all()?;
+        cancelled(&check)?;std::fs::OpenOptions::new().read(true).write(true).open(&staged)?.sync_all()?;
         // Same-parent staging permits atomic no-clobber publication; no source
         // project copy or overwrite is ever used as an export shortcut.
         let _publication=publish()?;
@@ -59,7 +59,7 @@ impl ProjectDatabase {
         let operation=("import_project_table_group",request);
         if let Some(receipt)=self.preflight_commit::<ProjectGroupCopyResult,_>(context,&operation)?{return Ok(receipt);}
         cancelled(&check)?;let path=Path::new(&request.file_path);
-        if same_file::is_same_file(path,self.path())?{return Err(invalid("project_group_import_source_is_destination"));}
+        if super::project_database::open_file_identity(path)?==super::project_database::open_file_identity(self.path())?{return Err(invalid("project_group_import_source_is_destination"));}
         let source=ProjectDatabase::open(path,true)?;let workspace=tempfile::Builder::new().prefix("sp-group-import-").tempdir()?;
         let staged=source.with_reader(source.epoch(),|engine|{
             let topology=super::project_topology::read_topology(engine,source.epoch())?;let first=topology.tables.first().ok_or_else(||invalid("project_group_import_empty"))?;

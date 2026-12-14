@@ -1620,6 +1620,7 @@
     "export": "Export",
     "exporting": "Exporting...",
     "error": "Export failed",
+    "groupRequired": "SPTB exports standalone tables only. For linked tables or tables with owned documents, right-click the source table in Directory and choose \"{{action}}\".",
     "pickerTitle": {
       "csv": "Export tables as CSV",
       "sqlite": "Export tables as SQLite",

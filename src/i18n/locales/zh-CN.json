@@ -1502,6 +1502,7 @@
     "export": "导出",
     "exporting": "导出中...",
     "error": "导出失败",
+    "groupRequired": "SPTB 仅支持导出独立表格。对于关联表格或附有文档的表格，请在目录中右键单击源表格，然后选择“{{action}}”。",
     "pickerTitle": {
       "csv": "将表格导出为 CSV",
       "sqlite": "将表格导出为 SQLite",

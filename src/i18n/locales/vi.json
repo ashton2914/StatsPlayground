@@ -1360,6 +1360,7 @@
     "export": "Xuất",
     "exporting": "Đang xuất...",
     "error": "Xuất thất bại",
+    "groupRequired": "SPTB chỉ xuất các bảng độc lập. Với bảng liên kết hoặc bảng có tài liệu thuộc sở hữu, nhấp chuột phải vào bảng nguồn trong Thư mục rồi chọn \"{{action}}\".",
     "pickerTitle": {
       "csv": "Xuất bảng sang CSV",
       "sqlite": "Xuất bảng sang SQLite",

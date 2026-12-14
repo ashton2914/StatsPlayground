@@ -122,7 +122,15 @@ export function TableExportDialog({ datasets, tableFolders, projectName, onExpor
         onClose();
       }
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : t("tableExport.error", { defaultValue: "Export failed" }));
+      const message = reason instanceof Error ? reason.message : typeof reason === "string" ? reason : "";
+      const requiresGroup = message === "project_table_export_requires_group"
+        || message === "Invalid parameter: project_table_export_requires_group";
+      setError(requiresGroup
+        ? t("tableExport.groupRequired", {
+          defaultValue: "SPTB exports standalone tables only. For linked tables or tables with owned documents, right-click the source table in Directory and choose \"{{action}}\".",
+          action: t("directory.exportGroup", { defaultValue: "Export linked group…" }),
+        })
+        : message || t("tableExport.error", { defaultValue: "Export failed" }));
     } finally {
       setBusy(false);
     }

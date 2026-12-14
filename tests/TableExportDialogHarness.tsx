@@ -3,7 +3,7 @@ import { useState } from "react";
 import { TableExportDialog } from "../src/components/tableExport";
 import type { TableExportPlan } from "../src/components/tableExport/tableExportModel";
 
-type ExportBehavior = "success" | "cancel" | "reject" | "pending";
+type ExportBehavior = "success" | "cancel" | "reject" | "reject-string" | "group-required" | "group-required-error" | "pending";
 
 const datasets = [
   { id: "a", name: "A" },
@@ -38,6 +38,15 @@ export function TableExportDialogHarness({ behavior = "success" }: { behavior?: 
             }
             if (behavior === "reject") {
               throw new Error("Export failed");
+            }
+            if (behavior === "reject-string") {
+              throw "File I/O error: Access is denied. (os error 5)";
+            }
+            if (behavior === "group-required") {
+              throw "Invalid parameter: project_table_export_requires_group";
+            }
+            if (behavior === "group-required-error") {
+              throw new Error("Invalid parameter: project_table_export_requires_group");
             }
             if (behavior === "pending") {
               return new Promise<boolean>(() => {});

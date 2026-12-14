@@ -12,6 +12,7 @@
 - [4. ECharts axis drag-zoom：从"飞走"到"丝滑"踩到的几个坑](#4-echarts-axis-drag-zoom从飞走到丝滑踩到的几个坑)
 - [5. `findIndex((c) => c.name === ...)` 在 `string[]` 上静默返回 -1](#5-findindexc--cname----在-string-上静默返回--1)
 - [6. Workflow rerun 报 `determinismViolation` 或保存后未显示输出](#6-workflow-rerun-报-determinismviolation-或保存后未显示输出)
+- [8. Linked-group export and SPTB](#8-linked-group-export-and-sptb)
 - [附录：通用排查思路](#附录通用排查思路)
 
 ---
@@ -437,3 +438,23 @@ Select-String -Path src/graphCore/*.ts,src/components/**/*.tsx `
 - A built-in skill conflict means the existing target differs from the app's last published version. Back up or move that target and retry; unrelated skills are retained.
 - If files or directories change after preview, select the folder again. Symbolic-link or reparse-point skill paths are rejected.
 - If interrupted synchronization reports a `.sp-skill-*.backup` or `.rollback` file, inspect the preserved content before retrying. Do not remove it without checking for user edits.
+
+## 8. Linked-group export and SPTB
+
+SPTB exports standalone tables only. A table with linked transforms or owned
+documents (including analyses) must be exported as a complete component:
+right-click its source table in Directory and choose **Export linked group…**.
+Choose a new `.spprj` destination; this operation does not overwrite existing files.
+Open the exported project to inspect the component, or import it into another project.
+The source project is unchanged.
+
+On Windows, older builds failed before publishing the group file with
+`File I/O error: Access is denied. (os error 5)`. The staged file was opened
+read-only before `sync_all`, but Windows requires write access for that flush.
+The corrected exporter opens only its owned staging file read/write, then retains
+the same validation, cancellation and atomic no-clobber publication.
+Import also uses the shared identity-only file handle to compare source and
+destination on Windows, avoiding a sharing violation against the active DuckDB
+file while still rejecting aliases of the destination.
+The Export Tables dialog also preserves Tauri string errors and translates the
+linked-group requirement instead of replacing it with a generic `Export failed`.
