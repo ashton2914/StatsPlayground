@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { EChartsOption } from "echarts";
 
-import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
+import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisMethods, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import type { AnalysisExecutionState } from "@/components/analysis/useAnalysisExecution";
 import { Checkbox, Select } from "@/components/ui";
 import { MSA_DIAGNOSTIC_DEFAULTS, msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types/msa";
@@ -16,6 +16,10 @@ import { MsaEmpMisclassificationReport } from "./MsaEmpMisclassificationReport";
 import { MsaEmpShiftProfiler } from "./MsaEmpShiftProfiler";
 import type { MsaEmpShiftDependencies } from "./useMsaEmpShiftProfiler";
 import { agreementOption, biasOption, componentOption, confusionOption, gaugePatternOption, histogramOption, operatorMeansOption, stabilityOption, subgroupOption } from "./msaChartOptions";
+
+const METHOD_WARNING_CODES = new Set([
+  "randomEffectsNormalIndependent", "empCoreScope", "averageRangeConvention", "stabilityPhaseILimitsThreeSigma",
+]);
 
 export interface MsaShiftReportProps {
   settings?:MsaEmpShiftSettings; sourceVersion:string; runtime?:Partial<MsaEmpShiftDependencies>;
@@ -40,6 +44,7 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
   }
   if (state.status !== "success" || state.analysisKind !== "msa") return <AnalysisText role="status">{t("msa.running")}</AnalysisText>;
   const result = state.result;
+  const warningText = (code: string) => t(code === "averageRangeConvention" ? "msa.averageRangeConvention" : `msa.${code.startsWith("emp") ? "emp" : "warnings"}.${code}`);
   const shiftBasis = result.empShiftBasis;
   const emp = result.emp;
   const format = (v: number | null) => v == null ? "—" : new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 6 }).format(v);
@@ -49,12 +54,8 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
   };
   return (
     <AnalysisStack data-msa-report>
-      <AnalysisFrame title={t("msa.method")}>
-        <AnalysisText>{t(result.method ? `msa.methods.${result.method}` : `msa.categories.${msaCategory(result.study)}`)} · {t(result.estimator === "averageRange" ? "msa.averageRange" : `msa.estimators.${result.estimator}`, { defaultValue: result.estimator })} · {t("msa.observations")}: {result.observations}</AnalysisText>
-        {result.model && <AnalysisText>{t(result.method ? "msa.jmpModelLabel" : "msa.modelLabel")}: {t(`msa.${result.method ? "jmpModels" : "models"}.${result.model}`)}</AnalysisText>}
-        {result.convergenceScore != null && <AnalysisText>{t("msa.iterations")}: {result.iterations} · {t("msa.convergence")}: {format(result.convergenceScore)}</AnalysisText>}
-        {result.warnings.map((code) => <AnalysisText key={code} role="status">{t(code === "averageRangeConvention" ? "msa.averageRangeConvention" : `msa.${code.startsWith("emp") ? "emp" : "warnings"}.${code}`)}</AnalysisText>)}
-      </AnalysisFrame>
+      {result.warnings.filter((code) => !METHOD_WARNING_CODES.has(code)).map((code) =>
+        <AnalysisText key={code} role="status">{warningText(code)}</AnalysisText>)}
       {emp && <AnalysisFrame title={t("msa.emp.title")}>
         <AnalysisText>{t(`msa.emp.${emp.basis}`)}</AnalysisText>
         <AnalysisTable title={t("msa.summary")} columns={[
@@ -137,6 +138,15 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
         {showExclusions && <AnalysisTable title={t("msa.exclusions")} columns={[{ key: "row", label: t("msa.row") }, { key: "reason", label: t("msa.reason") }]}
           rows={result.exclusions.map((e) => ({ key: e.rowId, cells: [e.rowId, t(`msa.exclusionReasons.${e.reason}`)] }))} />}
       </AnalysisFrame>
+      <AnalysisMethods>
+        <AnalysisText>{t(result.method ? `msa.methods.${result.method}` : `msa.categories.${msaCategory(result.study)}`)} · {t(result.estimator === "averageRange" ? "msa.averageRange" : `msa.estimators.${result.estimator}`, { defaultValue: result.estimator })} · {t("msa.observations")}: {result.observations}</AnalysisText>
+        {result.model && <AnalysisText>{t(result.method ? "msa.jmpModelLabel" : "msa.modelLabel")}: {t(`msa.${result.method ? "jmpModels" : "models"}.${result.model}`)}</AnalysisText>}
+        {result.convergenceScore != null && <AnalysisText>{t("msa.iterations")}: {result.iterations} · {t("msa.convergence")}: {format(result.convergenceScore)}</AnalysisText>}
+        {result.warnings.filter((code) => METHOD_WARNING_CODES.has(code)).map((code) =>
+          <AnalysisText key={code}>{warningText(code)}</AnalysisText>)}
+        {result.charts?.gauge && <AnalysisText>{t("msa.charts.subgroupAssumptions")}</AnalysisText>}
+        {result.charts?.stability && <AnalysisText>{t("msa.charts.stabilityAssumptions")}</AnalysisText>}
+      </AnalysisMethods>
     </AnalysisStack>
   );
 }
@@ -219,7 +229,7 @@ function MsaCoreCharts({ result, preferences, preferenceSaveStatus, onRetryPrefe
           </AnalysisFrame>}
           {chart("dispersion", t(`msa.dispersion.${result.dispersion?.chartType ?? "range"}Chart`), subgroupOption(groups, result.dispersion?.chartType === "standardDeviation" ? "standardDeviation" : "range", gauge.dispersionLimits, label, centers?.dispersion, prefs.diagnostics))}
           {chart("subgroup-means", result.method === "emp" ? t("msa.emp.averageChart") : label(gauge.meanLimits ? "xbar" : "descriptiveMeans"), subgroupOption(groups, "mean", gauge.meanLimits, label, centers?.mean, prefs.diagnostics))}
-          <AnalysisText role="status">{gauge.limitsUnavailableReason ? label(gauge.limitsUnavailableReason) : label("subgroupAssumptions")}</AnalysisText>
+          {gauge.limitsUnavailableReason && <AnalysisText role="status">{label(gauge.limitsUnavailableReason)}</AnalysisText>}
         </>}
       </>}
       {result.study === "attribute" && (section === "overview"
@@ -243,7 +253,7 @@ function MsaCoreCharts({ result, preferences, preferenceSaveStatus, onRetryPrefe
       {stability && <>
         {chart("individuals", label("individuals"), stabilityOption(stability.individuals, stability.individualLimits, !!stability.limitsUnavailableReason, label))}
         {stability.movingRanges.length > 0 && chart("movingRange", label("movingRange"), stabilityOption(stability.movingRanges, stability.movingRangeLimits, false, label))}
-        <AnalysisText role="status">{label(stability.limitsUnavailableReason ?? "stabilityAssumptions")}</AnalysisText>
+        {stability.limitsUnavailableReason && <AnalysisText role="status">{label(stability.limitsUnavailableReason)}</AnalysisText>}
       </>}
       {!result.charts && result.study !== "linearityBias" && result.study !== "attribute" && <AnalysisText role="status">{label("payloadUnavailable")}</AnalysisText>}
     </AnalysisStack>

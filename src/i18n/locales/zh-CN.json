@@ -1,4 +1,7 @@
 {
+  "analysis": {
+    "methodsAndAssumptions": "方法与假设"
+  },
   "ocCurve": {
     "title": "OC 曲线",
     "model": "统计模型",

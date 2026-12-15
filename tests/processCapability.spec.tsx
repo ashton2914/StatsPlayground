@@ -2,6 +2,18 @@ import { expect, test } from "@playwright/experimental-ct-react";
 import { ProcessCapabilityHarness } from "./ProcessCapabilityHarness";
 import { AnalysisViewHarness } from "./AnalysisViewHarness";
 
+test("capability method notes do not hide specification validation or submit the dialog", async ({ mount }) => {
+  const component = await mount(<ProcessCapabilityHarness specs={{}} />);
+  const methods = component.getByRole("button", { name: "Method and assumptions", exact: true });
+  await expect(methods).toHaveAttribute("aria-expanded", "false");
+  await expect(component.getByRole("dialog").getByRole("status")).toContainText("Set at least one finite limit");
+  await methods.focus();
+  await methods.press("Enter");
+  await expect(methods).toHaveAttribute("aria-expanded", "true");
+  await expect(component.getByLabel("Submitted study")).toBeEmpty();
+  await expect(component.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+});
+
 test("focused inputs submit one response and supported roles without a specification override", async ({ mount }) => {
   const component = await mount(<ProcessCapabilityHarness />);
   await expect(component.getByRole("combobox")).toHaveCount(3);

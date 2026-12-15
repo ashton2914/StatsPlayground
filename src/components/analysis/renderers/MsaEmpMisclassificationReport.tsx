@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import { AnalysisFrame, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
+import { AnalysisFrame, AnalysisMethods, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import type { MsaEmpMisclassificationReport as ProbabilityReport } from "@/types/msaEmp";
 
 export function MsaEmpMisclassificationReport({ report, format }: {
@@ -11,8 +11,6 @@ export function MsaEmpMisclassificationReport({ report, format }: {
   const label = (key: string) => t(`msa.misclassification.${key}`);
   return <AnalysisFrame title={label("title")} defaultExpanded={false}>
     <AnalysisStack>
-      <AnalysisText>{label("assumptions")}</AnalysisText>
-      <AnalysisText>{label("numerics")}</AnalysisText>
       {report.unavailableReason ? <AnalysisText role="status">{label(`reasons.${report.unavailableReason}`)}</AnalysisText> : <>
         <AnalysisTable title={label("basis")} columns={[
           { key: "metric", label: t("msa.metric"), rowHeader: true },
@@ -29,6 +27,10 @@ export function MsaEmpMisclassificationReport({ report, format }: {
             p.unavailableReason ? label(`reasons.${p.unavailableReason}`) : ""],
         }))} />
       </>}
+      <AnalysisMethods>
+        <AnalysisText>{label("assumptions")}</AnalysisText>
+        <AnalysisText>{label("numerics")}</AnalysisText>
+      </AnalysisMethods>
     </AnalysisStack>
   </AnalysisFrame>;
 }

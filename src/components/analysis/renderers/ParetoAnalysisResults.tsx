@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { describeAnalysisDocument } from "@/components/analysis/analysisEditorRegistry";
 import type { AnalysisKindViewProps } from "@/components/analysis/analysisViewRegistry";
-import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
+import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisMethods, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import { useAnalysisExecution } from "@/components/analysis/useAnalysisExecution";
 import { MsaChart } from "./MsaChart";
 import { paretoOption } from "./paretoOptions";
@@ -24,7 +24,6 @@ export function ParetoAnalysisResults({ item, dataset, runtime, canEditInputs, o
         <AnalysisFrame title={t("pareto.summary")}>
           <AnalysisText>{t("pareto.overview", { rows: f(result.observations), count: f(result.totalCount), categories: f(result.categories.length) })}</AnalysisText>
           <AnalysisText>{t("pareto.leadingSummary", { categories: f(result.leadingCategoryCount), percent: f(result.leadingPercent) })}</AnalysisText>
-          <AnalysisText>{t("pareto.guideHint")}</AnalysisText>
         </AnalysisFrame>
         <AnalysisGraph title={t("pareto.chart")} graphRole="pareto" strategy={{ mode: "custom", render: () =>
           <MsaChart title={t("pareto.chart")} option={paretoOption(result, {
@@ -48,6 +47,9 @@ export function ParetoAnalysisResults({ item, dataset, runtime, canEditInputs, o
             <AnalysisButton disabled={(currentPage + 1) * PAGE_SIZE >= result.categories.length} onClick={() => setPage(currentPage + 1)}>{t("pareto.next")}</AnalysisButton>
           </>}
         </AnalysisFrame>
+        <AnalysisMethods>
+          <AnalysisText>{t("pareto.guideHint")}</AnalysisText>
+        </AnalysisMethods>
       </AnalysisStack>;
   if (embedded) return <AnalysisFrame title={item.name}>
     <AnalysisText>{dataset?.name ?? t("workspace.analysisSourceMissing")}</AnalysisText>

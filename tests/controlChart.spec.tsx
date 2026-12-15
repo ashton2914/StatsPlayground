@@ -1,6 +1,22 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { ControlChartHarness } from "./ControlChartHarness";
 
+test("method notes start collapsed after results without hiding baseline warnings",async({mount})=>{
+  const component=await mount(<ControlChartHarness />);
+  const methods=component.getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await expect(component.locator("[data-control-chart-report] > section").last().getByRole("button").first()).toHaveText(/Method and assumptions/);
+  await expect(component.getByRole("status").filter({hasText:/20/})).toBeVisible();
+  await expect(component.getByRole("img",{name:"Individuals",exact:true})).toBeVisible();
+  await methods.focus();
+  await methods.press("Enter");
+  await expect(methods).toHaveAttribute("aria-expanded","true");
+  await expect(component.getByText(/Phase I/).first()).toBeVisible();
+  await methods.press("Space");
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await expect(component.getByRole("status").filter({hasText:/20/})).toBeVisible();
+});
+
 test("chart-menu launch preselects subgroup roles without applying",async({mount})=>{
   const component=await mount(<ControlChartHarness mode="dialog" initialChartType="xbarS" />);
   await expect(component.getByRole("combobox",{name:"Chart type",exact:true})).toHaveValue("xbarS");
@@ -233,6 +249,10 @@ for(const chartType of ["ewma","cusum"] as const) test(`${chartType} reports his
   await page.setViewportSize({width:chartType==="ewma"?1100:460,height:900});
   const component=await mount(<ControlChartHarness chartType={chartType} dark={chartType==="cusum"} />);
   await expect(component.getByText("Fixed historical baseline",{exact:true})).toBeVisible();
+  const methods=component.getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await expect(component.getByText(/never estimates them from these observations/)).toHaveCount(0);
+  await methods.click();
   await expect(component.getByText(/never estimates them from these observations/)).toBeVisible();
   await expect(component.getByText(/Phase I estimates/)).toHaveCount(0);
   await expect(component.locator("canvas")).toHaveCount(chartType==="ewma"?1:2);
@@ -306,6 +326,9 @@ for(const width of [1100,460]) test(`core graphs paint and stay contained at ${w
 
 test("Run Chart discloses median-only semantics",async({mount})=>{
   const component=await mount(<ControlChartHarness chartType="run" />);
+  const methods=component.getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await methods.click();
   await expect(component.getByText(/without control limits, run tests/)).toBeVisible();
   await expect(component.locator("canvas")).toHaveCount(1);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AnalysisMethods, AnalysisText } from "@/components/analysis/presentation";
 import { isValidDistributionConfidenceLevel, validateDistributionRoles, type DistributionFieldInfo } from "@/components/distribution/distributionConfig";
 import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
 import type { DistributionItem } from "@/types/distribution";
@@ -92,8 +93,10 @@ export function ProcessCapabilityDialog({ datasetId, columns, defaultName, initi
               try { onManageSpecifications(draft(), selected.colIndex); } catch(e) { setError(String(e)); }
             }}>{t("processCapability.manageSpecs")}</Button>
           </section>
-          <p>{t("processCapability.assumptions")}</p>
           <p>{t("processCapability.subgroupHint")}</p>
+          <AnalysisMethods>
+            <AnalysisText>{t("processCapability.assumptions")}</AnalysisText>
+          </AnalysisMethods>
         </fieldset>
         {error && <p role="alert">{error}</p>}
       </div>

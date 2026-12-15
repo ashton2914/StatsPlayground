@@ -1,4 +1,7 @@
 {
+  "analysis": {
+    "methodsAndAssumptions": "Method and assumptions"
+  },
   "ocCurve": {
     "title": "OC Curves",
     "model": "Statistical model",

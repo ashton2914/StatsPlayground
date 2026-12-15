@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/experimental-ct-react";
 import { OcCurveHarness } from "./OcCurveHarness";
 
+test("OC method notes follow results and keep model assumptions available on demand", async ({ mount }) => {
+  const view = await mount(<OcCurveHarness />);
+  const methods = view.getByRole("button", { name: "Method and assumptions", exact: true });
+  await expect(methods).toHaveAttribute("aria-expanded", "false");
+  await expect(view.locator("[data-oc-curve-report] > section").last().getByRole("button").first()).toHaveText(/Method and assumptions/);
+  await expect(view.getByText(/independent Bernoulli/)).toHaveCount(0);
+  await expect(view.getByRole("table").first()).toBeVisible();
+  await methods.click();
+  await expect(view.getByText(/independent Bernoulli/)).toBeVisible();
+});
+
 test("OC creates from an empty worksheet without selecting columns", async ({ mount }) => {
   const view = await mount(<OcCurveHarness mode="dialog" />);
   await expect(view.getByRole("dialog", { name: "OC Curves", exact: true })).toBeVisible();

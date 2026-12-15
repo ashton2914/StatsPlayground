@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
+import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisMethods, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import { describeAnalysisDocument } from "@/components/analysis/analysisEditorRegistry";
 import type { AnalysisKindViewProps } from "@/components/analysis/analysisViewRegistry";
 import { useAnalysisExecution } from "@/components/analysis/useAnalysisExecution";
@@ -14,6 +14,11 @@ import { MsaChart } from "./MsaChart";
 import { controlChartOption } from "./controlChartOptions";
 import { createImrEvidence, formatControlChartNumber, groupImrRuleEvidence } from "./controlChartDisplay";
 import "@/components/controlChart/controlChart.css";
+
+const METHOD_WARNING_CODES = new Set([
+  "phaseI", "historicalBaseline", "measurementAssumptions", "memoryAssumptions", "ewmaStartup",
+  "runMedianOnly", "binomialApproximation", "poissonApproximation", "constantOpportunity",
+]);
 
 export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInputs, onEditInputs }: AnalysisKindViewProps<"controlChart">) {
   const { t, i18n } = useTranslation();
@@ -53,6 +58,7 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
   const activeInspection = inspection?.result === result ? inspection : null;
   const f = (value: number | null) => formatControlChartNumber(value, i18n.language);
   const imr = result?.imr;
+  const warningText = (code: string) => t(imr && code === "phaseI" ? "controlChart.imr.phaseI" : `controlChart.warnings.${code}`);
   const ruleGroups = useMemo(() => groupImrRuleEvidence(imr?.hits ?? []), [imr]);
   const evidenceLimit = (key: string) => (evidencePages?.result === result ? evidencePages.limits[key] : undefined) ?? 30;
   const revealEvidence = (key: string, evidenceResult: ControlChartResponse) => setEvidencePages((previous) => {
@@ -86,10 +92,8 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
       : state.status === "error" ? <AnalysisText role="alert">{state.error}</AnalysisText>
       : state.status !== "success" || state.analysisKind !== "controlChart" ? <AnalysisText role="status">{t("controlChart.running")}</AnalysisText>
       : <AnalysisStack data-control-chart-report>
-        <AnalysisFrame title={t("controlChart.method")}>
-          <AnalysisText>{t(`controlChart.types.${state.result.chartType}`)} · {t("msa.observations")}: {state.result.observations}</AnalysisText>
-          {state.result.warnings.map((w) => <AnalysisText key={w} role="status">{t(imr && w === "phaseI" ? "controlChart.imr.phaseI" : `controlChart.warnings.${w}`)}</AnalysisText>)}
-        </AnalysisFrame>
+        {state.result.warnings.filter((code) => !METHOD_WARNING_CODES.has(code)).map((code) =>
+          <AnalysisText key={code} role="status">{warningText(code)}</AnalysisText>)}
         {imr && <>
           <AnalysisFrame title={t("controlChart.imr.context")}>
             <AnalysisText>{t("controlChart.imr.measurement")}: {measurement} · {t("controlChart.imr.units")}: {settings?.units || t("controlChart.imr.unavailable")}</AnalysisText>
@@ -198,6 +202,11 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
             t(`controlChart.series.${c.code}`), p.label, f(p.value), f(p.center), f(p.lower), f(p.upper), p.beyondLimits ? t("msa.yes") : "—",
           ] })))} />}
         </AnalysisFrame>
+        <AnalysisMethods>
+          <AnalysisText>{t(`controlChart.types.${state.result.chartType}`)} · {t("msa.observations")}: {state.result.observations}</AnalysisText>
+          {state.result.warnings.filter((code) => METHOD_WARNING_CODES.has(code)).map((code) =>
+            <AnalysisText key={code}>{warningText(code)}</AnalysisText>)}
+        </AnalysisMethods>
       </AnalysisStack>}
   </AnalysisShell>;
 }

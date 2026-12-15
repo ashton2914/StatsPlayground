@@ -1,11 +1,26 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("MSA method notes start collapsed after statistics and exclusions",async({mount})=>{
+  const component=await mount(<MsaViewHarness />);
+  const methods=component.getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await expect(component.locator("[data-msa-report] > section").last().getByRole("button").first()).toHaveText(/Method and assumptions/);
+  await expect(component.getByRole("button",{name:"Summary statistics",exact:true})).toBeVisible();
+  await methods.click();
+  await expect(methods).toHaveAttribute("aria-expanded","true");
+  await expect(component.getByText(/Retained observations:/)).toBeVisible();
+});
+
 test("EMP shift profiler is lazy and cancels work when its frame closes",async({mount})=>{
   const component=await mount(<MsaViewHarness study="crossed" method="emp" advancedEmp holdProfiles />);
   await expect(component.getByRole("button",{name:"Shift Detection Profiler",exact:true})).toBeVisible();
   await expect(component.getByLabel("Shift profile requests")).toHaveText("0");
   await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
+  await expect(component.getByLabel("Shift profile requests")).toHaveText("1");
+  const methods=component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).locator("..").getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await methods.click();
   await expect(component.getByLabel("Shift profile requests")).toHaveText("1");
   await component.getByRole("button",{name:"Shift Detection Profiler",exact:true}).click();
   await expect(component.getByLabel("Shift profile cancellations")).toHaveText("1");
@@ -98,6 +113,10 @@ test("EMP misclassification distinguishes joint from conditional probabilities a
   await expect(component.getByRole("rowheader", { name: "P(true good, measured bad)", exact: true })).toBeVisible();
   await expect(component.getByRole("rowheader", { name: "P(measured bad | true good)", exact: true })).toBeVisible();
   await expect(component.getByText("0.136006", { exact: true })).toBeVisible();
+  await expect(component.getByText(/Independent normal true-part and measurement-error model/)).toHaveCount(0);
+  const methods=component.getByRole("button",{name:"Misclassification Probabilities",exact:true}).locator("..").getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await methods.click();
   await expect(component.getByText(/Independent normal true-part and measurement-error model/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -254,10 +273,16 @@ test("MSA dark narrow report keeps shared tables contained",async({mount,page})=
   expect(await page.evaluate(()=>document.documentElement.dataset.theme)).toBe("dark");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
-test("MSA Chinese report uses translated metrics",async({mount})=>{
-  const component=await mount(<MsaViewHarness locale="zh-CN" />);
+test("MSA Chinese report uses translated metrics",async({mount,page})=>{
+  await page.setViewportSize({width:460,height:900});
+  const component=await mount(<MsaViewHarness locale="zh-CN" dark />);
   await expect(component.getByText("偏倚",{exact:true})).toBeVisible();
+  const methods=component.getByRole("button",{name:"方法与假设",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await expect(component.getByText(/样本标准差/)).toHaveCount(0);
+  await methods.click();
   await expect(component.getByText(/样本标准差/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
 test("MSA attribute studies can start from an entirely categorical dataset", async ({ mount }) => {

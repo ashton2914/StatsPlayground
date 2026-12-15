@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { describeAnalysisDocument } from "@/components/analysis/analysisEditorRegistry";
 import type { AnalysisKindViewProps } from "@/components/analysis/analysisViewRegistry";
-import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
+import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisMethods, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import { useAnalysisExecution } from "@/components/analysis/useAnalysisExecution";
 import { ocCurveService } from "@/services/ocCurveService";
 import type { OcCurvePoint } from "@/types/ocCurve";
@@ -44,15 +44,6 @@ export function OcCurveAnalysisResults({ item, dataset, runtime, canEditInputs, 
       </AnalysisFrame>
       : !result ? <AnalysisText role="status">{t("ocCurve.running")}</AnalysisText>
       : <AnalysisStack data-oc-curve-report>
-        <AnalysisFrame title={t("ocCurve.model")}>
-          <AnalysisText>{t(`ocCurve.models.${item.definition.model.type}`)}</AnalysisText>
-          <AnalysisText>{t(item.definition.model.type === "binomial" ? "ocCurve.binomialHelp" : "ocCurve.hypergeometricHelp")}</AnalysisText>
-          {item.definition.model.type === "hypergeometric" && <AnalysisText>
-            {t("ocCurve.lotSize")}: {new Intl.NumberFormat(i18n.language).format(item.definition.model.lotSize)}
-          </AnalysisText>}
-          <AnalysisText>{t("ocCurve.unitsHelp")}</AnalysisText>
-          <AnalysisText>{t("ocCurve.context")}</AnalysisText>
-        </AnalysisFrame>
         <AnalysisFrame title={t("ocCurve.interpretation")}>
           <AnalysisText>{t("ocCurve.leastInspection", { plans: ids(result.comparison.leastInspectionPlanIds) })}</AnalysisText>
           {!item.definition.riskPoints ? <AnalysisText>{t("ocCurve.risksNotSet")}</AnalysisText> : <>
@@ -128,6 +119,15 @@ export function OcCurveAnalysisResults({ item, dataset, runtime, canEditInputs, 
                   probability(point.acceptance), probability(point.rejection)],
               })))} />}
         </AnalysisFrame>
+        <AnalysisMethods>
+          <AnalysisText>{t("ocCurve.model")}: {t(`ocCurve.models.${item.definition.model.type}`)}</AnalysisText>
+          <AnalysisText>{t(item.definition.model.type === "binomial" ? "ocCurve.binomialHelp" : "ocCurve.hypergeometricHelp")}</AnalysisText>
+          {item.definition.model.type === "hypergeometric" && <AnalysisText>
+            {t("ocCurve.lotSize")}: {new Intl.NumberFormat(i18n.language).format(item.definition.model.lotSize)}
+          </AnalysisText>}
+          <AnalysisText>{t("ocCurve.unitsHelp")}</AnalysisText>
+          <AnalysisText>{t("ocCurve.context")}</AnalysisText>
+        </AnalysisMethods>
       </AnalysisStack>;
   if (embedded) return <AnalysisFrame title={item.name}><AnalysisText>
     {dataset?.name ?? t("workspace.analysisSourceMissing")}

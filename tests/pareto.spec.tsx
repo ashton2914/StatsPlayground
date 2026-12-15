@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/experimental-ct-react";
 import { ParetoHarness } from "./ParetoHarness";
 
+test("Pareto method notes follow the visible ranked evidence", async ({ mount }) => {
+  const component = await mount(<ParetoHarness />);
+  const methods = component.getByRole("button", { name: "Method and assumptions", exact: true });
+  await expect(methods).toHaveAttribute("aria-expanded", "false");
+  await expect(component.locator("[data-pareto-report] > section").last().getByRole("button").first()).toHaveText(/Method and assumptions/);
+  await expect(component.getByRole("table")).toBeVisible();
+  await methods.click();
+  await expect(component.locator("[data-analysis-block='methods'] .analysis-ui-frame-body")).not.toBeEmpty();
+});
+
 test("Pareto accepts raw rows and optional distinct frequency input", async ({ mount }) => {
   const component = await mount(<ParetoHarness mode="dialog" />);
   await expect(component.getByRole("combobox", { name: "Defect category", exact: true })).toHaveValue("Defect");

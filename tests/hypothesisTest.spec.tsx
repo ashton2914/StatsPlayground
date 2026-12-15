@@ -7,6 +7,17 @@ import {
   HypothesisTestWideDialogHarness,
 } from "./HypothesisTestHarness";
 
+test("hypothesis method audit stays behind collapsed method notes while diagnostic evidence remains visible",async({mount})=>{
+  const component=await mount(<HypothesisTestHarness mode="conflictPostHoc" />);
+  const methods=component.getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await expect(component.getByRole("table",{name:"Method audit",exact:true})).toHaveCount(0);
+  await expect(component.getByRole("table",{name:"Method evidence",exact:true})).toBeVisible();
+  await expect(component.getByRole("alert")).toContainText("statisticallySensitive");
+  await methods.click();
+  await expect(component.getByRole("table",{name:"Method audit",exact:true})).toBeVisible();
+});
+
 function relativeLuminance(color: string) {
   const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [];
   return channels.map((channel) => {

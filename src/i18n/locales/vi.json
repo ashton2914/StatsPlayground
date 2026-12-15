@@ -1,4 +1,7 @@
 {
+  "analysis": {
+    "methodsAndAssumptions": "Phương pháp và giả định"
+  },
   "ocCurve": {
     "title": "Đường cong OC",
     "model": "Mô hình thống kê",

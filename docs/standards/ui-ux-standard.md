@@ -43,6 +43,13 @@ issue before introducing a new navigation pattern, theme, or component family.
   Keep domain-specific CSS in the owning feature and scope its selectors.
   Propose app-wide visual changes separately in the issue before adopting a
   new UI library, font, or styling system.
+- Keep explanatory **Method and assumptions** content collapsed by default near
+  the bottom, after the associated results or at the end of an independent
+  subreport. Use the shared `AnalysisMethods` disclosure for existing and future
+  analysis features, including explicit assumption notes in input dialogs.
+  Leave operational errors, unavailable reasons, data-dependent warnings,
+  diagnostic evidence and necessary input guidance visible; do not hide results
+  or add empty methods sections.
 
 ## Interaction and desktop behavior
 

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { EChartsOption } from "echarts";
 
-import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
+import { AnalysisButton, AnalysisFrame, AnalysisGraph, AnalysisMethods, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import { Checkbox, NumberField, Select } from "@/components/ui";
 import type { MsaResponse } from "@/types/msa";
 import { isValidMsaEmpShiftSettings, type MsaEmpShiftAxis, type MsaEmpShiftBasis, type MsaEmpShiftRules, type MsaEmpShiftSettings } from "@/types/msaEmpShift";
@@ -50,8 +50,6 @@ function MsaEmpShiftProfilerControls({result,basis,settings,sourceVersion,runtim
     ],
   } : undefined;
   return <AnalysisStack>
-      <AnalysisText>{label("assumptions")}</AnalysisText>
-      <AnalysisText>{label("variance")}</AnalysisText>
       <div className="sp-msa-grid">
         {AXES.map((key)=><NumberField key={key} label={label(key)} step="any"
           value={Number.isFinite(settings[key]) ? settings[key] : ""}
@@ -121,5 +119,9 @@ function MsaEmpShiftProfilerControls({result,basis,settings,sourceVersion,runtim
         <AnalysisText role="alert">{label("saveFailed")}</AnalysisText>
         {onRetry && <AnalysisButton onClick={onRetry}>{label("retrySave")}</AnalysisButton>}
       </>}
+      <AnalysisMethods>
+        <AnalysisText>{label("assumptions")}</AnalysisText>
+        <AnalysisText>{label("variance")}</AnalysisText>
+      </AnalysisMethods>
     </AnalysisStack>;
 }

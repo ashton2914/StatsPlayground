@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/experimental-ct-react";
 import { ProcessScreeningHarness } from "./ProcessScreeningHarness";
 
+test("screening method notes follow results without hiding unavailable characteristics", async ({ mount }) => {
+  const component = await mount(<ProcessScreeningHarness />);
+  const methods = component.getByRole("button", { name: "Method and assumptions", exact: true });
+  await expect(methods).toHaveAttribute("aria-expanded", "false");
+  await expect(component.locator("[data-screening-report] > section").last().getByRole("button").first()).toHaveText(/Method and assumptions/);
+  await expect(component.getByRole("table").getByRole("row").last()).toContainText("Missing / non-finite data; not ranked");
+  await methods.click();
+  await expect(component.locator("[data-analysis-block='methods'] .analysis-ui-frame-body")).not.toBeEmpty();
+});
+
 test("screening selects multiple numeric measurements and a distinct order", async ({ mount }) => {
   const component = await mount(<ProcessScreeningHarness mode="dialog" />);
   await expect(component.getByRole("checkbox", { name: "Length", exact: true })).toBeChecked();

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { describeAnalysisDocument } from "@/components/analysis/analysisEditorRegistry";
 import type { AnalysisKindViewProps } from "@/components/analysis/analysisViewRegistry";
-import { AnalysisFrame, AnalysisGraph, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
+import { AnalysisFrame, AnalysisGraph, AnalysisMethods, AnalysisShell, AnalysisStack, AnalysisTable, AnalysisText } from "@/components/analysis/presentation";
 import { useAnalysisExecution } from "@/components/analysis/useAnalysisExecution";
 import { MsaChart } from "./MsaChart";
 import { processScreeningOption } from "./processScreeningOptions";
@@ -22,10 +22,6 @@ export function ProcessScreeningAnalysisResults({ item, dataset, runtime, canEdi
       : <AnalysisStack data-screening-report>
         <AnalysisFrame title={t("processScreening.summary")}>
           <AnalysisText>{t("processScreening.overview", { rows: f(result.totalRows), eligible: f(eligible), total: f(result.characteristics.length) })}</AnalysisText>
-          <AnalysisText>{t("processScreening.baselineHint")}</AnalysisText>
-          <AnalysisText>{t("processScreening.rankingHint")}</AnalysisText>
-          <AnalysisText>{t("processScreening.missingHint")}</AnalysisText>
-          <AnalysisText>{t("processScreening.interpretationHint")}</AnalysisText>
         </AnalysisFrame>
         {eligible > 0 && <AnalysisGraph title={t("processScreening.chart")} graphRole="processScreening" strategy={{ mode: "custom", render: () =>
           <MsaChart title={t("processScreening.chart")} option={processScreeningOption(result, t("processScreening.signalPercent"), i18n.language)} /> }} />}
@@ -49,6 +45,12 @@ export function ProcessScreeningAnalysisResults({ item, dataset, runtime, canEdi
                 f(c.mean), f(c.lower), f(c.upper), f(c.movingRangeUpper)],
             }))} />
         </AnalysisFrame>
+        <AnalysisMethods>
+          <AnalysisText>{t("processScreening.baselineHint")}</AnalysisText>
+          <AnalysisText>{t("processScreening.rankingHint")}</AnalysisText>
+          <AnalysisText>{t("processScreening.missingHint")}</AnalysisText>
+          <AnalysisText>{t("processScreening.interpretationHint")}</AnalysisText>
+        </AnalysisMethods>
       </AnalysisStack>}
   </AnalysisShell>;
 }
