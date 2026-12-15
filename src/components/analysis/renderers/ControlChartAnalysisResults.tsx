@@ -8,10 +8,11 @@ import { useAnalysisExecution } from "@/components/analysis/useAnalysisExecution
 import { analysisExecutors } from "@/components/analysis/analysisExecutors";
 import { controlChartService } from "@/services/controlChartService";
 import { dataService } from "@/services/dataService";
+import { Select } from "@/components/ui";
 import type { ControlChartResponse, ControlChartInspection } from "@/types/controlChart";
 import { MsaChart } from "./MsaChart";
 import { controlChartOption } from "./controlChartOptions";
-import { createImrEvidence, formatControlChartNumber } from "./controlChartDisplay";
+import { createImrEvidence, formatControlChartNumber, groupImrRuleEvidence } from "./controlChartDisplay";
 import "@/components/controlChart/controlChart.css";
 
 export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInputs, onEditInputs }: AnalysisKindViewProps<"controlChart">) {
@@ -22,6 +23,7 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
   const [inspection, setInspection] = useState<{ result: ControlChartResponse; code: string; index: number;
     data?: ControlChartInspection; error?: string } | null>(null);
   const [copyStatus, setCopyStatus] = useState<{ result: ControlChartResponse; message: string; error: boolean } | null>(null);
+  const [evidencePages, setEvidencePages] = useState<{ result: ControlChartResponse; limits: Partial<Record<string, number>> } | null>(null);
   const result = state.status === "success" && state.analysisKind === "controlChart" ? state.result : null;
   const current = useRef(result);
   current.current = result;
@@ -51,6 +53,12 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
   const activeInspection = inspection?.result === result ? inspection : null;
   const f = (value: number | null) => formatControlChartNumber(value, i18n.language);
   const imr = result?.imr;
+  const ruleGroups = useMemo(() => groupImrRuleEvidence(imr?.hits ?? []), [imr]);
+  const evidenceLimit = (key: string) => (evidencePages?.result === result ? evidencePages.limits[key] : undefined) ?? 30;
+  const revealEvidence = (key: string, evidenceResult: ControlChartResponse) => setEvidencePages((previous) => {
+    const limits = previous?.result === evidenceResult ? previous.limits : {};
+    return { result: evidenceResult, limits: { ...limits, [key]: (limits[key] ?? 30) + 30 } };
+  });
   const settings = item.definition.imr;
   const measurement = settings?.measurement || item.definition.response.name;
   const yLabel = `${measurement}${settings?.units ? ` (${settings.units})` : ""}`;
@@ -108,15 +116,45 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
         })}
         {imr && <AnalysisFrame title={t("controlChart.imr.investigation")}>
           <AnalysisText>{t("controlChart.imr.inspectHint")}</AnalysisText>
-          <AnalysisTable title={t("controlChart.imr.ruleEvidence")} columns={[
-            { key: "rule", label: t("controlChart.imr.preset"), rowHeader: true },
-            { key: "window", label: t("controlChart.imr.window") },
-            { key: "point", label: t("controlChart.imr.observation"), numeric: true },
-          ]} rows={imr.hits.slice(0, 30).map((hit, index) => ({ key: String(index),
-            cells: [t(`controlChart.imr.rules.${hit.rule}`), `${hit.start + 1}–${hit.end + 1}`, hit.end + 1] }))}
-            getRowActions={(row) => [{ key: "inspect", label: t("controlChart.imr.inspect"),
-              onInvoke: () => { void inspect("individuals", imr.hits[Number(row.key)].end); } }]} />
-          {imr.hits.length > 30 && <AnalysisText>{t("controlChart.imr.truncated")}</AnalysisText>}
+          <AnalysisFrame title={t("controlChart.imr.ruleEvidence")}>
+            <AnalysisText>{t("controlChart.imr.episodePolicy")}</AnalysisText>
+            {!ruleGroups.length && <AnalysisText>{t("controlChart.imr.noRuleEvidence")}</AnalysisText>}
+            {ruleGroups.map((group) => {
+              const rule = t(`controlChart.imr.rules.${group.rule}`);
+              const limit = evidenceLimit(group.rule);
+              return <AnalysisFrame key={`${result?.analysisId}:${result?.datasetId}:${result?.generation}:${result?.configRevision}:${group.rule}`}
+                title={t("controlChart.imr.groupSummary", { rule, hits: group.hitCount, episodes: group.episodes.length })}
+                defaultExpanded={false} contentPadding="compact">
+                <AnalysisTable title={rule} ariaLabel={rule} framed={false} columns={[
+                  { key: "episode", label: t("controlChart.imr.episodeWindow"), rowHeader: true },
+                  { key: "hits", label: t("controlChart.imr.hits"), numeric: true },
+                  { key: "points", label: t("controlChart.imr.flaggedObservations") },
+                ]} rows={group.episodes.slice(0, limit).map((episode) => {
+                  const pointKey = `${group.rule}:${episode.start}`;
+                  const endpoints = episode.endpoints.slice(0, evidenceLimit(pointKey));
+                  return { key: String(episode.start), cells: [
+                    `${episode.start + 1}–${episode.end + 1}`, episode.hitCount,
+                    <span key="inspect">
+                      <Select aria-label={t("controlChart.imr.inspectObservation", {
+                        rule, start: episode.start + 1, end: episode.end + 1,
+                      })} value={activeInspection?.code === "individuals" && !activeInspection.error && endpoints.includes(activeInspection.index)
+                        ? String(activeInspection.index) : ""}
+                        onChange={(event) => { void inspect("individuals", Number(event.target.value)); }}>
+                        <option value="" disabled>{t("controlChart.imr.inspectCount", { count: episode.endpoints.length })}</option>
+                        {endpoints.map((endpoint) => <option key={endpoint} value={endpoint}>{endpoint + 1}</option>)}
+                      </Select>
+                      {episode.endpoints.length > endpoints.length && <AnalysisButton onClick={() => revealEvidence(pointKey, state.result)}>
+                        {t("controlChart.imr.moreObservations")}
+                      </AnalysisButton>}
+                    </span>,
+                  ] };
+                })} />
+                {group.episodes.length > limit && <AnalysisButton onClick={() => revealEvidence(group.rule, state.result)}>
+                  {t("controlChart.imr.showMoreEpisodes")}
+                </AnalysisButton>}
+              </AnalysisFrame>;
+            })}
+          </AnalysisFrame>
           {activeInspection && <>
             <AnalysisText>{t(`controlChart.series.${activeInspection.code}`)} · {t("controlChart.imr.observation")}: {activeInspection.index + (activeInspection.code === "movingRange" ? 2 : 1)}
               {" · "}{t("msa.value")}: {f(result?.charts.find((c) => c.code === activeInspection.code)?.points[activeInspection.index].value ?? null)}</AnalysisText>

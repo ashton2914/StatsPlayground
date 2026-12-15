@@ -11,7 +11,39 @@ import type { AnalysisDocument } from "@/types/analysis";
 import { CONTROL_CHART_TYPES, createControlChartDefinition, type ControlChartDefinition, type ControlChartRequest, type ControlChartResponse } from "@/types/controlChart";
 import type { DatasetMeta } from "@/types/data";
 import { createImrSettings, isValidImrSettings, SPC_PRESETS } from "@/types/controlChart";
-import { formatControlChartNumber, createImrEvidence } from "@/components/analysis/renderers/controlChartDisplay";
+import { formatControlChartNumber, createImrEvidence, groupImrRuleEvidence } from "@/components/analysis/renderers/controlChartDisplay";
+
+const episodeHits = [
+  { rule: "run9", start: 9, end: 17 },
+  { rule: "beyond3", start: 34, end: 34 },
+  { rule: "run9", start: 1, end: 9 },
+  { rule: "trend6", start: 30, end: 35 },
+  { rule: "run9", start: 0, end: 8 },
+  { rule: "run9", start: 2, end: 8 },
+  { rule: "beyond3", start: 35, end: 35 },
+  { rule: "run9", start: 19, end: 27 },
+  { rule: "twoOfThree2", start: 32, end: 34 },
+  { rule: "twoOfThree2", start: 33, end: 35 },
+] satisfies NonNullable<ControlChartResponse["imr"]>["hits"];
+const originalEpisodeHits = structuredClone(episodeHits);
+assert.deepEqual(groupImrRuleEvidence([]), []);
+assert.deepEqual(groupImrRuleEvidence(episodeHits), [
+  { rule: "beyond3", hitCount: 2, episodes: [
+    { start: 34, end: 34, hitCount: 1, endpoints: [34] },
+    { start: 35, end: 35, hitCount: 1, endpoints: [35] },
+  ] },
+  { rule: "run9", hitCount: 5, episodes: [
+    { start: 0, end: 17, hitCount: 4, endpoints: [8, 9, 17] },
+    { start: 19, end: 27, hitCount: 1, endpoints: [27] },
+  ] },
+  { rule: "trend6", hitCount: 1, episodes: [
+    { start: 30, end: 35, hitCount: 1, endpoints: [35] },
+  ] },
+  { rule: "twoOfThree2", hitCount: 2, episodes: [
+    { start: 32, end: 35, hitCount: 2, endpoints: [34, 35] },
+  ] },
+], "merge overlapping windows transitively within each rule without merging adjacent points or losing endpoints");
+assert.deepEqual(episodeHits, originalEpisodeHits, "presentation grouping must not reorder or mutate raw AI evidence");
 
 const settings = createImrSettings();
 assert.deepEqual(settings.rules, ["beyond3"]);

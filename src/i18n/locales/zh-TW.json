@@ -175,7 +175,11 @@
       "rulePolicy":"附加規則僅用於單值圖。每個匹配視窗標記其端點；重疊規則分別計數。相等值中斷趨勢和交替序列，中心線上的點中斷同側連串。標準差為零時停用區域檢定。規則越多，誤報風險越高。",
       "specPolicy":"規格是工程要求，不是統計管制界限。點線規格界限與超規格計數不改變管制界限或 SPC 訊號。",
       "observation":"觀測順序","investigation":"訊號調查與解讀","inspectHint":"點選圖表資料點或檢查規則端點。依需求取得來源資料列；未提供的時間戳記或批次資訊顯示為無法使用。",
-      "ruleEvidence":"規則證據（前 30 個視窗）","window":"觀測視窗","inspect":"檢查","truncated":"僅列出前 30 個視窗；總數包含所有視窗。",
+      "ruleEvidence":"規則證據","window":"觀測視窗","inspect":"檢查",
+      "episodePolicy":"依規則合併重疊視窗；命中次數與標記觀測點維持不變。",
+      "groupSummary":"{{rule}} · 命中 {{hits}} · 區段 {{episodes}}","episodeWindow":"區段視窗","hits":"命中次數",
+      "flaggedObservations":"標記觀測點","inspectObservation":"檢查觀測點：{{rule}}，{{start}}–{{end}}",
+      "inspectCount":"檢查（{{count}}）","showMoreEpisodes":"顯示更多區段","moreObservations":"更多觀測點","noRuleEvidence":"未偵測到規則訊號。",
       "stale":"資料來源或研究已變更。請重新計算後檢查。","copyEvidence":"複製 AI 解讀證據","copied":"證據已複製。請貼到現有 MCP 連線助理產生解讀。",
       "aiHint":"報告內不執行 AI 服務，也不自動傳送資料。將有界證據複製到 MCP 連線助理，要求核驗目前研究、引用訊號視窗、區分規格並提出調查建議，不得斷言根因或 UAT 驗收通過。"
     },

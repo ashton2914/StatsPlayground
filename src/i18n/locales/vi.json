@@ -175,7 +175,11 @@
       "rulePolicy":"Quy tắc bổ sung chỉ áp dụng cho biểu đồ đơn trị. Mỗi cửa sổ khớp đánh dấu điểm cuối; các quy tắc chồng lặp được đếm riêng. Giá trị bằng nhau ngắt xu hướng và luân phiên; điểm trên đường tâm ngắt chuỗi cùng phía. Sigma bằng không tắt kiểm tra vùng. Thêm quy tắc làm tăng báo động giả.",
       "specPolicy":"Giới hạn kỹ thuật không phải giới hạn kiểm soát. Đường chấm và số điểm vượt giới hạn kỹ thuật không thay đổi giới hạn thống kê hoặc tín hiệu SPC.",
       "observation":"Thứ tự quan sát","investigation":"Điều tra và diễn giải tín hiệu","inspectHint":"Nhấp điểm biểu đồ hoặc Kiểm tra điểm cuối quy tắc. Chỉ đọc hàng nguồn theo yêu cầu; thời gian/lô thiếu được ghi là không có.",
-      "ruleEvidence":"Bằng chứng quy tắc (30 cửa sổ đầu)","window":"Cửa sổ quan sát","inspect":"Kiểm tra","truncated":"Chỉ liệt kê 30 cửa sổ đầu; tổng số bao gồm mọi cửa sổ.",
+      "ruleEvidence":"Bằng chứng quy tắc","window":"Cửa sổ quan sát","inspect":"Kiểm tra",
+      "episodePolicy":"Gộp các cửa sổ chồng lấn theo từng quy tắc. Số lần khớp và các quan sát được đánh dấu không đổi.",
+      "groupSummary":"{{rule}} · Số lần khớp {{hits}} · Đoạn {{episodes}}","episodeWindow":"Khoảng quan sát của đoạn","hits":"Số lần khớp",
+      "flaggedObservations":"Quan sát được đánh dấu","inspectObservation":"Kiểm tra quan sát: {{rule}}, {{start}}–{{end}}",
+      "inspectCount":"Kiểm tra ({{count}})","showMoreEpisodes":"Hiện thêm đoạn","moreObservations":"Thêm quan sát","noRuleEvidence":"Không phát hiện tín hiệu quy tắc.",
       "stale":"Nguồn hoặc nghiên cứu đã thay đổi. Tính lại trước khi kiểm tra.","copyEvidence":"Sao chép bằng chứng diễn giải AI","copied":"Đã sao chép. Dán vào trợ lý kết nối MCP hiện có để tạo diễn giải.",
       "aiHint":"Báo cáo không chạy dịch vụ AI và không tự gửi dữ liệu. Sao chép bằng chứng có giới hạn tới trợ lý MCP; yêu cầu xác minh nghiên cứu, trích dẫn cửa sổ tín hiệu, phân biệt giới hạn kỹ thuật và đề xuất điều tra mà không khẳng định nguyên nhân gốc hay nghiệm thu UAT."
     },

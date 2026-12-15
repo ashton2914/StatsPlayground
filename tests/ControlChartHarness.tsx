@@ -7,15 +7,15 @@ import { createControlChartDocument } from "../src/components/analysis/adapters/
 import i18n from "../src/i18n";
 import { dataService } from "../src/services/dataService";
 import { controlChartService } from "../src/services/controlChartService";
-import { createControlChartDefinition, type ControlChartResponse, type ControlChartType } from "../src/types/controlChart";
+import { createControlChartDefinition, type ControlChartResponse, type ControlChartType, type ImrRuleHit } from "../src/types/controlChart";
 import type { DatasetMeta } from "../src/types/data";
 import "../src/index.css";
 
 const dataset: DatasetMeta={id:"spc-fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:4,generation:0,createdAt:"now",updatedAt:"now"};
 
-export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,zoomProbe=false}: {
+export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,inspectionFailOnce=false,zoomProbe=false,ruleHits}: {
   mode?:"view"|"dialog"|"edit";locale?:string;dark?:boolean;fail?:boolean;chartType?:ControlChartType;initialChartType?:ControlChartType;
-  generation?:number;inspectionDelay?:number;zoomProbe?:boolean;
+  generation?:number;inspectionDelay?:number;inspectionFailOnce?:boolean;zoomProbe?:boolean;ruleHits?:ImrRuleHit[];
 }) {
   const [ready,setReady]=useState(false);
   const [submitted,setSubmitted]=useState("");
@@ -23,11 +23,14 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
   useEffect(()=>{
     const oldColumns=dataService.getColumns,oldProps=dataService.getColumnDisplayProps;
     const oldInspect=controlChartService.inspect;
+    let failedInspection=false;
     controlChartService.inspect=async(request,rowIds)=>{
+      if(inspectionFailOnce&&!failedInspection){failedInspection=true;throw new Error("Inspection temporarily unavailable");}
       if(inspectionDelay)await new Promise((resolve)=>setTimeout(resolve,inspectionDelay));
       const {definition,...identity}=request;
       return {request:{definition,...identity},rows:rowIds.map((rowId)=>({
-        rowId,values:[{column:"Lot",value:"lot-from-source",truncated:false},{column:"Timestamp",value:null,truncated:false}],
+        rowId,values:[{column:"Lot",value:"lot-from-source",truncated:false},{column:"Timestamp",value:null,truncated:false},
+          {column:"Source row",value:rowId,truncated:false}],
       }))};
     };
     dataService.getColumns=async()=>[["Measurement","DOUBLE"],["Group","VARCHAR"],["Order","DOUBLE"],["Inspected","DOUBLE"]];
@@ -35,7 +38,7 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
     document.documentElement.dataset.theme=dark?"dark":"light";
     void i18n.changeLanguage(locale).then(()=>setReady(true));
     return ()=>{dataService.getColumns=oldColumns;dataService.getColumnDisplayProps=oldProps;controlChartService.inspect=oldInspect;};
-  },[locale,dark,inspectionDelay]);
+  },[locale,dark,inspectionDelay,inspectionFailOnce]);
   const definition={...createControlChartDefinition({name:"Measurement",type:"continuous"}),chartType,
     memory: chartType === "ewma" ? {method:"ewma" as const,targetMean:50,sigma:2.0539,lambda:0.3,limitMultiplier:3}
       : chartType === "cusum" ? {method:"cusum" as const,targetMean:325,sigma:0.635,referenceValue:0.5,decisionInterval:6.6077} : undefined};
@@ -65,7 +68,9 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
   </div>}<AnalysisView item={item} dataset={{...dataset,generation}}
     runtime={{getDatasetGeneration:async()=>generation,runControlChart:async(request):Promise<ControlChartResponse>=>{
       const {definition,...identity}=request;
-      const points=[1,2,3,100].map((value,i)=>({label:String(i+1),rowIds:[String(i+1)],value,center:2,
+      const hits=ruleHits??[{rule:"beyond3" as const,start:3,end:3}];
+      const values=ruleHits?Array.from({length:Math.max(4,...hits.map((hit)=>hit.end+1))},(_,i)=>i+1):[1,2,3,100];
+      const points=values.map((value,i)=>({label:String(i+1),rowIds:[String(i+1)],value,center:2,
         lower:definition.chartType==="run"?null:0,upper:definition.chartType==="run"?null:5,count:1,beyondLimits:definition.chartType!=="run"&&i===3}));
       if(definition.chartType==="ewma" || definition.chartType==="cusum") {
         const memoryPoints=points.map((point,index)=>({...point,
@@ -77,9 +82,9 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
           ...(definition.chartType==="cusum"?[{code:"cusumLower",points:memoryPoints}]:[]),
         ],warnings:["historicalBaseline","memoryAssumptions",...(definition.chartType==="ewma"?["ewmaStartup"]:[])]};
       }
-      return {...identity,chartType:definition.chartType,observations:4,
-        ...(definition.chartType==="imr"?{imr:{mean:2,averageMr:1,sigma:1/1.128,flaggedPoints:1,movingRangeSignals:1,specificationExceedances:0,
-          hits:[{rule:"beyond3" as const,start:3,end:3}]}}:{}),charts:[
+      return {...identity,chartType:definition.chartType,observations:points.length,
+        ...(definition.chartType==="imr"?{imr:{mean:2,averageMr:1,sigma:1/1.128,flaggedPoints:new Set(hits.map((hit)=>hit.end)).size,movingRangeSignals:1,specificationExceedances:0,
+          hits}}:{}),charts:[
         {code:definition.chartType==="run"?"run":"individuals",points},
         ...(definition.chartType==="imr"?[{code:"movingRange",points:points.slice(1)}]:[]),
       ],warnings:definition.chartType==="run"?["phaseI","runMedianOnly"]:["phaseI","shortBaseline"]};

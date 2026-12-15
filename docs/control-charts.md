@@ -98,7 +98,15 @@ enable them in Edit Inputs. Mouse/touch inside-zoom remains available.
 Measurement name, units and source context are optional user inputs (up to 256
 characters); absent units remain unavailable, and the table name is the default
 source label. Select up to six timestamp, lot or other metadata columns.
-Click a point or use a rule window's **Inspect** action for keyboard-accessible
+Rule evidence is grouped into collapsed rule rows with full hit and episode
+counts. Expanding a rule shows its episode windows: overlapping windows within
+that rule merge transitively, but adjacent non-overlapping windows and windows
+from different rules do not. This is presentation only; original hit counts,
+flagged endpoints and raw AI evidence stay unchanged. Every triggered rule is
+listed, with **Show more episodes** and **More observations** revealing details
+beyond the first 30 episodes per rule or flagged observations per episode.
+
+Click a point or select a flagged observation in an episode's **Inspect** menu for keyboard-accessible
 investigation. Source rows are fetched on demand: at most two rows and eight
 columns, with each text cell limited to 256 characters and truncation indicated.
 The response is fenced by analysis identity, revision, request fingerprint,

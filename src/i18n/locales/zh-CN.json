@@ -175,7 +175,11 @@
       "rulePolicy":"附加规则仅用于单值图。每个匹配窗口标记其端点；重叠规则分别计数。相等值中断趋势和交替序列，中心线上的点中断同侧连串。标准差为零时停用区域检验。规则越多，误报风险越高。",
       "specPolicy":"规格是工程要求，不是统计控制限。点线规格限与超规格计数不改变控制限或 SPC 信号。",
       "observation":"观测顺序","investigation":"信号调查与解读","inspectHint":"点击图表数据点或检查规则端点。按需获取源数据行；未提供的时间戳或批次信息显示为不可用。",
-      "ruleEvidence":"规则证据（前 30 个窗口）","window":"观测窗口","inspect":"检查","truncated":"仅列出前 30 个窗口；总数包含所有窗口。",
+      "ruleEvidence":"规则证据","window":"观测窗口","inspect":"检查",
+      "episodePolicy":"按规则合并重叠窗口；命中次数和标记观测点保持不变。",
+      "groupSummary":"{{rule}} · 命中 {{hits}} · 区段 {{episodes}}","episodeWindow":"区段窗口","hits":"命中次数",
+      "flaggedObservations":"标记观测点","inspectObservation":"检查观测点：{{rule}}，{{start}}–{{end}}",
+      "inspectCount":"检查（{{count}}）","showMoreEpisodes":"显示更多区段","moreObservations":"更多观测点","noRuleEvidence":"未检测到规则信号。",
       "stale":"数据源或研究已更改。请重新计算后检查。","copyEvidence":"复制 AI 解读证据","copied":"证据已复制。请粘贴到现有 MCP 连接助手生成解读。",
       "aiHint":"报告内不运行 AI 服务，也不自动发送数据。将有界证据复制到 MCP 连接助手，要求核验当前研究、引用信号窗口、区分规格并提出调查建议，不得断言根因或 UAT 验收通过。"
     },

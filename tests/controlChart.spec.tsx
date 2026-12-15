@@ -130,7 +130,8 @@ test("I-MR presets, context and specifications persist without altering other ch
 test("I-MR point inspection accepts native object ordering and displays real metadata",async({mount})=>{
   const component=await mount(<ControlChartHarness />);
   await expect(component.getByText(/Individuals flagged endpoints: 1/)).toBeVisible();
-  await component.getByRole("button",{name:"Inspect",exact:true}).click();
+  await component.getByRole("button",{name:/^1 point beyond 3σ/}).click();
+  await component.getByRole("combobox",{name:/Inspect observation/}).selectOption("3");
   await expect(component.getByText("lot-from-source",{exact:true})).toBeVisible();
   await expect(component.getByText("Timestamp",{exact:true})).toBeVisible();
   await expect(component.getByRole("alert")).toHaveCount(0);
@@ -138,7 +139,8 @@ test("I-MR point inspection accepts native object ordering and displays real met
 
 test("I-MR delayed point metadata is masked after the source generation changes",async({mount,page})=>{
   const component=await mount(<ControlChartHarness inspectionDelay={800} />);
-  await component.getByRole("button",{name:"Inspect",exact:true}).click();
+  await component.getByRole("button",{name:/^1 point beyond 3σ/}).click();
+  await component.getByRole("combobox",{name:/Inspect observation/}).selectOption("3");
   await component.update(<ControlChartHarness inspectionDelay={800} generation={1} />);
   await expect(component.getByText(/Individuals flagged endpoints: 1/)).toBeVisible();
   await page.waitForTimeout(1000);
@@ -153,7 +155,8 @@ test("I-MR investigation and shared legend preserve the observation zoom",async(
   await component.getByRole("button",{name:"Zoom charts",exact:true}).click();
   await readZoom.click();
   await expect(component.getByLabel("Chart zoom")).toHaveText(expected);
-  await component.getByRole("button",{name:"Inspect",exact:true}).click();
+  await component.getByRole("button",{name:/^1 point beyond 3σ/}).click();
+  await component.getByRole("combobox",{name:/Inspect observation/}).selectOption("3");
   await readZoom.click();
   await expect(component.getByLabel("Chart zoom")).toHaveText(expected);
   await expect(component.getByText("lot-from-source",{exact:true})).toBeVisible();
@@ -162,6 +165,68 @@ test("I-MR investigation and shared legend preserve the observation zoom",async(
   await component.getByRole("button",{name:"Toggle centerline",exact:true}).click();
   await readZoom.click();
   await expect(component.getByLabel("Chart zoom")).toHaveText(expected);
+});
+
+test("I-MR groups all rules into compact episodes and inspects each flagged observation",async({mount})=>{
+  const component=await mount(<ControlChartHarness ruleHits={[
+    ...Array.from({length:35},(_,i)=>({rule:"beyond3" as const,start:i,end:i})),
+    {rule:"run9",start:0,end:8},{rule:"run9",start:1,end:9},
+    {rule:"trend6",start:30,end:35},
+  ]} />);
+  const run=component.getByRole("button",{name:"9 points on one side · Hits 2 · Episodes 1",exact:true});
+  await expect(run).toHaveAttribute("aria-expanded","false");
+  await expect(component.getByRole("combobox",{name:/Inspect observation/})).toHaveCount(0);
+  await expect(component.getByRole("button",{name:/^6 points increasing or decreasing/})).toBeVisible();
+  await run.click();
+  await expect(component.getByRole("rowheader",{name:"1–10",exact:true})).toBeVisible();
+  const inspect=component.getByRole("combobox",{name:"Inspect observation: 9 points on one side, 1–10",exact:true});
+  await expect(inspect.locator("option")).toHaveText(["Inspect (2)","9","10"]);
+  await inspect.selectOption({value:"9"});
+  await expect(component.getByText("Individuals · Observation order: 10 · Value: 10",{exact:true})).toBeVisible();
+  await expect(component.getByRole("row",{name:"10 Source row 10",exact:true})).toBeVisible();
+  await inspect.selectOption({value:"8"});
+  await expect(component.getByRole("row",{name:"9 Source row 9",exact:true})).toBeVisible();
+  await component.getByRole("button",{name:/^1 point beyond 3σ/}).click();
+  const laterPoint=component.getByRole("combobox",{name:"Inspect observation: 1 point beyond 3σ, 35–35",exact:true});
+  await expect(laterPoint).toHaveCount(0);
+  await component.getByRole("button",{name:"Show more episodes",exact:true}).click();
+  await laterPoint.selectOption({value:"34"});
+  await expect(component.getByRole("row",{name:"35 Source row 35",exact:true})).toBeVisible();
+});
+
+test("grouped rule evidence stays contained in a narrow localized dark report",async({mount,page})=>{
+  await page.setViewportSize({width:460,height:900});
+  const component=await mount(<ControlChartHarness locale="zh-CN" dark ruleHits={[
+    {rule:"run9",start:0,end:8},{rule:"run9",start:1,end:9},
+  ]} />);
+  await component.getByRole("button",{name:/^连续 9 点位于同侧/}).click();
+  await expect(component.getByRole("combobox")).toHaveCount(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+test("episode inspection can retry the same observation after a source read fails",async({mount})=>{
+  const component=await mount(<ControlChartHarness inspectionFailOnce />);
+  await component.getByRole("button",{name:/^1 point beyond 3σ/}).click();
+  const inspect=component.getByRole("combobox",{name:/Inspect observation/});
+  await inspect.selectOption("3");
+  await expect(component.getByRole("alert")).toContainText("Inspection temporarily unavailable");
+  await expect(inspect).toHaveValue("");
+  await inspect.selectOption("3");
+  await expect(component.getByText("lot-from-source",{exact:true})).toBeVisible();
+  await expect(component.getByRole("alert")).toHaveCount(0);
+});
+
+test("long merged episodes reveal flagged observations progressively without losing later endpoints",async({mount})=>{
+  const component=await mount(<ControlChartHarness ruleHits={
+    Array.from({length:35},(_,i)=>({rule:"run9" as const,start:i,end:i+8}))
+  } />);
+  await component.getByRole("button",{name:/^9 points on one side/}).click();
+  const inspect=component.getByRole("combobox",{name:/Inspect observation/});
+  await expect(inspect.locator("option")).toHaveCount(31);
+  await component.getByRole("button",{name:"More observations",exact:true}).click();
+  await expect(inspect.locator("option")).toHaveCount(36);
+  await inspect.selectOption({value:"42"});
+  await expect(component.getByRole("row",{name:"43 Source row 43",exact:true})).toBeVisible();
 });
 
 for(const chartType of ["ewma","cusum"] as const) test(`${chartType} reports historical parameters and paints contained graphs`,async({mount,page})=>{

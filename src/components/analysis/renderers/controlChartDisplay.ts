@@ -1,7 +1,28 @@
-import type { ControlChartDefinition, ControlChartResponse } from "@/types/controlChart";
+import { SPC_RULES, type ControlChartDefinition, type ControlChartResponse, type ImrRuleHit } from "@/types/controlChart";
 
 export function formatControlChartNumber(value: number | null, locale: string): string {
   return value == null ? "\u2014" : new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }).format(value);
+}
+
+export function groupImrRuleEvidence(hits: readonly ImrRuleHit[]) {
+  return SPC_RULES.flatMap((rule) => {
+    const matches = hits.filter((hit) => hit.rule === rule).sort((a, b) => a.start - b.start || a.end - b.end);
+    if (!matches.length) return [];
+    const episodes: { start: number; end: number; hitCount: number; endpoints: number[] }[] = [];
+    for (const hit of matches) {
+      const previous = episodes[episodes.length - 1];
+      if (previous && hit.start <= previous.end) {
+        previous.end = Math.max(previous.end, hit.end);
+        previous.hitCount++;
+        previous.endpoints.push(hit.end);
+      } else {
+        episodes.push({ start: hit.start, end: hit.end, hitCount: 1, endpoints: [hit.end] });
+      }
+    }
+    return [{ rule, hitCount: matches.length, episodes: episodes.map((episode) => ({
+      ...episode, endpoints: [...new Set(episode.endpoints)].sort((a, b) => a - b),
+    })) }];
+  });
 }
 
 export function createImrEvidence(result: ControlChartResponse, definition: ControlChartDefinition) {

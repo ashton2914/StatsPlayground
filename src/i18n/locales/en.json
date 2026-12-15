@@ -175,7 +175,11 @@
       "rulePolicy":"Supplementary rules apply only to Individuals. Each matching window flags its endpoint; overlapping rules count separately. Ties break trends and alternating sequences; center-line points break side runs. Zero sigma disables zone tests. More rules increase false alarms.",
       "specPolicy":"Specifications are engineering requirements, not control limits. Dotted specification lines and exceedance counts never change statistical limits or SPC signals.",
       "observation":"Observation order","investigation":"Signal investigation and interpretation","inspectHint":"Click a chart point or Inspect a rule endpoint. Source rows are fetched only on demand; missing timestamp/lot metadata is unavailable.",
-      "ruleEvidence":"Rule evidence (first 30 windows)","window":"Observation window","inspect":"Inspect","truncated":"Only the first 30 windows are listed; totals include all windows.",
+      "ruleEvidence":"Rule evidence","window":"Observation window","inspect":"Inspect",
+      "episodePolicy":"Overlapping windows merge within each rule. Hit counts and flagged observations remain unchanged.",
+      "groupSummary":"{{rule}} · Hits {{hits}} · Episodes {{episodes}}","episodeWindow":"Episode window","hits":"Hits",
+      "flaggedObservations":"Flagged observations","inspectObservation":"Inspect observation: {{rule}}, {{start}}–{{end}}",
+      "inspectCount":"Inspect ({{count}})","showMoreEpisodes":"Show more episodes","moreObservations":"More observations","noRuleEvidence":"No rule signals detected.",
       "stale":"Source or study changed. Recompute before inspecting.","copyEvidence":"Copy AI interpretation evidence","copied":"Evidence copied. Paste into your existing MCP-connected assistant to generate the interpretation.",
       "aiHint":"No AI provider runs inside this report and nothing is sent automatically. Copy the bounded evidence to your MCP-connected assistant; ask it to verify the current study, cite signal windows, distinguish specifications, and recommend investigations without claiming root cause or UAT acceptance."
     },
