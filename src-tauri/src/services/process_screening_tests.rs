@@ -94,6 +94,7 @@ fn screening_matches_existing_imr_limits_signals_and_order() {
                     request_fingerprint: "synthetic".into(),
                     definition: ControlChartDefinition {
                         imr: None,
+                        spc: None,
                         kind: "controlChart".into(),
                         chart_type: ControlChartType::Imr,
                         response: c.field.clone(),

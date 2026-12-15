@@ -44,12 +44,69 @@ Lower count/rate limits are bounded by zero; binomial limits respect their
 physical upper bound. Zero estimated variation produces coincident limits and
 an explicit warning.
 
-By default, only points **strictly beyond** limits are flagged. I–MR optionally
-supports supplementary tests as described below. Run Charts use a median
-centerline without control limits, run tests or three-sigma signals.
-Supplementary rules for other chart types, overdispersion corrections, historical/frozen limits for
-the eight core charts, and automatic baseline selection are not implemented. Control limits are not
+By default, only points **strictly beyond** limits are flagged. Supplementary
+tests are opt-in, with chart-specific eligibility described below. Run Charts
+default to a median centerline without control limits or supplementary tests.
+Overdispersion corrections, historical/frozen limits for the eight core charts,
+and automatic baseline selection are not implemented. Control limits are not
 specification limits; short baselines require review.
+
+## Shared chart-aware signal rules
+
+All Control Charts share the I–MR-style Edit Inputs and results workflow:
+engineering context, readable statistics/limits, signal counts, chart markers,
+collapsed per-rule episodes, source investigation and bounded interpretation
+evidence. **Method and assumptions** remains last and collapsed; important
+warnings remain visible. Slider navigators start hidden and can be enabled in
+Edit Inputs. Supplementary rules are never activated automatically.
+
+| Panel or method | Available rules |
+| --- | --- |
+| Individuals and X-bar (R or S) | Full Nelson eight-test and Western Electric four-test presets, or custom selection |
+| Moving Range, Range and S | Actual control-limit checks only; no symmetric normal-zone tests |
+| P, NP, C and U | Actual point-specific limit checks; optional six-point trend and fourteen-point alternation on variance-standardized values |
+| Run | Optional nine-point Nelson or eight-point Western Electric same-side runs about the median, six-point trends and fourteen-point alternation; no sigma zones |
+| EWMA and CUSUM | Their own startup-limit/decision-interval signals; no ordinary Shewhart presets |
+
+Attribute pattern tests use the untruncated binomial/Poisson model variance,
+not distances from physically clipped limits. Different sample sizes/opportunity
+are accounted for before testing patterns. Discreteness and skewness can change
+false-alarm rates; standardized patterns are qualified approximations, not
+distribution-free guarantees. Same-side and normal-zone attribute rules are
+unavailable in this conservative policy. Zero or unrepresentable variation
+disables supplementary tests explicitly; actual limit checks remain available.
+
+X-bar zones use the existing chart's standard error, `(UCL - center) / 3`,
+so current control-limit factors are unchanged. The summary distinguishes this
+standard error of subgroup means from the I–MR estimate of individual sigma.
+Varying limits are labeled as varying rather than presenting the first point's
+limits as universal. Normal-zone tests never run on the dispersion panel.
+
+Rule counts remain separate from unique flagged endpoints. Episodes merge only
+overlapping windows of the **same rule and same panel**; inspection retains the
+actual plotted label and configured source order. Grouped charts inspect all
+subgroup members through 25-source-row pages, including measurement, subgroup,
+order and up to six selected metadata columns. Membership and pagination are
+validated against current backend results. Both inspection APIs retain dataset
+generation/request fencing, bounded text and explicit truncation.
+
+Generic settings use optional `definition.spc`; legacy I–MR settings retain
+`definition.imr`. Both non-null settings at once, unsupported rules and
+individual specification limits on other chart types are rejected. Switching
+chart types preserves compatible context, removes incompatible rules/specifications
+and visibly asks the user to review before applying. Older definitions retain
+their original rule defaults; results and fetched metadata are not persisted.
+Only rule membership is saved, not the name of an equivalent preset.
+Individual LSL/USL overlays remain I–MR-only, not subgroup-mean specifications.
+
+Future Control Chart types must explicitly extend the shared Rust/TypeScript
+eligibility policies and consume the same settings, diagnostics and presentation
+workflow; do not copy the I–MR implementation or apply all tests indiscriminately.
+
+Copied interpretation evidence caps labels at 64 characters and context at 256,
+declares text truncation, and enforces a 64 KiB formatted-JSON ceiling. Exact
+request identity is never shortened; an oversized identity fails visibly rather
+than producing an unverifiable partial packet.
 
 ## Historical EWMA and CUSUM
 
@@ -127,10 +184,11 @@ The built-in MCP guide requires verifying the current study and source first,
 citing windows/row evidence, disclosing assumptions, and presenting
 investigations as hypotheses rather than root-cause or acceptance claims.
 
-All settings use the existing optional `definition.imr` contract and survive
+I–MR settings use the existing optional `definition.imr` contract and survive
 save/reopen. Older definitions without that property retain their behavior.
 Computed diagnostics and inspection results are never saved in the project.
-Switching to another chart type removes I–MR-only settings.
+Switching to another chart type retains compatible shared settings and visibly
+removes I–MR-only specifications and unsupported rules before applying.
 
 Rule reference: [NIST/SEMATECH variables control charts and WECO rules](https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc32.htm).
 Nelson test numbering follows Lloyd S. Nelson, *The Shewhart Control Chart—Tests

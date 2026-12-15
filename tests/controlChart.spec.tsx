@@ -1,6 +1,75 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { ControlChartHarness } from "./ControlChartHarness";
 
+test("Xbar rules are opt-in and chart changes explain restricted eligibility", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness mode="edit" chartType="xbarR" />);
+  const preset = component.getByRole("combobox", { name: "Signal rules", exact: true });
+  await expect(preset).toHaveValue("basic");
+  await preset.selectOption("westernElectric");
+  await expect(component.getByRole("checkbox", { name: "8 points on one side", exact: true })).toBeChecked();
+  await expect(component.getByRole("checkbox", { name: "9 points on one side", exact: true })).not.toBeChecked();
+  await preset.selectOption("nelson");
+  await expect(component.getByRole("checkbox", { name: "9 points on one side", exact: true })).toBeChecked();
+  await expect(component.getByText(/Range and S panels/)).toBeVisible();
+  await component.getByRole("combobox", { name: "Chart type", exact: true }).selectOption("p");
+  await expect(component.getByRole("status").filter({ hasText: /Unsupported rules/ })).toBeVisible();
+  await expect(component.getByRole("checkbox", { name: "9 points on one side", exact: true })).toBeDisabled();
+  await expect(component.getByRole("checkbox", { name: "6 points increasing or decreasing", exact: true })).toBeChecked();
+  await preset.selectOption("westernElectric");
+  await expect(preset).toHaveValue("westernElectric");
+  await expect(component.getByRole("checkbox", { name: "6 points increasing or decreasing", exact: true })).not.toBeChecked();
+  await preset.selectOption("nelson");
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  const definition = JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(definition.spc.rules).toEqual(["beyond3", "trend6", "alternating14"]);
+  expect(definition).not.toHaveProperty("imr");
+});
+
+test("Xbar signal episodes inspect bounded subgroup pages and retain collapsed methods", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness chartType="xbarS" subgroupRows={30} />);
+  await expect(component.getByRole("button", { name: "Engineering context", exact: true })).toBeVisible();
+  await expect(component.getByRole("columnheader", { name: "Signals detected", exact: true })).toBeVisible();
+  await component.getByRole("button", { name: /X-bar.*1 point beyond 3σ/ }).click();
+  await component.getByRole("combobox", { name: /Inspect observation/ }).selectOption("3");
+  await expect(component.getByText("Source rows 1–25 of 30 · plotted label: Batch 4", { exact: true })).toBeVisible();
+  await component.getByRole("button", { name: "Next source rows", exact: true }).click();
+  await expect(component.getByText("Source rows 26–30 of 30 · plotted label: Batch 4", { exact: true })).toBeVisible();
+  await expect(component.getByRole("button", { name: "Previous source rows", exact: true })).toBeEnabled();
+  await expect(component.getByRole("button", { name: "Next source rows", exact: true })).toBeDisabled();
+  await expect(component.getByRole("button", { name: "Method and assumptions", exact: true })).toHaveAttribute("aria-expanded", "false");
+});
+
+test("Xbar delayed subgroup metadata is hidden after generation changes", async ({ mount, page }) => {
+  const component = await mount(<ControlChartHarness chartType="xbarS" subgroupRows={30} inspectionDelay={800} />);
+  await component.getByRole("button", { name: /X-bar.*1 point beyond 3σ/ }).click();
+  await component.getByRole("combobox", { name: /Inspect observation/ }).selectOption("3");
+  await component.update(<ControlChartHarness chartType="xbarS" subgroupRows={30} inspectionDelay={800} generation={1} />);
+  await page.waitForTimeout(1000);
+  await expect(component.getByText("lot-from-source", { exact: true })).not.toBeVisible();
+});
+
+for (const chartType of ["p", "np", "c", "u", "run", "ewma", "cusum"] as const) {
+  test(`${chartType} shares the signal summary without inventing normal-zone controls`, async ({ mount }) => {
+    const component = await mount(<ControlChartHarness chartType={chartType} />);
+    await expect(component.getByRole("button", { name: "Engineering context", exact: true })).toBeVisible();
+    await expect(component.getByRole("columnheader", { name: "Signals detected", exact: true })).toBeVisible();
+    await expect(component.getByRole("button", { name: "Method and assumptions", exact: true })).toHaveAttribute("aria-expanded", "false");
+    if (chartType === "ewma" || chartType === "cusum") {
+      await component.getByRole("button", { name: new RegExp("Point beyond chart limits") }).first().click();
+      await expect(component.getByRole("combobox", { name: /Inspect observation/ }).first()).toBeVisible();
+    }
+  });
+}
+
+test("Xbar localized narrow dark results keep charts and grouped evidence inside the page", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 900 });
+  const component = await mount(<ControlChartHarness chartType="xbarR" locale="zh-CN" dark />);
+  await expect(component.locator("canvas")).toHaveCount(2);
+  await expect(component.getByRole("button", { name: "方法与假设", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await component.getByRole("button", { name: /均值.*3σ/ }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("method notes start collapsed after results without hiding baseline warnings",async({mount})=>{
   const component=await mount(<ControlChartHarness />);
   const methods=component.getByRole("button",{name:"Method and assumptions",exact:true});

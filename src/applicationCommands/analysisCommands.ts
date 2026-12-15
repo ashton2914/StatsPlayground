@@ -671,7 +671,7 @@ export const analysisCreateAdapters = {
   controlChart: {
     async create(input, context) {
       if (input.draft.definition && !isValidImrSettings(input.draft.definition))
-        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.imr.invalid"));
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.spc.invalid"));
       if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
         throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
       return createControlChartDocument(context.analysisId, context.name,
@@ -800,7 +800,7 @@ export const analysisUpdateValidators = {
   controlChart: {
     buildNext(current, input, updatedAt) {
       if (input.draft.definition && !isValidImrSettings(input.draft.definition))
-        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.imr.invalid"));
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.spc.invalid"));
       if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
         throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
       const next = { ...current, definition: clone(input.draft.definition),
@@ -960,17 +960,19 @@ export const analysisCommandSchemas = (() => {
   const paretoPresentation = objectSchema({ required: ["schemaVersion", "layout"],
     properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "pareto-v1" } },
     additionalProperties: false });
+  const controlSettings = nullableSchema(objectSchema({ required: ["rules", "measurement", "units", "source", "lsl", "usl", "metadata", "showNavigator"],
+    properties: { rules: { type: "array", items: enumSchema(SPC_RULES), maxItems: 9 },
+      measurement: { type: "string" }, units: { type: "string" }, source: { type: "string" },
+      lsl: nullableSchema(numberSchema()), usl: nullableSchema(numberSchema()),
+      metadata: { type: "array", items: msaField, maxItems: 6 }, showNavigator: { type: "boolean" } },
+    additionalProperties: false }));
   const controlDefinition = objectSchema({
     required: ["kind", "chartType", "response", "subgroup", "order", "sampleSizeColumn", "sampleSize"],
     properties: { kind: { type: "string", const: "controlChart" }, chartType: enumSchema(CONTROL_CHART_TYPES),
       response: msaField, subgroup: nullableSchema(msaField), order: nullableSchema(msaField),
       sampleSizeColumn: nullableSchema(msaField), sampleSize: numberSchema(),
-      imr: nullableSchema(objectSchema({ required: ["rules", "measurement", "units", "source", "lsl", "usl", "metadata", "showNavigator"],
-        properties: { rules: { type: "array", items: enumSchema(SPC_RULES), maxItems: 9 },
-          measurement: { type: "string" }, units: { type: "string" },
-          source: { type: "string" }, lsl: nullableSchema(numberSchema()), usl: nullableSchema(numberSchema()),
-          metadata: { type: "array", items: msaField, maxItems: 6 }, showNavigator: { type: "boolean" } },
-        additionalProperties: false })),
+      imr: controlSettings,
+      spc: controlSettings,
       memory: nullableSchema({ type: "object", oneOf: [
         objectSchema({ required: ["method", "targetMean", "sigma", "lambda", "limitMultiplier"],
           properties: { method: { type: "string", const: "ewma" }, targetMean: numberSchema(),

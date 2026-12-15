@@ -1,6 +1,6 @@
 use crate::error::AppError;
 use crate::models::control_chart::{
-    ControlChartInspection, ControlChartRequest, ControlChartResponse,
+    ControlChartInspection, ControlChartRequest, ControlChartResponse, ControlChartSelection,
 };
 use crate::services::control_chart_service::ControlChartService;
 use crate::state::AppState;
@@ -21,4 +21,13 @@ pub fn inspect_control_chart_point(
     row_ids: Vec<String>,
 ) -> Result<ControlChartInspection, AppError> {
     ControlChartService::new(&state).inspect(request, row_ids)
+}
+
+#[tauri::command]
+pub fn inspect_control_chart_selection(
+    state: State<'_, AppState>,
+    request: ControlChartRequest,
+    selection: ControlChartSelection,
+) -> Result<ControlChartInspection, AppError> {
+    ControlChartService::new(&state).inspect_selection(request, selection)
 }

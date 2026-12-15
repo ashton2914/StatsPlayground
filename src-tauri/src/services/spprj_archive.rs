@@ -10906,6 +10906,31 @@ mod tests {
             serde_json::from_value(analysis["definition"].clone()).unwrap();
         assert!(serde_json::to_value(legacy).unwrap().get("memory").is_none());
         let mut analyses = vec![analysis.clone()];
+        let mut shared = analysis.clone();
+        shared["id"] = json!("shared-xbar");
+        shared["name"] = json!("Shared X-bar diagnostics");
+        shared["definition"]["chartType"] = json!("xbarR");
+        shared["definition"]["subgroup"] = json!({"name":"Group","type":"nominal"});
+        shared["definition"]["spc"] = json!({
+            "rules":["beyond3","run9","trend6"],"measurement":"Diameter","units":"mm","source":"Synthetic",
+            "lsl":null,"usl":null,"metadata":[{"name":"Lot","type":"nominal"}],"showNavigator":false
+        });
+        validate_analysis_value(&shared, "shared X-bar settings").unwrap();
+        for (key, value) in [("lsl", json!(1)), ("rules", json!(["run9","run9"])),
+            ("rules", json!(["notARule"])), ("result", json!({}))] {
+            let mut bad = shared.clone();
+            bad["definition"]["spc"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid shared settings").is_err());
+        }
+        let mut conflict = analysis.clone();
+        conflict["definition"]["imr"] = shared["definition"]["spc"].clone();
+        conflict["definition"]["spc"] = shared["definition"]["spc"].clone();
+        assert!(validate_analysis_value(&conflict, "conflicting settings").is_err());
+        let mut unsupported = shared.clone();
+        unsupported["definition"]["chartType"] = json!("p");
+        unsupported["definition"]["subgroup"] = Value::Null;
+        assert!(validate_analysis_value(&unsupported, "unsupported attribute rules").is_err());
+        analyses.push(shared);
         let mut enhanced = analysis.clone();
         enhanced["id"] = json!("imr-enhanced");
         enhanced["name"] = json!("I-MR diagnostics");

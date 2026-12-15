@@ -10,6 +10,8 @@ use crate::state::AppState;
 #[path = "control_chart_rules.rs"]
 mod imr_rules;
 use imr_rules::evaluate_imr_rules;
+#[path = "control_chart_diagnostics.rs"]
+mod spc_diagnostics;
 
 fn invalid(message: impl Into<String>) -> AppError {
     AppError::InvalidParam(message.into())
@@ -17,8 +19,16 @@ fn invalid(message: impl Into<String>) -> AppError {
 
 pub(crate) fn validate_definition(d: &ControlChartDefinition) -> Result<(), AppError> {
     use ControlChartType::*;
-    if let Some(s) = &d.imr {
-        if d.chart_type != Imr
+    if d.imr.is_some() && (d.chart_type != Imr || d.spc.is_some()) {
+        return Err(invalid(
+            "Legacy I-MR settings cannot conflict with chart-wide settings",
+        ));
+    }
+    if let Some(s) = d.imr.as_ref().or(d.spc.as_ref()) {
+        if s.rules
+            .iter()
+            .any(|r| !eligible_rules(d.chart_type).contains(r))
+            || (d.chart_type != Imr && (s.lsl.is_some() || s.usl.is_some()))
             || s.rules.iter().collect::<BTreeSet<_>>().len() != s.rules.len()
             || [&s.measurement, &s.units, &s.source]
                 .iter()
@@ -40,8 +50,29 @@ pub(crate) fn validate_definition(d: &ControlChartDefinition) -> Result<(), AppE
             })
         {
             return Err(invalid(
-                "Invalid I-MR rules, context, metadata or specification limits",
+                "Invalid or unsupported chart rules, context, metadata or specification limits",
             ));
+        }
+
+        fn eligible_rules(chart_type: ControlChartType) -> &'static [SpcRule] {
+            use ControlChartType::*;
+            use SpcRule::*;
+            match chart_type {
+                Imr | XbarR | XbarS => &[
+                    Beyond3,
+                    Run9,
+                    Trend6,
+                    Alternating14,
+                    TwoOfThree2,
+                    FourOfFive1,
+                    Within15,
+                    Outside8,
+                    Run8,
+                ],
+                Run => &[Run9, Trend6, Alternating14, Run8],
+                P | Np | C | U => &[Beyond3, Trend6, Alternating14],
+                Ewma | Cusum => &[],
+            }
         }
     }
     let positive = |v: f64| v.is_finite() && v > 0.0;
@@ -158,16 +189,70 @@ impl<'a> ControlChartService<'a> {
         request: ControlChartRequest,
         row_ids: Vec<String>,
     ) -> Result<ControlChartInspection, AppError> {
+        if request.definition.chart_type != ControlChartType::Imr || row_ids.len() > 2 {
+            return Err(invalid("Invalid I-MR inspection request"));
+        }
+        self.inspect_rows(request, row_ids)
+    }
+
+    pub fn inspect_selection(
+        &self,
+        request: ControlChartRequest,
+        selection: ControlChartSelection,
+    ) -> Result<ControlChartInspection, AppError> {
+        validate_definition(&request.definition)?;
+        let (row_ids, total) = {
+            let db = self
+                .state
+                .db
+                .lock()
+                .map_err(|e| AppError::Database(e.to_string()))?;
+            if db.get_dataset_generation(&request.dataset_id)? != request.generation {
+                return Err(invalid("Stale dataset generation"));
+            }
+            let data = read_rows(&db, &request)?;
+            let output = compute(&request, &data)?;
+            let point = output
+                .charts
+                .iter()
+                .find(|c| c.code == selection.code)
+                .and_then(|c| c.points.get(selection.index))
+                .ok_or_else(|| invalid("Selected chart point is unavailable"))?;
+            if selection.offset >= point.row_ids.len() {
+                return Err(invalid("Selected source-row page is unavailable"));
+            }
+            (
+                point
+                    .row_ids
+                    .iter()
+                    .skip(selection.offset)
+                    .take(25)
+                    .cloned()
+                    .collect(),
+                point.row_ids.len(),
+            )
+        };
+        let mut output = self.inspect_rows(request, row_ids)?;
+        output.selection = Some(selection);
+        output.total_rows = Some(total);
+        Ok(output)
+    }
+
+    fn inspect_rows(
+        &self,
+        request: ControlChartRequest,
+        row_ids: Vec<String>,
+    ) -> Result<ControlChartInspection, AppError> {
         validate_definition(&request.definition)?;
         if request.analysis_kind != "controlChart"
-            || request.definition.chart_type != ControlChartType::Imr
             || request.analysis_id.trim().is_empty()
+            || request.dataset_id.trim().is_empty()
             || request.config_revision == 0
             || request.request_fingerprint.is_empty()
             || row_ids.is_empty()
-            || row_ids.len() > 2
+            || row_ids.len() > 25
         {
-            return Err(invalid("Invalid I-MR inspection request"));
+            return Err(invalid("Invalid chart inspection request"));
         }
         let db = self
             .state
@@ -179,8 +264,17 @@ impl<'a> ControlChartService<'a> {
         }
         let descriptors = db.get_table_column_descriptors(&request.dataset_id)?;
         let mut fields = vec![&request.definition.response];
+        fields.extend(request.definition.subgroup.iter());
         fields.extend(request.definition.order.iter());
-        fields.extend(request.definition.imr.iter().flat_map(|s| &s.metadata));
+        fields.extend(
+            request
+                .definition
+                .imr
+                .as_ref()
+                .or(request.definition.spc.as_ref())
+                .into_iter()
+                .flat_map(|s| &s.metadata),
+        );
         let mut seen = BTreeSet::new();
         fields.retain(|f| seen.insert(&f.name));
         for f in &fields {
@@ -229,7 +323,12 @@ impl<'a> ControlChartService<'a> {
             }
             rows.push(ControlChartInspectionRow { row_id, values });
         }
-        Ok(ControlChartInspection { request, rows })
+        Ok(ControlChartInspection {
+            request,
+            rows,
+            selection: None,
+            total_rows: None,
+        })
     }
 }
 
@@ -248,7 +347,13 @@ fn read_rows(
     let d = &request.definition;
     let columns = db.get_user_columns(&request.dataset_id)?;
     let descriptors = db.get_table_column_descriptors(&request.dataset_id)?;
-    for f in d.imr.iter().flat_map(|s| &s.metadata) {
+    for f in d
+        .imr
+        .as_ref()
+        .or(d.spc.as_ref())
+        .into_iter()
+        .flat_map(|s| &s.metadata)
+    {
         if !descriptors
             .iter()
             .any(|c| c.name == f.name && f.column_id.as_ref().is_none_or(|id| id == &c.column_id))
@@ -349,6 +454,12 @@ fn read_rows(
 }
 
 fn mean(values: &[f64]) -> f64 {
+    if let Some(&first) = values
+        .first()
+        .filter(|first| values.iter().all(|v| v == *first))
+    {
+        return first;
+    }
     values.iter().sum::<f64>() / values.len() as f64
 }
 
@@ -424,7 +535,14 @@ pub(crate) fn compute(
             } else {
                 sorted[n / 2]
             };
-            warnings.push("runMedianOnly".into());
+            warnings.push(
+                if d.spc.as_ref().is_some_and(|s| !s.rules.is_empty()) {
+                    "runPatterns"
+                } else {
+                    "runMedianOnly"
+                }
+                .into(),
+            );
             vec![series(
                 "run",
                 rows.iter()
@@ -662,15 +780,11 @@ pub(crate) fn compute(
     }) {
         warnings.push("zeroVariation".into());
     }
+    let spc = spc_diagnostics::diagnostics(d, &charts, rows);
     let imr = if d.chart_type == ControlChartType::Imr {
         let average_mr = charts[1].points[0].center;
         let sigma = average_mr / 1.128;
-        let rules = d
-            .imr
-            .as_ref()
-            .map(|s| s.rules.as_slice())
-            .unwrap_or(&[SpcRule::Beyond3]);
-        let hits = evaluate_imr_rules(&values, charts[0].points[0].center, sigma, rules);
+        let hits = spc[0].hits.clone();
         Some(ImrDiagnostics {
             mean: charts[0].points[0].center,
             average_mr,
@@ -680,7 +794,7 @@ pub(crate) fn compute(
             specification_exceedances: values
                 .iter()
                 .filter(|&&v| {
-                    d.imr.as_ref().is_some_and(|s| {
+                    d.imr.as_ref().or(d.spc.as_ref()).is_some_and(|s| {
                         s.lsl.is_some_and(|lo| v < lo) || s.usl.is_some_and(|hi| v > hi)
                     })
                 })
@@ -702,6 +816,7 @@ pub(crate) fn compute(
         charts,
         warnings,
         imr,
+        spc,
     })
 }
 

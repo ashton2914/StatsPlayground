@@ -165,6 +165,30 @@
     "readOnly": "Dự án này chỉ đọc."
   },
   "controlChart": {
+    "spc": {
+      "settings": "Thiết lập kỹ thuật biểu đồ",
+      "invalid": "Kiểm tra quy tắc phù hợp, tối đa sáu cột siêu dữ liệu không trùng, độ dài mô tả và giới hạn kỹ thuật.",
+      "adjusted": "Đã bỏ quy tắc và giới hạn kỹ thuật đơn trị không phù hợp với biểu đồ đã chọn. Hãy xem lại trước khi áp dụng.",
+      "dispersionPolicy": "Kiểm định Nelson và Western Electric áp dụng cho X-bar. Biểu đồ khoảng biến thiên và S chỉ kiểm tra giới hạn kiểm soát riêng.",
+      "attributePolicy": "Biểu đồ thuộc tính có kiểm tra giới hạn và kiểm định xu hướng/luân phiên trên giá trị chuẩn hóa theo phương sai. Không có kiểm định cùng phía hoặc vùng chuẩn cho dữ liệu lệch/rời rạc.",
+      "runPolicy": "Biểu đồ chuỗi dùng trung vị để kiểm tra cùng phía, xu hướng và luân phiên; không dùng vùng sigma hoặc giới hạn kiểm soát.",
+      "memoryPolicy": "EWMA và CUSUM sử dụng giới hạn giám sát riêng. Không áp dụng bộ quy tắc Shewhart thông thường.",
+      "individualPolicy": "Kiểm định bổ sung áp dụng cho biểu đồ đơn trị; khoảng trượt dùng giới hạn kiểm soát riêng.",
+      "methodDefault": "Mặc định phương pháp (không kiểm định bổ sung)",
+      "subset": "{{preset}} — {{count}} kiểm định phù hợp",
+      "sigma": "Sai số chuẩn của biểu đồ",
+      "signalCount": "Tín hiệu phát hiện",
+      "hits": "Cửa sổ quy tắc",
+      "limitSignal": "Điểm ngoài giới hạn biểu đồ",
+      "subgroup": "Thứ tự nhóm con",
+      "varying": "Thay đổi theo điểm; xem dữ liệu biểu đồ",
+      "inspectionPage": "Dòng nguồn {{start}}–{{end}} / {{total}} · nhãn biểu đồ: {{label}}",
+      "nextRows": "Dòng nguồn tiếp theo",
+      "previousRows": "Dòng nguồn trước",
+      "attributeRuleQualification": "Kiểm định mẫu thuộc tính dùng giá trị chuẩn hóa theo phương sai mô hình; phân phối lệch/rời rạc có thể thay đổi tỷ lệ báo động giả. Hãy kiểm tra giả định nhị thức/Poisson.",
+      "supplementaryUnavailable": "Không thể kiểm định bổ sung vì biến thiên ước lượng bằng không hoặc không biểu diễn được bằng số.",
+      "seriesPolicy": "Tín hiệu được tính riêng cho từng biểu đồ; cửa sổ bổ sung đánh dấu điểm cuối. Cửa sổ chồng lấp không độc lập; không có tín hiệu không chứng minh quá trình ổn định."
+    },
     "imr": {
       "phaseI":"Ước lượng giai đoạn I dùng dữ liệu hiện tại. Xem các quy tắc đơn trị đã chọn và tín hiệu MR vượt giới hạn riêng; giới hạn kiểm soát không phải giới hạn kỹ thuật.",
       "flagged":"Tín hiệu SPC",

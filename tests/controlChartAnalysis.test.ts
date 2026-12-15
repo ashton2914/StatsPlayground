@@ -10,8 +10,8 @@ import { controlChartOption } from "@/components/analysis/renderers/controlChart
 import type { AnalysisDocument } from "@/types/analysis";
 import { CONTROL_CHART_TYPES, createControlChartDefinition, type ControlChartDefinition, type ControlChartRequest, type ControlChartResponse } from "@/types/controlChart";
 import type { DatasetMeta } from "@/types/data";
-import { createImrSettings, isValidImrSettings, SPC_PRESETS } from "@/types/controlChart";
-import { formatControlChartNumber, createImrEvidence, groupImrRuleEvidence } from "@/components/analysis/renderers/controlChartDisplay";
+import { createImrSettings, isValidImrSettings, SPC_PRESETS, eligibleSpcRules, spcPresets, withControlChartType } from "@/types/controlChart";
+import { formatControlChartNumber, createImrEvidence, createControlChartEvidence, groupImrRuleEvidence } from "@/components/analysis/renderers/controlChartDisplay";
 
 const episodeHits = [
   { rule: "run9", start: 9, end: 17 },
@@ -46,6 +46,23 @@ assert.deepEqual(groupImrRuleEvidence(episodeHits), [
 assert.deepEqual(episodeHits, originalEpisodeHits, "presentation grouping must not reorder or mutate raw AI evidence");
 
 const settings = createImrSettings();
+assert.deepEqual(spcPresets("xbarR").nelson, SPC_PRESETS.nelson);
+assert.deepEqual(spcPresets("xbarS").westernElectric, SPC_PRESETS.westernElectric);
+assert.deepEqual(eligibleSpcRules("p"), ["beyond3", "trend6", "alternating14"]);
+assert.deepEqual(eligibleSpcRules("cusum"), []);
+assert.deepEqual(spcPresets("run").westernElectric, ["run8"]);
+const sharedXbar = { ...createControlChartDefinition({ name: "Measurement", type: "continuous" }, "xbarR"),
+  spc: { ...settings, rules: SPC_PRESETS.nelson, units: "mm" } };
+assert.equal(isValidImrSettings(sharedXbar), true);
+assert.equal(isValidImrSettings({ ...sharedXbar, imr: settings }), false, "conflicting settings must be rejected");
+assert.equal(isValidImrSettings({ ...sharedXbar, chartType: "p" }), false, "unsupported rules must not be silently accepted");
+assert.equal(isValidImrSettings({ ...sharedXbar, spc: { ...sharedXbar.spc, lsl: 0 } }), false,
+  "individual specifications must not be reinterpreted as subgroup-mean specifications");
+const switched = withControlChartType(sharedXbar, "p");
+assert.deepEqual(switched.spc?.rules, ["beyond3", "trend6", "alternating14"]);
+assert.equal(switched.spc?.units, "mm");
+assert.deepEqual(toControlChartEditor(JSON.parse(JSON.stringify(createControlChartDocument("shared", "Shared",
+  { sourceDatasetId: "fixture", definition: sharedXbar }, "now")))).definition, sharedXbar);
 assert.deepEqual(settings.rules, ["beyond3"]);
 assert.equal(isValidImrSettings({ ...definitionForSettings(), imr: settings }), true);
 function definitionForSettings() { return createControlChartDefinition({ name: "Measurement", type: "continuous" }); }
@@ -101,6 +118,31 @@ assert.equal(evidence.context.units, null);
 assert.equal(evidence.summary.sigma, 1 / 1.128);
 assert.equal("charts" in evidence, false);
 assert.equal("sourcePath" in evidence, false);
+const sharedEvidence = createControlChartEvidence({ ...response(req), chartType: "xbarR", spc: [
+  { code: "xbar", sigma: 0.1, flaggedPoints: 1, rules: ["run9"], warnings: [],
+    hits: Array.from({ length: 40 }, () => ({ rule: "run9" as const, start: 0, end: 8 })) },
+] }, sharedXbar);
+assert.equal(sharedEvidence.chartType, "xbarR");
+assert.equal(sharedEvidence.series[0].ruleHitCount, 40);
+assert.equal(sharedEvidence.series[0].hits.length, 30);
+assert.equal(sharedEvidence.series[0].truncated, true);
+assert.equal(sharedEvidence.context.units, "mm");
+assert.equal("rowIds" in sharedEvidence.series[0].hits[0], false, "evidence must not expand an unbounded subgroup");
+const largeLabelResponse: ControlChartResponse = {
+  ...response(req), chartType: "xbarR",
+  charts: [{ code: "xbar", points: Array.from({ length: 20 }, () => ({
+    ...response(req).charts[0].points[0], label: "測".repeat(1024 * 1024),
+  })) }],
+  spc: [{ code: "xbar", sigma: 0.1, flaggedPoints: 20, rules: ["beyond3"], warnings: [],
+    hits: Array.from({ length: 30 }, (_, end) => ({ rule: "beyond3", start: end % 20, end: end % 20 })) }],
+};
+const textBoundedEvidence = createControlChartEvidence(largeLabelResponse, sharedXbar);
+assert.equal(textBoundedEvidence.textTruncated, true, "large labels must declare text truncation");
+assert.ok(new TextEncoder().encode(JSON.stringify(textBoundedEvidence, null, 2)).length <= 64 * 1024);
+assert.deepEqual(textBoundedEvidence.identity, sharedEvidence.identity, "never truncate the stale-fence identity");
+assert.throws(() => createControlChartEvidence({
+  ...largeLabelResponse, requestFingerprint: "x".repeat(128 * 1024),
+}, sharedXbar), /evidence.*64 KiB/i, "oversize exact identities must fail explicitly, not be copied partially");
 for (const key of ["analysisKind","analysisId","datasetId","generation","configRevision","requestFingerprint","chartType"] as const) {
   const bad={...response(req),[key]:typeof response(req)[key]==="number"?999:"wrong"};
   assert.equal(analysisExecutors.controlChart.responseMatches(bad as ControlChartResponse,req),false,key);
@@ -188,7 +230,7 @@ function scenario() {
 }
 const ui=scenario(),mcp=scenario();
 const enhancedDefinition = {...definition,imr:{...settings,rules:SPC_PRESETS.nelson,units:"mm",lsl:0,usl:10}};
-for (const definition of [ewma,cusum,enhancedDefinition]) {
+for (const definition of [ewma,cusum,enhancedDefinition,sharedXbar]) {
   const direct=scenario(),remote=scenario();
   for (const command of [
     {type:"analysis.create",input:{analysisKind:"controlChart",sourceDatasetId:dataset.id,draft:{definition}}},

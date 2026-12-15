@@ -6,7 +6,7 @@ import { Button, Checkbox, Field, NumberField, Select, TextField } from "@/compo
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
-import { CONTROL_CHART_TYPES, SPC_RULES, SPC_PRESETS, createImrSettings, createControlChartDefinition, isValidControlChartMemory, isValidImrSettings, withControlChartType, type ImrSettings, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
+import { CONTROL_CHART_TYPES, SPC_RULES, SPC_PRESETS, controlChartSettings, eligibleSpcRules, spcPresets, createImrSettings, createControlChartDefinition, isValidControlChartMemory, isValidImrSettings, withControlChartType, type ImrSettings, type SpcRule, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
 import "./controlChart.css";
 
 export function ControlChartDialog({ dataset, defaultName, initialValue, initialChartType = "imr", onCancel, onSubmit }: {
@@ -21,6 +21,8 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
   const [name, setName] = useState(defaultName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adjusted, setAdjusted] = useState(false);
+  const [preferredPreset, setPreferredPreset] = useState<keyof typeof SPC_PRESETS | null>(null);
   useEffect(() => {
     let active = true;
     void Promise.all([dataService.getColumns(dataset.id), dataService.getColumnDisplayProps(dataset.id)]).then(([columns, props]) => {
@@ -46,8 +48,20 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
   const grouped = definition && ["xbarR", "xbarS"].includes(definition.chartType);
   const denominator = definition && ["p", "np", "u"].includes(definition.chartType);
   const memory = definition?.memory;
-  const imr = definition?.imr ?? createImrSettings();
-  const updateImr = (patch: Partial<ImrSettings>) => setDefinition((d) => d && ({ ...d, imr: { ...(d.imr ?? createImrSettings()), ...patch } }));
+  const chartType = definition?.chartType ?? "imr";
+  const eligible = eligibleSpcRules(chartType);
+  const presets = spcPresets(chartType);
+  const imr = definition && controlChartSettings(definition) || { ...createImrSettings(), rules: presets.basic };
+  const matchesPreset = (rules: readonly SpcRule[]) => rules.length === imr.rules.length && rules.every((r) => imr.rules.includes(r));
+  const selectedPreset = preferredPreset && matchesPreset(presets[preferredPreset]) ? preferredPreset
+    : Object.entries(presets).find(([, rules]) => matchesPreset(rules))?.[0] ?? "custom";
+  const updateImr = (patch: Partial<ImrSettings>) => setDefinition((d) => {
+    if (!d) return d;
+    const { imr: _legacy, spc: _shared, ...base } = d;
+    return { ...base, [d.chartType === "imr" ? "imr" : "spc"]: {
+      ...(controlChartSettings(d) ?? { ...createImrSettings(), rules: spcPresets(d.chartType).basic }), ...patch,
+    } };
+  });
   const chooseRole = (key: "response" | "subgroup" | "order" | "sampleSizeColumn", required = false) => (
     <Select key={key} label={t(`controlChart.${key}`)} value={definition?.[key]?.name ?? ""} required={required}
       onChange={(e) => {
@@ -75,7 +89,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
         e.preventDefault();
         if (!definition || busy) return;
         if (!isValidControlChartMemory(definition)) { setError(t("controlChart.invalidMemory")); return; }
-        if (!isValidImrSettings(definition)) { setError(t("controlChart.imr.invalid")); return; }
+        if (!isValidImrSettings(definition)) { setError(t("controlChart.spc.invalid")); return; }
         setBusy(true); setError(null);
         try { await onSubmit(name.trim(), { sourceDatasetId: dataset.id, definition }); }
         catch (e) { setError(String(e)); setBusy(false); }
@@ -86,6 +100,10 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
         {definition && <fieldset disabled={busy} className="sp-control-chart-fields">
           <Select label={t("controlChart.chartType")} value={definition.chartType} onChange={(e) => {
             const chartType = e.target.value as ControlChartType;
+            setPreferredPreset(null);
+            const previous = controlChartSettings(definition);
+            setAdjusted(!!previous && (previous.rules.some((r) => !eligibleSpcRules(chartType).includes(r))
+              || chartType !== "imr" && (previous.lsl !== null || previous.usl !== null)));
             setDefinition(withControlChartType(definition, chartType));
           }}>{CONTROL_CHART_TYPES.map((type) => <option key={type} value={type}>{t(`controlChart.types.${type}`)}</option>)}</Select>
           <div className="sp-control-chart-grid">
@@ -113,15 +131,26 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
               </>}
             </>}
           </div>
-          {definition.chartType === "imr" && <>
-            <h3>{t("controlChart.imr.settings")}</h3>
+          <>
+            <h3>{t(definition.chartType === "imr" ? "controlChart.imr.settings" : "controlChart.spc.settings")}</h3>
+            {adjusted && <p role="status">{t("controlChart.spc.adjusted")}</p>}
+            <p>{t(`controlChart.spc.${grouped ? "dispersionPolicy" : ["p", "np", "c", "u"].includes(chartType) ? "attributePolicy" : chartType === "run" ? "runPolicy" : memory ? "memoryPolicy" : "individualPolicy"}`)}</p>
             <Select label={t("controlChart.imr.preset")}
-              value={Object.entries(SPC_PRESETS).find(([, rules]) => rules.length === imr.rules.length && rules.every((r) => imr.rules.includes(r)))?.[0] ?? "custom"}
-              onChange={(e) => { const preset = SPC_PRESETS[e.target.value as keyof typeof SPC_PRESETS]; if (preset) updateImr({ rules: [...preset] }); }}>
-              {Object.keys(SPC_PRESETS).map((p) => <option key={p} value={p}>{t(`controlChart.imr.presets.${p}`)}</option>)}
+              disabled={!eligible.length}
+              value={selectedPreset}
+              onChange={(e) => {
+                const key = e.target.value as keyof typeof SPC_PRESETS;
+                const preset = presets[key];
+                if (preset) { setPreferredPreset(key); updateImr({ rules: [...preset] }); }
+              }}>
+              {(Object.keys(presets) as (keyof typeof SPC_PRESETS)[]).map((p) => <option key={p} value={p}>
+                {p === "basic" && !presets.basic.length ? t("controlChart.spc.methodDefault")
+                  : presets[p].length !== SPC_PRESETS[p].length ? t("controlChart.spc.subset", { preset: t(`controlChart.imr.presets.${p}`), count: presets[p].length })
+                  : t(`controlChart.imr.presets.${p}`)}
+              </option>)}
               <option value="custom">{t("controlChart.imr.presets.custom")}</option>
             </Select>
-            <div className="sp-control-chart-grid">{SPC_RULES.map((rule) => <Checkbox key={rule} checked={imr.rules.includes(rule)}
+            <div className="sp-control-chart-grid">{SPC_RULES.map((rule) => <Checkbox key={rule} checked={imr.rules.includes(rule)} disabled={!eligible.includes(rule)}
               onChange={(e) => updateImr({ rules: e.target.checked ? [...imr.rules, rule] : imr.rules.filter((r) => r !== rule) })}>
               {t(`controlChart.imr.rules.${rule}`)}
             </Checkbox>)}</div>
@@ -131,10 +160,10 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
                 <TextField value={imr[key]} maxLength={256} placeholder={key === "measurement" ? definition.response.name : undefined}
                   onChange={(e) => updateImr({ [key]: e.target.value })} />
               </Field>)}
-              {(["lsl", "usl"] as const).map((key) => <NumberField key={key} label={t(`controlChart.imr.${key}`)} value={imr[key] ?? ""} step="any"
+              {definition.chartType === "imr" && (["lsl", "usl"] as const).map((key) => <NumberField key={key} label={t(`controlChart.imr.${key}`)} value={imr[key] ?? ""} step="any"
                 onValueChange={(v) => updateImr({ [key]: v ?? null })} />)}
             </div>
-            <p>{t("controlChart.imr.specPolicy")}</p>
+            {definition.chartType === "imr" && <p>{t("controlChart.imr.specPolicy")}</p>}
             <h3>{t("controlChart.imr.metadata")}</h3>
             <div className="sp-control-chart-grid">{fields.map((field) => <Checkbox key={field.name}
               checked={imr.metadata.some((f) => f.name === field.name)}
@@ -143,8 +172,8 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
               {field.name}
             </Checkbox>)}</div>
             <Checkbox checked={imr.showNavigator} onChange={(e) => updateImr({ showNavigator: e.target.checked })}>{t("controlChart.imr.navigator")}</Checkbox>
-            {!isValidImrSettings(definition) && <p role="alert">{t("controlChart.imr.invalid")}</p>}
-          </>}
+            {!isValidImrSettings(definition) && <p role="alert">{t("controlChart.spc.invalid")}</p>}
+          </>
           {memory && <p>{t(`controlChart.hints.${memory.method}`)}</p>}
           <p>{t(`controlChart.hints.${grouped ? "subgroups" : definition.chartType === "np" ? "np" : definition.chartType === "p" ? "p" : definition.chartType === "u" ? "u" : definition.chartType === "c" ? "c" : "ordered"}`)}</p>
         </fieldset>}

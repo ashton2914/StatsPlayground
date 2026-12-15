@@ -61,6 +61,8 @@ pub struct ControlChartDefinition {
     pub memory: Option<MemoryChartSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub imr: Option<ImrSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spc: Option<ImrSettings>,
 }
 
 #[derive(
@@ -92,12 +94,23 @@ pub struct ImrSettings {
     pub show_navigator: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImrRuleHit {
     pub rule: SpcRule,
     pub start: usize,
     pub end: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpcDiagnostics {
+    pub code: String,
+    pub rules: Vec<SpcRule>,
+    pub hits: Vec<ImrRuleHit>,
+    pub flagged_points: usize,
+    pub sigma: Option<f64>,
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -117,6 +130,17 @@ pub struct ImrDiagnostics {
 pub struct ControlChartInspection {
     pub request: ControlChartRequest,
     pub rows: Vec<ControlChartInspectionRow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selection: Option<ControlChartSelection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_rows: Option<usize>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartSelection {
+    pub code: String,
+    pub index: usize,
+    pub offset: usize,
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -178,4 +202,5 @@ pub struct ControlChartResponse {
     pub warnings: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imr: Option<ImrDiagnostics>,
+    pub spc: Vec<SpcDiagnostics>,
 }

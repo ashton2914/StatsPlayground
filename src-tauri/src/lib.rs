@@ -164,6 +164,7 @@ pub fn run() {
             commands::msa_commands::cancel_msa_emp_shift,
             commands::control_chart_commands::run_control_chart,
             commands::control_chart_commands::inspect_control_chart_point,
+            commands::control_chart_commands::inspect_control_chart_selection,
             commands::pareto_commands::run_pareto,
             commands::oc_curve_commands::run_oc_curve,
             commands::process_screening_commands::run_process_screening,

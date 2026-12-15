@@ -165,6 +165,30 @@
     "readOnly": "This project is read-only."
   },
   "controlChart": {
+    "spc": {
+      "settings": "Chart engineering settings",
+      "invalid": "Check eligible rules, unique metadata (at most six columns), context length and valid specifications.",
+      "adjusted": "Unsupported rules and individual specification limits were removed for the selected chart. Review before applying.",
+      "dispersionPolicy": "Nelson and Western Electric tests apply to X-bar. Range and S panels use their own control-limit checks only.",
+      "attributePolicy": "Attribute charts offer limit checks and qualified trend/alternation tests on variance-standardized values. Same-side and normal-zone tests are unavailable for skewed or discrete data.",
+      "runPolicy": "Run charts use median-based runs, trends and alternation. Sigma-zone tests and control limits do not apply.",
+      "memoryPolicy": "EWMA and CUSUM use their own monitoring limits. Ordinary Shewhart rule presets do not apply to these memory statistics.",
+      "individualPolicy": "Supplementary tests apply to Individuals; Moving Range uses its own control-limit checks.",
+      "methodDefault": "Method defaults (no supplementary tests)",
+      "subset": "{{preset}} — {{count}} applicable tests",
+      "sigma": "Chart standard error",
+      "signalCount": "Signals detected",
+      "hits": "Rule windows",
+      "limitSignal": "Point beyond chart limits",
+      "subgroup": "Subgroup order",
+      "varying": "Varies by point; inspect chart data",
+      "inspectionPage": "Source rows {{start}}–{{end}} of {{total}} · plotted label: {{label}}",
+      "nextRows": "Next source rows",
+      "previousRows": "Previous source rows",
+      "attributeRuleQualification": "Attribute pattern tests use model-variance standardized values; discrete/skewed distributions can change false-alarm rates. Review the binomial/Poisson assumptions.",
+      "supplementaryUnavailable": "Supplementary tests are unavailable because estimated variation is zero or numerically unrepresentable.",
+      "seriesPolicy": "Signals are chart-specific: supplementary windows mark their endpoint. Overlapping windows are not independent events; no detected signals is not proof of stability."
+    },
     "imr": {
       "phaseI":"Phase I estimates use the current data. Review the selected Individuals rules and the separate MR beyond-limit signals; control limits are not specification limits.",
       "flagged":"SPC signals",

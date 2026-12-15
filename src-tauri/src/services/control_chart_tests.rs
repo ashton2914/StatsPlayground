@@ -1,6 +1,25 @@
 use super::*;
 
 #[test]
+fn control_chart_constant_decimals_do_not_create_rounding_signals() {
+    for chart_type in [
+        ControlChartType::Imr,
+        ControlChartType::XbarR,
+        ControlChartType::XbarS,
+    ] {
+        let output = compute(&request(chart_type), &rows(&[0.1; 20])).unwrap();
+        for chart in &output.charts {
+            assert!(
+                chart.points.iter().all(|p| !p.beyond_limits),
+                "{chart_type:?}"
+            );
+        }
+        assert!(output.spc.iter().all(|d| d.hits.is_empty()));
+        assert!(output.spc.iter().all(|d| d.flagged_points == 0));
+    }
+}
+
+#[test]
 fn control_chart_imr_rule_windows_boundaries_and_ties() {
     use SpcRule::*;
     let hits = |values: &[f64], rule| evaluate_imr_rules(values, 0.0, 1.0, &[rule]);
@@ -63,6 +82,150 @@ fn control_chart_imr_summary_specs_are_not_signals_and_settings_validate() {
     assert!(validate_definition(&req.definition).is_err());
 }
 
+#[test]
+fn control_chart_shared_xbar_and_run_diagnostics() {
+    for chart_type in [ControlChartType::XbarR, ControlChartType::XbarS] {
+        let mut req = request(chart_type);
+        req.definition.spc = Some(ImrSettings {
+            rules: vec![SpcRule::Run9, SpcRule::Trend6],
+            ..Default::default()
+        });
+        validate_definition(&req.definition).unwrap();
+        let values = (0..20)
+            .flat_map(|i| [i as f64 - 0.1, i as f64 + 0.1])
+            .collect::<Vec<_>>();
+        let out = compute(&req, &rows(&values)).unwrap();
+        assert_eq!(out.spc.len(), 2);
+        assert_eq!(out.spc[0].code, "xbar");
+        assert_eq!(
+            out.spc[0]
+                .hits
+                .iter()
+                .filter(|h| h.rule == SpcRule::Trend6)
+                .count(),
+            15
+        );
+        assert_eq!(
+            out.spc[0]
+                .hits
+                .iter()
+                .filter(|h| h.rule == SpcRule::Run9)
+                .count(),
+            4
+        );
+        assert_eq!(out.spc[0].flagged_points, 15);
+        assert_eq!(out.spc[1].rules, [SpcRule::Beyond3]);
+        assert!(out.spc[1].hits.iter().all(|h| h.rule == SpcRule::Beyond3));
+        req.definition.spc.as_mut().unwrap().rules = vec![
+            SpcRule::Beyond3,
+            SpcRule::Run9,
+            SpcRule::Trend6,
+            SpcRule::Alternating14,
+            SpcRule::TwoOfThree2,
+            SpcRule::FourOfFive1,
+            SpcRule::Within15,
+            SpcRule::Outside8,
+        ];
+        let nelson = compute(&req, &rows(&values)).unwrap();
+        assert_eq!(nelson.spc[0].hits.len(), 84);
+        assert_eq!(nelson.spc[0].flagged_points, 20);
+        req.definition.spc.as_mut().unwrap().rules = vec![
+            SpcRule::Beyond3,
+            SpcRule::Run8,
+            SpcRule::TwoOfThree2,
+            SpcRule::FourOfFive1,
+        ];
+        let western = compute(&req, &rows(&values)).unwrap();
+        assert_eq!(western.spc[0].hits.len(), 58);
+        assert_eq!(western.spc[0].flagged_points, 20);
+        let legacy = {
+            req.definition.spc = None;
+            compute(&req, &rows(&values)).unwrap()
+        };
+        assert_eq!(
+            legacy.charts[0].points[0].upper,
+            out.charts[0].points[0].upper
+        );
+        assert!(legacy.spc[0]
+            .hits
+            .iter()
+            .all(|h| h.rule == SpcRule::Beyond3));
+    }
+    let mut req = request(ControlChartType::Run);
+    req.definition.spc = Some(ImrSettings {
+        rules: vec![SpcRule::Trend6],
+        ..Default::default()
+    });
+    let out = compute(&req, &rows(&[1., 2., 3., 4., 5., 6., 7.])).unwrap();
+    assert_eq!(out.spc[0].hits.len(), 2);
+    assert_eq!(out.spc[0].sigma, None);
+    assert!(out.charts[0].points.iter().all(|p| p.lower.is_none()));
+    assert!(out.warnings.contains(&"runPatterns".into()));
+}
+
+#[test]
+fn control_chart_shared_attribute_rules_use_unclipped_variance() {
+    let mut req = request(ControlChartType::U);
+    req.definition.spc = Some(ImrSettings {
+        rules: vec![SpcRule::Trend6],
+        ..Default::default()
+    });
+    let mut data = rows(&[1., 1., 1., 1., 1., 1.]);
+    for (row, size) in data.iter_mut().zip([100., 90., 80., 70., 60., 50.]) {
+        row.size = size;
+    }
+    let out = compute(&req, &data).unwrap();
+    assert_eq!(out.spc[0].hits.len(), 1);
+    assert!(out.spc[0]
+        .warnings
+        .contains(&"attributeRuleQualification".into()));
+    assert!(out.charts[0].points.iter().all(|p| p.lower == Some(0.)));
+    let zero = compute(&req, &rows(&[0.; 20])).unwrap();
+    assert!(zero.spc[0].hits.is_empty());
+    assert!(zero.spc[0]
+        .warnings
+        .contains(&"supplementaryUnavailable".into()));
+    req.definition.spc.as_mut().unwrap().rules = vec![SpcRule::Run9];
+    assert!(validate_definition(&req.definition).is_err());
+}
+
+#[test]
+fn control_chart_shared_legacy_and_memory_eligibility() {
+    for chart_type in [
+        ControlChartType::P,
+        ControlChartType::Np,
+        ControlChartType::C,
+        ControlChartType::U,
+    ] {
+        let req = request(chart_type);
+        let out = compute(&req, &rows(&[1., 2., 3., 1., 2., 8.])).unwrap();
+        assert_eq!(out.spc[0].rules, [SpcRule::Beyond3]);
+        assert_eq!(
+            out.spc[0].flagged_points,
+            out.charts[0]
+                .points
+                .iter()
+                .filter(|p| p.beyond_limits)
+                .count()
+        );
+    }
+    for chart_type in [ControlChartType::Ewma, ControlChartType::Cusum] {
+        let mut req = memory_request(chart_type, 0., 1.);
+        req.definition.spc = Some(ImrSettings::default());
+        validate_definition(&req.definition).unwrap();
+        let out = compute(&req, &rows(&[0., 0., 20.])).unwrap();
+        for (chart, diagnostic) in out.charts.iter().zip(&out.spc) {
+            assert_eq!(
+                diagnostic.flagged_points,
+                chart.points.iter().filter(|p| p.beyond_limits).count()
+            );
+            assert!(diagnostic.hits.iter().all(|h| h.rule == SpcRule::Beyond3));
+        }
+        req.definition.spc.as_mut().unwrap().rules = vec![SpcRule::Beyond3];
+        assert!(validate_definition(&req.definition).is_err());
+    }
+}
+
 fn request(chart_type: ControlChartType) -> ControlChartRequest {
     ControlChartRequest {
         analysis_kind: "controlChart".into(),
@@ -88,6 +251,7 @@ fn request(chart_type: ControlChartType) -> ControlChartRequest {
             sample_size: 10.0,
             memory: None,
             imr: None,
+            spc: None,
         },
     }
 }
@@ -588,6 +752,96 @@ fn control_chart_imr_inspection_is_bounded_and_rejects_stale_bindings() {
     req.definition.imr.as_mut().unwrap().metadata[0].column_id = Some("wrong".into());
     assert!(service.inspect(req.clone(), vec!["1".into()]).is_err());
     assert!(service.run(req).is_err());
+}
+
+#[test]
+fn control_chart_subgroup_inspection_pages_verified_membership() {
+    let state = AppState::new().unwrap();
+    let mut req = request(ControlChartType::XbarS);
+    {
+        let db = state.db.lock().unwrap();
+        db.create_empty_table(
+            &req.dataset_id,
+            "groups",
+            &["y".into(), "group".into(), "lot".into()],
+            &["DOUBLE".into(), "VARCHAR".into(), "VARCHAR".into()],
+        )
+        .unwrap();
+        let table =
+            DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(&req.dataset_id));
+        for id in 1..=60_i64 {
+            db.conn()
+                .execute(
+                    &format!("INSERT INTO {table} (_row_id,y,\"group\",lot) VALUES (?,?,?,?)"),
+                    duckdb::params![
+                        id,
+                        (id % 30) as f64,
+                        if id <= 30 { "A" } else { "B" },
+                        "known lot"
+                    ],
+                )
+                .unwrap();
+        }
+    }
+    let mut lot = field("lot");
+    lot.field_type = "nominal".into();
+    req.definition.spc = Some(ImrSettings {
+        metadata: vec![lot],
+        ..Default::default()
+    });
+    let service = ControlChartService::new(&state);
+    let selection = ControlChartSelection {
+        code: "xbar".into(),
+        index: 1,
+        offset: 0,
+    };
+    let page = service
+        .inspect_selection(req.clone(), selection.clone())
+        .unwrap();
+    assert_eq!(page.total_rows, Some(30));
+    assert_eq!(page.rows.len(), 25);
+    assert_eq!(page.rows[0].row_id, "31");
+    assert_eq!(page.rows[24].row_id, "55");
+    assert_eq!(
+        page.rows[0]
+            .values
+            .iter()
+            .find(|v| v.column == "group")
+            .unwrap()
+            .value
+            .as_deref(),
+        Some("B")
+    );
+    let page = service
+        .inspect_selection(
+            req.clone(),
+            ControlChartSelection {
+                offset: 25,
+                ..selection.clone()
+            },
+        )
+        .unwrap();
+    assert_eq!(page.rows.len(), 5);
+    assert_eq!(page.rows[0].row_id, "56");
+    assert_eq!(page.rows[4].row_id, "60");
+    for bad in [
+        ControlChartSelection {
+            offset: 30,
+            ..selection.clone()
+        },
+        ControlChartSelection {
+            index: 2,
+            ..selection.clone()
+        },
+        ControlChartSelection {
+            code: "individuals".into(),
+            ..selection.clone()
+        },
+    ] {
+        assert!(service.inspect_selection(req.clone(), bad).is_err());
+    }
+    req.generation = 99;
+    assert!(service.inspect_selection(req, selection).is_err());
 }
 
 #[test]

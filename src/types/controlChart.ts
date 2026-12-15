@@ -9,6 +9,27 @@ export const SPC_PRESETS: Record<"basic" | "nelson" | "westernElectric", SpcRule
   nelson: SPC_RULES.slice(0, 8),
   westernElectric: ["beyond3", "twoOfThree2", "fourOfFive1", "run8"],
 };
+const RULES_BY_CHART: Record<ControlChartType, readonly SpcRule[]> = {
+  imr: SPC_RULES, xbarR: SPC_RULES, xbarS: SPC_RULES,
+  run: ["run9", "trend6", "alternating14", "run8"],
+  p: ["beyond3", "trend6", "alternating14"], np: ["beyond3", "trend6", "alternating14"],
+  c: ["beyond3", "trend6", "alternating14"], u: ["beyond3", "trend6", "alternating14"],
+  ewma: [], cusum: [],
+};
+export function eligibleSpcRules(type: ControlChartType): SpcRule[] {
+  return [...RULES_BY_CHART[type]];
+}
+export function spcPresets(type: ControlChartType): typeof SPC_PRESETS {
+  const eligible = eligibleSpcRules(type);
+  return {
+    basic: SPC_PRESETS.basic.filter((r) => eligible.includes(r)),
+    nelson: SPC_PRESETS.nelson.filter((r) => eligible.includes(r)),
+    westernElectric: SPC_PRESETS.westernElectric.filter((r) => eligible.includes(r)),
+  };
+}
+export function controlChartSettings(definition: ControlChartDefinition): ImrSettings | null | undefined {
+  return definition.imr ?? definition.spc;
+}
 export interface ImrSettings {
   rules: SpcRule[]; measurement: string; units: string; source: string;
   lsl: number | null; usl: number | null; metadata: FieldRef[]; showNavigator: boolean;
@@ -17,12 +38,15 @@ export function createImrSettings(): ImrSettings {
   return { rules: [...SPC_PRESETS.basic], measurement: "", units: "", source: "", lsl: null, usl: null, metadata: [], showNavigator: false };
 }
 export function isValidImrSettings(definition: ControlChartDefinition): boolean {
-  const s = definition.imr;
+  if (!CONTROL_CHART_TYPES.includes(definition.chartType)) return false;
+  if (definition.imr != null && (definition.chartType !== "imr" || definition.spc != null)) return false;
+  const s = controlChartSettings(definition);
   if (s == null) return true;
-  if (definition.chartType !== "imr" || typeof s !== "object" || Array.isArray(s)) return false;
+  if (typeof s !== "object" || Array.isArray(s)) return false;
   const keys = Object.keys(createImrSettings());
   return Object.keys(s).length === keys.length && Object.keys(s).every((k) => keys.includes(k))
-    && Array.isArray(s.rules) && s.rules.every((r) => SPC_RULES.includes(r)) && new Set(s.rules).size === s.rules.length
+    && Array.isArray(s.rules) && s.rules.every((r) => eligibleSpcRules(definition.chartType).includes(r)) && new Set(s.rules).size === s.rules.length
+    && (definition.chartType === "imr" || s.lsl === null && s.usl === null)
     && [s.measurement, s.units, s.source].every((v) => typeof v === "string" && Array.from(v).length <= 256)
     && [s.lsl, s.usl].every((v) => v === null || typeof v === "number" && Number.isFinite(v))
     && (s.lsl === null || s.usl === null || s.lsl < s.usl)
@@ -48,6 +72,7 @@ export interface ControlChartDefinition {
   sampleSize: number;
   memory?: MemoryChartSettings | null;
   imr?: ImrSettings | null;
+  spc?: ImrSettings | null;
 }
 export function isValidControlChartMemory(definition: ControlChartDefinition): boolean {
   const { chartType, memory } = definition;
@@ -82,20 +107,31 @@ export interface ImrDiagnostics {
   mean: number; averageMr: number; sigma: number; flaggedPoints: number;
   movingRangeSignals: number; specificationExceedances: number; hits: ImrRuleHit[];
 }
+export interface SpcDiagnostics {
+  code: string; rules: SpcRule[]; hits: ImrRuleHit[]; flaggedPoints: number;
+  sigma: number | null; warnings: string[];
+}
+export interface ControlChartSelection { code: string; index: number; offset: number }
 export interface ControlChartInspection {
   request: ControlChartRequest;
   rows: { rowId: string; values: { column: string; value: string | null; truncated: boolean }[] }[];
+  selection?: ControlChartSelection;
+  totalRows?: number;
 }
 export interface ControlChartResponse extends Omit<ControlChartRequest, "definition"> {
   chartType: ControlChartType; observations: number;
   charts: ControlChartSeries[]; warnings: string[];
   imr?: ImrDiagnostics | null;
+  spc?: SpcDiagnostics[];
 }
 export function withControlChartType(definition: ControlChartDefinition, chartType: ControlChartType): ControlChartDefinition {
-  const { memory, imr, ...base } = definition;
+  const { memory, imr, spc, ...base } = definition;
+  const previous = imr ?? spc;
+  const settings = previous ? { ...previous, rules: previous.rules.filter((r) => eligibleSpcRules(chartType).includes(r)),
+    lsl: chartType === "imr" ? previous.lsl : null, usl: chartType === "imr" ? previous.usl : null } : null;
   const baseline = { targetMean: memory?.targetMean ?? NaN, sigma: memory?.sigma ?? NaN };
   return { ...base, chartType,
-    ...(chartType === "imr" && imr ? { imr } : {}),
+    ...(settings ? chartType === "imr" ? { imr: settings } : { spc: settings } : {}),
     ...(chartType === "ewma" ? { memory: { ...baseline, method: "ewma" as const, lambda: 0.2, limitMultiplier: 3 } }
       : chartType === "cusum" ? { memory: { ...baseline, method: "cusum" as const, referenceValue: 0.5, decisionInterval: 5 } } : {}),
     subgroup: ["xbarR", "xbarS"].includes(chartType) ? definition.subgroup : null,
