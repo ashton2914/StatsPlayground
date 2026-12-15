@@ -167,6 +167,11 @@
   "controlChart": {
     "spc": {
       "settings": "Chart engineering settings",
+      "inspectionColumns": "Additional inspection columns (optional, up to 6)",
+      "inspectionHint": "Assigned measurement, subgroup and order columns are included automatically. Additional selections affect inspection details only, not calculations.",
+      "displayOptions": "Display options",
+      "ruleCaution": "Supplementary tests are optional. More rules increase false alarms.",
+      "ruleMethods": "Each matching window flags its endpoint; overlapping windows are not independent events. Ties break trends and alternating sequences; center-line points break same-side runs. Normal-zone tests require positive variance. Chart-specific eligibility determines which tests apply.",
       "invalid": "Check eligible rules, unique metadata (at most six columns), context length and valid specifications.",
       "adjusted": "Unsupported rules and individual specification limits were removed for the selected chart. Review before applying.",
       "dispersionPolicy": "Nelson and Western Electric tests apply to X-bar. Range and S panels use their own control-limit checks only.",

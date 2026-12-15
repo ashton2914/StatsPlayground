@@ -7,15 +7,17 @@ import { createControlChartDocument } from "../src/components/analysis/adapters/
 import i18n from "../src/i18n";
 import { dataService } from "../src/services/dataService";
 import { controlChartService } from "../src/services/controlChartService";
-import { createControlChartDefinition, type ControlChartResponse, type ControlChartType, type ImrRuleHit } from "../src/types/controlChart";
+import { createControlChartDefinition, createImrSettings, type ControlChartDefinition, type ControlChartResponse, type ControlChartType, type ImrRuleHit, type ImrSettings } from "../src/types/controlChart";
 import type { DatasetMeta } from "../src/types/data";
 import "../src/index.css";
+import "../src/App.css";
 
 const dataset: DatasetMeta={id:"spc-fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:4,generation:0,createdAt:"now",updatedAt:"now"};
 
-export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,inspectionFailOnce=false,zoomProbe=false,ruleHits,subgroupRows=2}: {
+export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,inspectionFailOnce=false,zoomProbe=false,ruleHits,subgroupRows=2,metadata}: {
   mode?:"view"|"dialog"|"edit";locale?:string;dark?:boolean;fail?:boolean;chartType?:ControlChartType;initialChartType?:ControlChartType;
   generation?:number;inspectionDelay?:number;inspectionFailOnce?:boolean;zoomProbe?:boolean;ruleHits?:ImrRuleHit[];subgroupRows?:number;
+  metadata?:ImrSettings["metadata"];
 }) {
   const [ready,setReady]=useState(false);
   const [submitted,setSubmitted]=useState("");
@@ -47,10 +49,11 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
     void i18n.changeLanguage(locale).then(()=>setReady(true));
     return ()=>{dataService.getColumns=oldColumns;dataService.getColumnDisplayProps=oldProps;controlChartService.inspect=oldInspect;controlChartService.inspectSelection=oldSelection;};
   },[locale,dark,inspectionDelay,inspectionFailOnce,subgroupRows]);
-  const definition={...createControlChartDefinition({name:"Measurement",type:"continuous"}),chartType,
+  const definition:ControlChartDefinition={...createControlChartDefinition({name:"Measurement",type:"continuous"}),chartType,
     subgroup: ["xbarR","xbarS"].includes(chartType)?{name:"Group",type:"nominal" as const}:null,
     memory: chartType === "ewma" ? {method:"ewma" as const,targetMean:50,sigma:2.0539,lambda:0.3,limitMultiplier:3}
       : chartType === "cusum" ? {method:"cusum" as const,targetMean:325,sigma:0.635,referenceValue:0.5,decisionInterval:6.6077} : undefined};
+  if(metadata) definition[chartType==="imr"?"imr":"spc"]={...createImrSettings(),metadata};
   const item=createControlChartDocument("spc-1","Reference SPC",{sourceDatasetId:dataset.id,definition},"now");
   if(!ready)return null;
   return mode!=="view" ? <div>

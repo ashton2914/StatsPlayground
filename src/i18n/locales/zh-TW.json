@@ -167,6 +167,11 @@
   "controlChart": {
     "spc": {
       "settings": "管制圖工程設定",
+      "inspectionColumns": "附加檢查欄（選填，最多6欄）",
+      "inspectionHint": "已指定的量測、子組和順序欄會自動包含。附加選擇僅影響檢查詳細資料，不影響計算。",
+      "displayOptions": "顯示選項",
+      "ruleCaution": "補充檢驗為選用項目。啟用更多規則會增加誤報。",
+      "ruleMethods": "每個符合的視窗標記其終點；重疊視窗不是獨立事件。相同值會中斷趨勢和交替序列；中心線上的點會中斷同側連續序列。常態分區檢驗要求變異數為正。可用檢驗由圖表類型決定。",
       "invalid": "請檢查適用規則、中繼資料欄（最多六欄且不重複）、說明長度及規格限。",
       "adjusted": "已移除不適用於所選圖表的規則和單值規格限。套用前請檢查。",
       "dispersionPolicy": "Nelson 和 Western Electric 檢驗適用於 X-bar。全距和標準差圖僅檢查各自的管制限。",

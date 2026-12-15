@@ -90,6 +90,15 @@ order and up to six selected metadata columns. Membership and pagination are
 validated against current backend results. Both inspection APIs retain dataset
 generation/request fencing, bounded text and explicit truncation.
 
+Edit Inputs labels optional metadata as **Additional inspection columns**.
+Assigned measurement, subgroup and order columns are included automatically,
+so they are not offered again as optional selections. Applying an older study
+removes redundant selections without changing its calculation roles; Cancel
+leaves the saved definition unchanged. **Display options** separately contains
+the slider-navigator preference. Explanatory rule conventions appear in the
+collapsed **Method and assumptions** disclosure; chart eligibility, false-alarm
+cautions, input requirements and validation errors remain visible.
+
 Generic settings use optional `definition.spc`; legacy I–MR settings retain
 `definition.imr`. Both non-null settings at once, unsupported rules and
 individual specification limits on other chart types are rejected. Switching

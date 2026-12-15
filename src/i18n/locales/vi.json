@@ -167,6 +167,11 @@
   "controlChart": {
     "spc": {
       "settings": "Thiết lập kỹ thuật biểu đồ",
+      "inspectionColumns": "Cột kiểm tra bổ sung (tùy chọn, tối đa 6)",
+      "inspectionHint": "Các cột đo lường, nhóm con và thứ tự đã gán được đưa vào tự động. Lựa chọn bổ sung chỉ ảnh hưởng đến chi tiết kiểm tra, không thay đổi tính toán.",
+      "displayOptions": "Tùy chọn hiển thị",
+      "ruleCaution": "Kiểm định bổ sung là tùy chọn. Nhiều quy tắc hơn làm tăng báo động giả.",
+      "ruleMethods": "Mỗi cửa sổ khớp đánh dấu điểm cuối; các cửa sổ chồng lấp không độc lập. Giá trị bằng nhau ngắt xu hướng và chuỗi luân phiên; điểm trên đường tâm ngắt chuỗi cùng phía. Kiểm định vùng chuẩn yêu cầu phương sai dương. Loại biểu đồ quyết định kiểm định phù hợp.",
       "invalid": "Kiểm tra quy tắc phù hợp, tối đa sáu cột siêu dữ liệu không trùng, độ dài mô tả và giới hạn kỹ thuật.",
       "adjusted": "Đã bỏ quy tắc và giới hạn kỹ thuật đơn trị không phù hợp với biểu đồ đã chọn. Hãy xem lại trước khi áp dụng.",
       "dispersionPolicy": "Kiểm định Nelson và Western Electric áp dụng cho X-bar. Biểu đồ khoảng biến thiên và S chỉ kiểm tra giới hạn kiểm soát riêng.",

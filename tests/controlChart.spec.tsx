@@ -1,6 +1,64 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { ControlChartHarness } from "./ControlChartHarness";
 
+test("Edit Inputs excludes automatic inspection columns and preserves additional selections", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness mode="edit" chartType="xbarR" metadata={[
+    { name: "Measurement", type: "continuous" }, { name: "Group", type: "nominal" },
+    { name: "Order", type: "continuous" }, { name: "Inspected", type: "continuous" },
+  ]} />);
+  const metadata = component.getByRole("region", { name: "Additional inspection columns (optional, up to 6)", exact: true });
+  await expect(metadata.getByRole("checkbox", { name: "Measurement", exact: true })).toHaveCount(0);
+  await expect(metadata.getByRole("checkbox", { name: "Group", exact: true })).toHaveCount(0);
+  await expect(metadata.getByRole("checkbox", { name: "Order", exact: true })).toBeChecked();
+  await component.getByRole("combobox", { name: "Order column (optional)", exact: true }).selectOption("Order");
+  await expect(metadata.getByRole("checkbox", { name: "Order", exact: true })).toHaveCount(0);
+  await expect(metadata.getByRole("checkbox", { name: "Inspected", exact: true })).toBeChecked();
+  const display = component.getByRole("region", { name: "Display options", exact: true });
+  await expect(metadata.getByRole("checkbox", { name: "Show slider navigators", exact: true })).toHaveCount(0);
+  await display.getByRole("checkbox", { name: "Show slider navigators", exact: true }).check();
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  const definition = JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(definition.spc.metadata).toEqual([{ name: "Inspected", type: "continuous" }]);
+  expect(definition.spc.showNavigator).toBe(true);
+  expect(definition.response.name).toBe("Measurement");
+  expect(definition.subgroup.name).toBe("Group");
+  expect(definition.order.name).toBe("Order");
+});
+
+test("Edit Inputs collapses method conventions without hiding operational guidance", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness mode="edit" chartType="xbarR" />);
+  const methods = component.getByRole("button", { name: "Method and assumptions", exact: true });
+  await expect(methods).toHaveAttribute("aria-expanded", "false");
+  const methodsFrame = methods.locator("..");
+  expect(await methodsFrame.evaluate((frame) => {
+    const title = frame.firstElementChild;
+    return !!title && frame.clientHeight >= title.getBoundingClientRect().height;
+  })).toBe(true);
+  await expect(component.getByText(/Each matching window flags its endpoint/)).not.toBeVisible();
+  await expect(component.getByText(/More rules increase false alarms/)).toBeVisible();
+  await expect(component.getByText(/Use contiguous, equal-sized subgroups/)).toBeVisible();
+  await expect(component.getByText(/Missing or non-finite role values/)).toBeVisible();
+  await methods.focus();
+  await methods.press("Enter");
+  await expect(component.getByText(/Each matching window flags its endpoint/)).toBeVisible();
+  expect(await methodsFrame.evaluate((frame) => Array.from(frame.children).every(
+    (child) => child.getBoundingClientRect().bottom <= frame.getBoundingClientRect().bottom,
+  ))).toBe(true);
+  await methods.press("Space");
+  await expect(methods).toHaveAttribute("aria-expanded", "false");
+  await component.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(component.getByLabel("Submitted definition")).toHaveText("cancelled");
+});
+
+test("Edit Inputs localized narrow dark layout separates inspection and display", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 900 });
+  const component = await mount(<ControlChartHarness mode="edit" chartType="xbarR" locale="zh-CN" dark />);
+  await expect(component.getByRole("region", { name: "附加检查列（可选，最多6列）", exact: true })).toBeVisible();
+  await expect(component.getByRole("region", { name: "显示选项", exact: true })).toBeVisible();
+  await expect(component.getByRole("button", { name: "方法与假设", exact: true })).toHaveAttribute("aria-expanded", "false");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("Xbar rules are opt-in and chart changes explain restricted eligibility", async ({ mount }) => {
   const component = await mount(<ControlChartHarness mode="edit" chartType="xbarR" />);
   const preset = component.getByRole("combobox", { name: "Signal rules", exact: true });

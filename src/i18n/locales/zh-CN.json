@@ -167,6 +167,11 @@
   "controlChart": {
     "spc": {
       "settings": "控制图工程设置",
+      "inspectionColumns": "附加检查列（可选，最多6列）",
+      "inspectionHint": "已指定的测量、子组和顺序列会自动包含。附加选择仅影响检查详情，不影响计算。",
+      "displayOptions": "显示选项",
+      "ruleCaution": "补充检验为可选项。启用更多规则会增加误报。",
+      "ruleMethods": "每个匹配窗口标记其终点；重叠窗口不是独立事件。相同值会中断趋势和交替序列；中心线上的点会中断同侧连续序列。正态分区检验要求方差为正。可用检验由图表类型决定。",
       "invalid": "请检查适用规则、元数据列（最多六列且不重复）、说明长度及规格限。",
       "adjusted": "已移除不适用于所选图表的规则和单值规格限。应用前请检查。",
       "dispersionPolicy": "Nelson 和 Western Electric 检验适用于 X-bar。极差和标准差图仅检查各自的控制限。",

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ControlChartEditorItem } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
+import { AnalysisMethods, AnalysisText } from "@/components/analysis/presentation";
 import { Button, Checkbox, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
@@ -52,6 +53,9 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
   const eligible = eligibleSpcRules(chartType);
   const presets = spcPresets(chartType);
   const imr = definition && controlChartSettings(definition) || { ...createImrSettings(), rules: presets.basic };
+  const isAdditionalInspectionField = (field: FieldRef) => ![definition?.response, definition?.subgroup, definition?.order]
+    .some((role) => role?.name === field.name);
+  const additionalMetadata = imr.metadata.filter(isAdditionalInspectionField);
   const matchesPreset = (rules: readonly SpcRule[]) => rules.length === imr.rules.length && rules.every((r) => imr.rules.includes(r));
   const selectedPreset = preferredPreset && matchesPreset(presets[preferredPreset]) ? preferredPreset
     : Object.entries(presets).find(([, rules]) => matchesPreset(rules))?.[0] ?? "custom";
@@ -91,7 +95,11 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
         if (!isValidControlChartMemory(definition)) { setError(t("controlChart.invalidMemory")); return; }
         if (!isValidImrSettings(definition)) { setError(t("controlChart.spc.invalid")); return; }
         setBusy(true); setError(null);
-        try { await onSubmit(name.trim(), { sourceDatasetId: dataset.id, definition }); }
+        const settings = controlChartSettings(definition);
+        const submittedDefinition = settings && settings.metadata.length !== additionalMetadata.length
+          ? { ...definition, [definition.imr ? "imr" : "spc"]: { ...settings, metadata: additionalMetadata } }
+          : definition;
+        try { await onSubmit(name.trim(), { sourceDatasetId: dataset.id, definition: submittedDefinition }); }
         catch (e) { setError(String(e)); setBusy(false); }
       }}>
       <div className="sp-dialog-title" id={titleId}>{t("controlChart.title")}</div>
@@ -154,7 +162,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
               onChange={(e) => updateImr({ rules: e.target.checked ? [...imr.rules, rule] : imr.rules.filter((r) => r !== rule) })}>
               {t(`controlChart.imr.rules.${rule}`)}
             </Checkbox>)}</div>
-            <p>{t("controlChart.imr.rulePolicy")}</p>
+            <p>{t("controlChart.spc.ruleCaution")}</p>
             <div className="sp-control-chart-grid">
               {(["measurement", "units", "source"] as const).map((key) => <Field key={key} label={t(`controlChart.imr.${key}`)}>
                 <TextField value={imr[key]} maxLength={256} placeholder={key === "measurement" ? definition.response.name : undefined}
@@ -164,20 +172,29 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
                 onValueChange={(v) => updateImr({ [key]: v ?? null })} />)}
             </div>
             {definition.chartType === "imr" && <p>{t("controlChart.imr.specPolicy")}</p>}
-            <h3>{t("controlChart.imr.metadata")}</h3>
-            <div className="sp-control-chart-grid">{fields.map((field) => <Checkbox key={field.name}
-              checked={imr.metadata.some((f) => f.name === field.name)}
-              disabled={imr.metadata.length >= 6 && !imr.metadata.some((f) => f.name === field.name)}
-              onChange={(e) => updateImr({ metadata: e.target.checked ? [...imr.metadata, field] : imr.metadata.filter((f) => f.name !== field.name) })}>
-              {field.name}
-            </Checkbox>)}</div>
-            <Checkbox checked={imr.showNavigator} onChange={(e) => updateImr({ showNavigator: e.target.checked })}>{t("controlChart.imr.navigator")}</Checkbox>
+            <section aria-label={t("controlChart.spc.inspectionColumns")}>
+              <h3>{t("controlChart.spc.inspectionColumns")}</h3>
+              <p>{t("controlChart.spc.inspectionHint")}</p>
+              <div className="sp-control-chart-grid">{fields.filter(isAdditionalInspectionField).map((field) => <Checkbox key={field.name}
+                checked={additionalMetadata.some((f) => f.name === field.name)}
+                disabled={additionalMetadata.length >= 6 && !additionalMetadata.some((f) => f.name === field.name)}
+                onChange={(e) => updateImr({ metadata: e.target.checked ? [...additionalMetadata, field] : additionalMetadata.filter((f) => f.name !== field.name) })}>
+                {field.name}
+              </Checkbox>)}</div>
+            </section>
+            <section aria-label={t("controlChart.spc.displayOptions")}>
+              <h3>{t("controlChart.spc.displayOptions")}</h3>
+              <Checkbox checked={imr.showNavigator} onChange={(e) => updateImr({ showNavigator: e.target.checked })}>{t("controlChart.imr.navigator")}</Checkbox>
+            </section>
             {!isValidImrSettings(definition) && <p role="alert">{t("controlChart.spc.invalid")}</p>}
           </>
           {memory && <p>{t(`controlChart.hints.${memory.method}`)}</p>}
           <p>{t(`controlChart.hints.${grouped ? "subgroups" : definition.chartType === "np" ? "np" : definition.chartType === "p" ? "p" : definition.chartType === "u" ? "u" : definition.chartType === "c" ? "c" : "ordered"}`)}</p>
         </fieldset>}
         <p>{t("controlChart.missingPolicy")}</p>
+        {definition && <AnalysisMethods>
+          <AnalysisText>{t("controlChart.spc.ruleMethods")}</AnalysisText>
+        </AnalysisMethods>}
         {error && <p role="alert">{error}</p>}
       </div>
       <div className="sp-dialog-footer">
