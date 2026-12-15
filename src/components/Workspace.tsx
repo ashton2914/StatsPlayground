@@ -1,3 +1,4 @@
+import { DoeDialog } from "@/doe/DoeDialog";
 import { emitProjectRecordMutation } from "@/projectPersistence/recordMutations";
 import { createDataLinkDraft, DATA_LINK_DRAFTS_SETTING, type DataLinkDraft } from "@/utils/dataLinkDrafts";
 import {TableDirectory} from "./directory/TableDirectory";
@@ -597,6 +598,7 @@ export function Workspace() {
   const checkForUpdate = useUpdateStore((state) => state.check);
   const dismissUpdate = useUpdateStore((state) => state.dismiss);
   const [showTableTransformDialog, setShowTableTransformDialog] = useState(false);
+  const [showDoe, setShowDoe] = useState(false);
   const [showTableExport, setShowTableExport] = useState(false);
   const [showFitYByXDialog, setShowFitYByXDialog] = useState(false);
   const [showFitModelDialog, setShowFitModelDialog] = useState(false);
@@ -3195,6 +3197,10 @@ export function Workspace() {
               <div className="menu-sep" />
               <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : handleImportGraphSpgh}>{t("menu.importSpgh")}</div>
             </MenuDropdown>
+            <MenuDropdown label={t("doe.menu")}>
+              <button className={`menu-item doe-menu-item${readOnly ? " menu-item-disabled" : ""}`} disabled={readOnly}
+                onClick={() => setShowDoe(true)}>{t("doe.title")}</button>
+            </MenuDropdown>
             <MenuDropdown label={t("menu.analyze")}>
               <div
                 className={`menu-item${readOnly ? " menu-item-disabled" : ""}`}
@@ -3740,6 +3746,25 @@ export function Workspace() {
         onDownload={() => void handleDownloadUpdate()}
       />
 
+      {showDoe && !readOnly && (
+        <DoeDialog close={() => setShowDoe(false)} create={async ({ columnNames, columnTypes, rows }, method) => {
+          const name = allocateProjectBasename("DOE", ".sptb", datasets.map(d => d.name));
+          const dataset = await dataService.createTableFromRows({
+            name, columnNames, columnTypes, rows,
+          });
+          markDirty();
+          recordAction(t("doe.title") + " · " + method);
+          try {
+            await refreshDatasets();
+            if (useDataStore.getState().datasets.some(d => d.id === dataset.id)) {
+              setActiveDataset(dataset.id);
+            }
+          } catch (error) {
+            // Creation already succeeded. Avoid a duplicate submission on refresh failure.
+            alert(String(error));
+          }
+        }} />
+      )}
       {showTableExport && (
         <TableExportDialog
           datasets={datasets}

@@ -19,6 +19,8 @@
     "benchmark:time-series": "node scripts/runTimeSeriesBenchmark.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
+    "test:doe": "tsx --tsconfig tsconfig.app.json tests/doe.test.ts",
+    "test:doe:ui": "playwright test -c playwright-ct.config.ts tests/doe.spec.tsx",
     "test:app-version": "node --test scripts/appVersionCore.test.mjs",
     "test:portable-build": "node --test scripts/portableBuildCore.test.mjs",
     "test:release-workflow": "node --test scripts/releaseWorkflow.test.mjs",

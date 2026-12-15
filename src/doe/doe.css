@@ -1,0 +1,14 @@
+dialog.doe-dialog { margin:auto; padding:0; width:min(960px,96vw); max-height:92vh; }
+dialog.doe-dialog::backdrop { background:rgb(0 0 0 / 35%); }
+.doe-dialog .doe-body { display:grid; grid-template-columns:minmax(250px,34%) minmax(0,1fr); gap:24px; overflow:auto; font-size:13px; }
+.doe-body fieldset { border:0; margin:0; padding:0; min-width:0; display:flex; flex-direction:column; gap:12px; }
+.doe-body textarea { margin-top:6px; display:block; width:100%; box-sizing:border-box; resize:vertical; background:var(--bg-panel); color:inherit; border:1px solid var(--border-input); border-radius:6px; padding:8px; }
+.doe-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.doe-body section { overflow-wrap:anywhere; }
+.doe-body details { max-height:100px; overflow:auto; }
+.doe-scroll { max-height:34vh; overflow:auto; }
+.doe-scroll table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.doe-scroll :is(th,td) { padding:5px 9px; text-align:right; border:1px solid var(--border-cell); white-space:nowrap; }
+.doe-scroll th { position:sticky; top:0; background:var(--bg-header); }
+@media(max-width:720px){ .doe-dialog .doe-body { grid-template-columns:minmax(0,1fr); } }
+.menu-item.doe-menu-item { width:100%; border:0; background:transparent; font-family:inherit; }
