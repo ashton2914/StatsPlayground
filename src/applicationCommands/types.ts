@@ -78,6 +78,7 @@ export interface TableListResult {
 
 export interface TableDescribeInput {
   datasetId: string;
+  engineeringContext?: { offset?: number; limit?: number };
   preview?: {
     offset?: number;
     limit: number;
@@ -87,6 +88,7 @@ export interface TableDescribeInput {
 export interface TableDescribeResult {
   dataset: TableListItem;
   generation: number;
+  engineeringContext?: import("@/types/engineeringContext").EngineeringContext;
   columns: Array<{
     colIndex: number;
     colName: string;

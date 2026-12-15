@@ -1,4 +1,38 @@
 {
+  "engineeringContext": {
+    "title": "工程上下文",
+    "source": "来源表",
+    "chooseSource": "选择来源表",
+    "fileOnly": "文件值仅来自此表。手动上下文单独保存，不更改来源数据或计算。",
+    "edit": "编辑上下文",
+    "save": "保存上下文",
+    "saveFailed": "无法保存上下文",
+    "reset": "恢复文件值",
+    "manual": "手动",
+    "emptyValue": "空白",
+    "editHint": "仅应用于此上下文。每个字段最多 256 个 UTF-8 字节。未修改的文件值仍保留文件来源。",
+    "failed": "无法读取工程上下文",
+    "retry": "重试",
+    "totals": "{{contexts}} 个上下文组合 / {{rows}} 个来源行",
+    "noFields": "此表中没有可识别的工程字段。",
+    "notProvided": "未提供",
+    "provenance": "{{rows}} 个来源行；示例来源行 ID：{{rowId}}",
+    "field": "字段",
+    "value": "记录值",
+    "column": "来源列",
+    "truncated": "显示已缩短",
+    "previous": "上一页上下文",
+    "next": "下一页上下文",
+    "relationshipCaution": "要求和关系仅为记录的文本，不代表已核实的图纸要求或因果证据。示例行 ID 用于定位来源表中的测量值，不代表连续行范围。",
+    "fields": {
+      "partNumber": "零件号", "subPartNumber": "子零件号",
+      "devicePartNumber": "设备零件号", "description": "描述",
+      "revisionNumber": "版本号", "developmentStage": "开发阶段",
+      "dimId": "尺寸编号", "projectCodeName": "项目代号",
+      "drawingNumber": "图纸编号", "drawingRevision": "图纸版本",
+      "requirement": "要求", "contributors": "贡献来源", "contributesTo": "贡献对象"
+    }
+  },
   "analysis": {
     "methodsAndAssumptions": "方法与假设"
   },

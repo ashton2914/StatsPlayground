@@ -36,6 +36,7 @@ import { mcpManagementService } from "@/services/mcpManagementService";
 import { projectService } from "@/services/projectService";
 import { openUpdateUrl } from "@/services/updateDownload";
 import { DataTableView } from "./DataTableView";
+import { EngineeringContextPanel } from "./engineeringContext/EngineeringContextPanel";
 import { HistoryPanel, type SnapshotMenuData } from "./HistoryPanel";
 import { PreferencesDialog } from "./PreferencesDialog";
 import { SqlQueryDialog } from "./SqlQueryDialog";
@@ -404,6 +405,13 @@ export function Workspace() {
   const activeReportId = workspaceSelection.activeReportId;
   const activeAnalysisId = workspaceSelection.activeAnalysisId;
   const activeTabulateId = workspaceSelection.activeTabulateId;
+  const engineeringContextScope = useMemo(() => project ? {} : null, [project, persistence, catalogEpoch]);
+  const engineeringContextSource = activeTab === "ai" || activeTab === "workflow" ? null
+    : activeGraphBuilderNewId ? graphBuilderNewSessions.find((item) => item.id === activeGraphBuilderNewId)?.datasetId ?? null
+    : activeAnalysisId ? analysisItems.find((item) => item.id === activeAnalysisId)?.source.datasetId ?? null
+    : activeGraphBuilderId ? graphBuilders.find((item) => item.id === activeGraphBuilderId)?.sourceDatasetId ?? null
+    : activeTabulateId ? tabulates.find((item) => item.id === activeTabulateId)?.sourceDatasetId ?? null
+    : activeReportId || activeTableTransformId ? null : activeDatasetId;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [showPrefs, setShowPrefs] = useState(false);
@@ -3126,6 +3134,8 @@ export function Workspace() {
         )}
       >
         <div className="main-area" onContextMenu={activeTab === "workflow" ? event => event.preventDefault() : undefined}>
+          {datasets.length > 0 && <EngineeringContextPanel datasets={datasets}
+            sourceDatasetId={engineeringContextSource} scope={engineeringContextScope} />}
           {activeTab === "ai" ? (
             <AiActivityView
               subview={activeAiSubview}

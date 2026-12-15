@@ -5,6 +5,10 @@
     "types": ["node", "vite/client"]
   },
   "include": [
+    "./engineeringContext.test.ts",
+    "./engineeringContext.spec.tsx",
+    "./EngineeringContextHarness.tsx",
+    "./projectCatalogCommands.test.ts",
     "../src/components/analysis/**/*.ts",
     "../src/components/analysis/**/*.tsx",
     "../src/types/analysis.ts",

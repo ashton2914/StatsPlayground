@@ -4,6 +4,7 @@ pub mod calculated_column_expression;
 pub mod calculated_column_service;
 pub mod data_link_service;
 pub mod data_service;
+pub mod engineering_context_service;
 pub mod distribution_fit;
 pub mod distribution_kernel;
 pub mod distribution_service;

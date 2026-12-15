@@ -1,4 +1,38 @@
 {
+  "engineeringContext": {
+    "title": "工程脈絡",
+    "source": "來源表",
+    "chooseSource": "選擇來源表",
+    "fileOnly": "檔案值僅來自此表。手動脈絡分開儲存，不更改來源資料或計算。",
+    "edit": "編輯脈絡",
+    "save": "儲存脈絡",
+    "saveFailed": "無法儲存脈絡",
+    "reset": "還原檔案值",
+    "manual": "手動",
+    "emptyValue": "空白",
+    "editHint": "僅套用於此脈絡。每個欄位最多 256 個 UTF-8 位元組。未修改的檔案值仍保留檔案來源。",
+    "failed": "無法讀取工程脈絡",
+    "retry": "重試",
+    "totals": "{{contexts}} 個脈絡組合 / {{rows}} 個來源列",
+    "noFields": "此表中沒有可識別的工程欄位。",
+    "notProvided": "未提供",
+    "provenance": "{{rows}} 個來源列；範例來源列 ID：{{rowId}}",
+    "field": "欄位",
+    "value": "記錄值",
+    "column": "來源欄",
+    "truncated": "顯示已縮短",
+    "previous": "上一頁脈絡",
+    "next": "下一頁脈絡",
+    "relationshipCaution": "要求與關係僅為記錄的文字，不代表已核實的圖面要求或因果證據。範例列 ID 用於定位來源表中的量測值，不代表連續列範圍。",
+    "fields": {
+      "partNumber": "零件號", "subPartNumber": "子零件號",
+      "devicePartNumber": "裝置零件號", "description": "描述",
+      "revisionNumber": "版本號", "developmentStage": "開發階段",
+      "dimId": "尺寸編號", "projectCodeName": "專案代號",
+      "drawingNumber": "圖面編號", "drawingRevision": "圖面版本",
+      "requirement": "要求", "contributors": "貢獻來源", "contributesTo": "貢獻對象"
+    }
+  },
   "analysis": {
     "methodsAndAssumptions": "方法與假設"
   },

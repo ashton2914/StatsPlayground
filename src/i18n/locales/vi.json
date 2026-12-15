@@ -1,4 +1,38 @@
 {
+  "engineeringContext": {
+    "title": "Ngữ cảnh kỹ thuật",
+    "source": "Bảng nguồn",
+    "chooseSource": "Chọn bảng nguồn",
+    "fileOnly": "Giá trị tệp chỉ đến từ bảng này. Ngữ cảnh thủ công được lưu riêng; dữ liệu nguồn và phép tính không thay đổi.",
+    "edit": "Sửa ngữ cảnh",
+    "save": "Lưu ngữ cảnh",
+    "saveFailed": "Không thể lưu ngữ cảnh",
+    "reset": "Khôi phục giá trị tệp",
+    "manual": "Thủ công",
+    "emptyValue": "Trống",
+    "editHint": "Chỉ áp dụng cho ngữ cảnh này. Tối đa 256 byte UTF-8 mỗi trường. Giá trị tệp không sửa vẫn giữ nguồn gốc từ tệp.",
+    "failed": "Không thể đọc ngữ cảnh kỹ thuật",
+    "retry": "Thử lại",
+    "totals": "{{contexts}} tổ hợp ngữ cảnh / {{rows}} hàng nguồn",
+    "noFields": "Không có trường kỹ thuật được nhận dạng trong bảng này.",
+    "notProvided": "Không được cung cấp",
+    "provenance": "{{rows}} hàng nguồn; ID hàng nguồn ví dụ: {{rowId}}",
+    "field": "Trường",
+    "value": "Giá trị được ghi",
+    "column": "Cột nguồn",
+    "truncated": "hiển thị rút gọn",
+    "previous": "Ngữ cảnh trước",
+    "next": "Ngữ cảnh tiếp theo",
+    "relationshipCaution": "Yêu cầu và quan hệ là văn bản được ghi, không phải yêu cầu bản vẽ đã xác minh hoặc bằng chứng nhân quả. ID hàng ví dụ xác định phép đo trong bảng nguồn, không phải dải hàng liên tiếp.",
+    "fields": {
+      "partNumber": "Mã linh kiện", "subPartNumber": "Mã linh kiện con",
+      "devicePartNumber": "Mã linh kiện thiết bị", "description": "Mô tả",
+      "revisionNumber": "Số phiên bản", "developmentStage": "Giai đoạn phát triển",
+      "dimId": "ID kích thước", "projectCodeName": "Mã dự án",
+      "drawingNumber": "Số bản vẽ", "drawingRevision": "Phiên bản bản vẽ",
+      "requirement": "Yêu cầu", "contributors": "Nguồn đóng góp", "contributesTo": "Đóng góp cho"
+    }
+  },
   "analysis": {
     "methodsAndAssumptions": "Phương pháp và giả định"
   },

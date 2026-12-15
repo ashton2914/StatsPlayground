@@ -1,4 +1,38 @@
 {
+  "engineeringContext": {
+    "title": "Engineering context",
+    "source": "Source table",
+    "chooseSource": "Choose a source table",
+    "fileOnly": "File values come only from this table. Manual context is saved separately; source data and calculations are unchanged.",
+    "edit": "Edit context",
+    "save": "Save context",
+    "saveFailed": "Context could not be saved",
+    "reset": "Reset to file values",
+    "manual": "Manual",
+    "emptyValue": "Blank",
+    "editHint": "Applies only to this context. Up to 256 UTF-8 bytes per field. Unchanged file values remain file-derived.",
+    "failed": "Engineering context could not be read",
+    "retry": "Retry",
+    "totals": "{{contexts}} context combinations / {{rows}} source rows",
+    "noFields": "No recognized engineering fields in this table.",
+    "notProvided": "Not provided",
+    "provenance": "{{rows}} source rows; example source row ID: {{rowId}}",
+    "field": "Field",
+    "value": "Recorded value",
+    "column": "Source column",
+    "truncated": "display shortened",
+    "previous": "Previous contexts",
+    "next": "Next contexts",
+    "relationshipCaution": "Requirements and relationships are recorded text, not verified drawing requirements or proof of causality. Example row IDs identify measurements in the source table; they are not contiguous row ranges.",
+    "fields": {
+      "partNumber": "Part number", "subPartNumber": "Sub-part number",
+      "devicePartNumber": "Device part number", "description": "Description",
+      "revisionNumber": "Revision number", "developmentStage": "Development stage",
+      "dimId": "DIM ID", "projectCodeName": "Project code name",
+      "drawingNumber": "Drawing number", "drawingRevision": "Drawing revision",
+      "requirement": "Requirement", "contributors": "Contributors", "contributesTo": "Contributes to"
+    }
+  },
   "analysis": {
     "methodsAndAssumptions": "Method and assumptions"
   },

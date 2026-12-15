@@ -236,6 +236,17 @@ pub struct TableDescribeToolInput {
     pub dataset_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<TablePreviewRequest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engineering_context: Option<EngineeringContextPage>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EngineeringContextPage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<usize>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
@@ -329,6 +340,8 @@ pub struct TableDescribeResultData {
     pub columns: Vec<TableDescribeColumn>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<TablePreviewResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engineering_context: Option<crate::models::engineering_context::EngineeringContext>,
 }
 
 pub type TableDescribeToolOutput = ToolCommandResult<TableDescribeResultData>;
@@ -3161,6 +3174,36 @@ mod tests {
             cells_schema["items"]["required"],
             json!(["colIndex", "value"])
         );
+    }
+
+    #[test]
+    fn engineering_context_mcp_projection_and_serialization_preserve_provenance() {
+        let arguments = serde_json::from_value::<Map<String, Value>>(json!({
+            "datasetId":"t", "engineeringContext":{"limit":5}
+        })).unwrap();
+        let envelope = project_tool_request_to_application_command_envelope(
+            "statsplayground_table_describe", Some(arguments),
+        ).unwrap();
+        assert_eq!(envelope.input["engineeringContext"], json!({"limit":5}));
+        let context = json!({
+            "schemaVersion":1,"datasetId":"t","generation":0,"offset":0,"limit":5,
+            "totalContexts":1,"totalRows":2,"manualValues":{},
+            "columns":[{"field":"partNumber","columnId":"pn","columnName":"P/N"}],
+            "contexts":[{"contextId":"abc","sourceRowId":"1","rowCount":2,
+                "values":[{"columnId":"pn","value":"001-A","truncated":false}]}]
+        });
+        let output = serialize_tool_output("table.describe", crate::models::mcp::McpCommandResponse {
+            request_id:"context-test".into(),changed:false,project_revision:0,warnings:vec![],
+            data:json!({
+                "dataset":{"id":"t","name":"t","sourceType":"csv","rowCount":2,"colCount":1,
+                    "generation":0,"createdAt":"now","updatedAt":"now","sourceName":null},
+                "generation":0,"columns":[],"engineeringContext":context
+            }),
+        }).unwrap();
+        assert_eq!(output["data"]["engineeringContext"], context);
+        assert!(serde_json::from_value::<TableDescribeToolInput>(json!({
+            "datasetId":"t","engineeringContext":{"inventContext":true}
+        })).is_err());
     }
 
     #[test]

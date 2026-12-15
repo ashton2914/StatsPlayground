@@ -1,4 +1,5 @@
 pub mod calculated_column;
+pub mod engineering_context;
 pub mod data_link;
 pub mod distribution;
 pub mod fit_model;

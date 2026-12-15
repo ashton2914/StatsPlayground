@@ -2,6 +2,7 @@ pub mod calculated_column_commands;
 pub mod data_commands;
 pub mod data_link_commands;
 pub mod distribution_commands;
+pub mod engineering_context_commands;
 pub mod fit_model_commands;
 pub mod fit_y_by_x_commands;
 pub mod graph_data_commands;

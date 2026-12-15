@@ -11,7 +11,7 @@ import type {ProjectDocumentSummary} from "../src/types/projectPersistence.ts";
 const summary=(id:string,kind:ProjectDocumentSummary["kind"]):ProjectDocumentSummary=>({id,kind,name:id,folder:"",revision:1,dependencies:[],...(kind==="analysis"?{analysisKind:"distribution" as const}:{})});
 const first=[summary("report","report")];
 const later=[summary("second-report","report"),summary("analysis","analysis"),summary("graph","graph"),summary("transform","transform"),summary("tabulate","tabulate"),summary("table","table"),summary("folder","folder"),summary("graph-new","graphNew"),summary("workflow","workflow")];
-let pages=0;let bodies=0;let tableLists=0;let windows=0;
+let pages=0;let bodies=0;let tableLists=0;let windows=0;let contextReads=0;
 const table={id:"table",name:"Unopened table",sourcePath:"/private/source.csv",sourceType:"csv",rowCount:1000000,colCount:1,generation:7,createdAt:"today",updatedAt:"today"};
 Object.defineProperty(globalThis,"window",{value:globalThis,configurable:true});
 mockIPC((command,args:any)=>{
@@ -21,6 +21,12 @@ mockIPC((command,args:any)=>{
   if(command==="get_columns") return [["Value","DOUBLE"]];
   if(command==="get_column_display_props") return [];
   if(command==="get_dataset_generation") return 7;
+  if(command==="get_engineering_context") {
+    contextReads++;
+    return {schemaVersion:1,...args.request,totalContexts:1,totalRows:1000000,manualValues:{},
+      columns:[{field:"partNumber",columnId:"part",columnName:"P/N"}],
+      contexts:[{contextId:"a".repeat(64),sourceRowId:"12",rowCount:1000000,values:[{columnId:"part",value:"001-A",truncated:false}]}]};
+  }
   if(command==="query_table_window") {windows++;assert.equal(args.request.count,2);return {columns:["_row_id","Value"],columnTypes:["BIGINT","DOUBLE"],rows:[[1,41],[2,42]],totalRows:1000000,start:0,generation:7};}
   throw new Error(`Unexpected project query IPC: ${command}`);
 });
@@ -54,6 +60,19 @@ try {
   const preview=await handlers.describeProjectTable({datasetId:"table",preview:{limit:2}});
   assert.deepEqual(preview.preview?.rows.map(row=>row.cells),[[{colIndex:0,value:41}],[{colIndex:0,value:42}]],"MCP preview cells must match described visible columns, excluding hidden row IDs");
   assert.equal(tableLists,3);assert.deepEqual(useDataStore.getState().datasets,[],"querying metadata must not hydrate stores");
+  assert.equal(contextReads,0,"engineering context must be opt-in");
+  const context=await handlers.describeProjectTable({datasetId:"table",engineeringContext:{limit:2}});
+  assert.equal(context.engineeringContext?.contexts[0].values[0].value,"001-A");
+  assert.equal(context.engineeringContext?.generation,7);
+  assert.equal(context.engineeringContext?.limit,2);
+  assert.equal(contextReads,1);
+  await assert.rejects(handlers.describeProjectTable({datasetId:"table",engineeringContext:{limit:26}}),/engineeringContext.limit/);
+  const switchingContext=createProjectCommandHandlers({getEngineeringContext:async request=>{
+    useProjectStore.getState().installPersistence(null);
+    return {schemaVersion:1,...request,totalContexts:0,totalRows:0,columns:[],contexts:[],manualValues:{}};
+  }});
+  await assert.rejects(switchingContext.describeProjectTable({datasetId:"table",engineeringContext:{}}),/Project changed/);
+  useProjectStore.getState().installPersistence(queue);
   const hydrated:string[]=[];
   const extended=createProjectCommandHandlers({
     hydrateNativeDocument:async id=>{hydrated.push(id);},
