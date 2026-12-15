@@ -10,6 +10,24 @@ import { controlChartOption } from "@/components/analysis/renderers/controlChart
 import type { AnalysisDocument } from "@/types/analysis";
 import { CONTROL_CHART_TYPES, createControlChartDefinition, type ControlChartDefinition, type ControlChartRequest, type ControlChartResponse } from "@/types/controlChart";
 import type { DatasetMeta } from "@/types/data";
+import { createImrSettings, isValidImrSettings, SPC_PRESETS } from "@/types/controlChart";
+import { formatControlChartNumber, createImrEvidence } from "@/components/analysis/renderers/controlChartDisplay";
+
+const settings = createImrSettings();
+assert.deepEqual(settings.rules, ["beyond3"]);
+assert.equal(isValidImrSettings({ ...definitionForSettings(), imr: settings }), true);
+function definitionForSettings() { return createControlChartDefinition({ name: "Measurement", type: "continuous" }); }
+for (const imr of [
+  { ...settings, lsl: 2, usl: 1 }, { ...settings, usl: Infinity },
+  { ...settings, rules: ["run9", "run9"] }, { ...settings, rules: ["notARule"] },
+  { ...settings, units: "x".repeat(257) }, { ...settings, unexpected: true },
+]) assert.equal(isValidImrSettings({ ...definitionForSettings(), imr } as ControlChartDefinition), false);
+assert.equal(isValidImrSettings({ ...definitionForSettings(), chartType: "run", imr: settings }), false);
+assert.ok(SPC_PRESETS.nelson.includes("run9"));
+assert.ok(SPC_PRESETS.westernElectric.includes("run8"));
+assert.equal(SPC_PRESETS.westernElectric.includes("run9"), false);
+assert.equal(formatControlChartNumber(0.01837903225806446, "en"), "0.018379");
+assert.equal(formatControlChartNumber(0.01837903225806446, "de"), "0,018379");
 
 const dataset: DatasetMeta = { id:"fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:1,
   generation:4,createdAt:"now",updatedAt:"now" };
@@ -40,6 +58,17 @@ function response(request: ControlChartRequest): ControlChartResponse {
   ]}],warnings:["phaseI"] };
 }
 const req=analysisExecutors.controlChart.createRequest(doc,4);
+const evidenceResponse = { ...response(req), imr: { mean: 2, averageMr: 1, sigma: 1 / 1.128,
+  flaggedPoints: 1, movingRangeSignals: 0, specificationExceedances: 2,
+  hits: Array.from({ length: 40 }, () => ({ rule: "beyond3" as const, start: 1, end: 1 })) } };
+const evidence = createImrEvidence(evidenceResponse, definition);
+assert.equal(evidence.ruleHitCount, 40);
+assert.equal(evidence.ruleHits.length, 30);
+assert.equal(evidence.ruleHitsTruncated, true);
+assert.equal(evidence.context.units, null);
+assert.equal(evidence.summary.sigma, 1 / 1.128);
+assert.equal("charts" in evidence, false);
+assert.equal("sourcePath" in evidence, false);
 for (const key of ["analysisKind","analysisId","datasetId","generation","configRevision","requestFingerprint","chartType"] as const) {
   const bad={...response(req),[key]:typeof response(req)[key]==="number"?999:"wrong"};
   assert.equal(analysisExecutors.controlChart.responseMatches(bad as ControlChartResponse,req),false,key);
@@ -81,6 +110,19 @@ for (const tag of ["AnalysisShell","AnalysisStack","AnalysisFrame","AnalysisGrap
 assert.equal(/<(table|button)\b/.test(source),false);
 assert.equal(/<MsaAnalysisReport|<DistributionReport/.test(source),false);
 const option=controlChartOption(response(req).charts[0],{value:"Value",center:"CL",lower:"LCL",upper:"UCL",signal:"Signal"});
+const imrChartOptions = { locale: "en", legend: true, selected: { CL: false }, navigator: false,
+  xLabel: "Order", yLabel: "Diameter (mm)", signalIndices: new Set([0]), lsl: -1, usl: 6,
+  lslLabel: "LSL", uslLabel: "USL" };
+const labels = { value: "Value", center: "CL", lower: "LCL", upper: "UCL", signal: "SPC" };
+const imrOption = controlChartOption(response(req).charts[0], labels, imrChartOptions);
+assert.equal((imrOption.dataZoom as unknown[]).length, 1, "slider hidden but inside zoom retained");
+assert.equal((controlChartOption(response(req).charts[0], labels, {...imrChartOptions, navigator:true}).dataZoom as unknown[]).length, 2);
+const imrSeries = imrOption.series as {name:string;data:(number|null)[];lineStyle?:{type:string}}[];
+assert.deepEqual(imrSeries[imrSeries.length - 1]?.data,[1,null],"supplementary backend endpoints, not beyondLimits flags, drive Individuals markers");
+assert.equal(imrSeries.find((s)=>s.name==="LSL")?.lineStyle?.type,"dotted");
+const mrOption=controlChartOption({...response(req).charts[0],code:"movingRange"},labels,{...imrChartOptions,legend:false});
+assert.equal((mrOption.series as {name:string}[]).some((s)=>s.name==="LSL" || s.name==="USL"),false);
+assert.equal((mrOption.legend as {show:boolean}).show,false);
 const series=option.series as {data:(number|null)[];clip:boolean}[];
 assert.deepEqual(series[0].data,[1,5]);
 assert.deepEqual(series[series.length-1]?.data,[null,5],"only backend-flagged points are highlighted");
@@ -113,7 +155,8 @@ function scenario() {
   return {runtime,requests,documents:()=>items};
 }
 const ui=scenario(),mcp=scenario();
-for (const definition of [ewma,cusum]) {
+const enhancedDefinition = {...definition,imr:{...settings,rules:SPC_PRESETS.nelson,units:"mm",lsl:0,usl:10}};
+for (const definition of [ewma,cusum,enhancedDefinition]) {
   const direct=scenario(),remote=scenario();
   for (const command of [
     {type:"analysis.create",input:{analysisKind:"controlChart",sourceDatasetId:dataset.id,draft:{definition}}},

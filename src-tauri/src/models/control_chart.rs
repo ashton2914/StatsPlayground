@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum ControlChartType {
     Imr,
@@ -15,7 +15,7 @@ pub enum ControlChartType {
     Cusum,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(
     tag = "method",
     rename_all = "camelCase",
@@ -47,7 +47,7 @@ pub struct ControlChartField {
     pub column_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ControlChartDefinition {
     pub kind: String,
@@ -59,8 +59,78 @@ pub struct ControlChartDefinition {
     pub sample_size: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory: Option<MemoryChartSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imr: Option<ImrSettings>,
 }
 
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum SpcRule {
+    Beyond3,
+    Run9,
+    Trend6,
+    Alternating14,
+    TwoOfThree2,
+    FourOfFive1,
+    Within15,
+    Outside8,
+    Run8,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ImrSettings {
+    pub rules: Vec<SpcRule>,
+    pub measurement: String,
+    pub units: String,
+    pub source: String,
+    pub lsl: Option<f64>,
+    pub usl: Option<f64>,
+    pub metadata: Vec<ControlChartField>,
+    pub show_navigator: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImrRuleHit {
+    pub rule: SpcRule,
+    pub start: usize,
+    pub end: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImrDiagnostics {
+    pub mean: f64,
+    pub average_mr: f64,
+    pub sigma: f64,
+    pub flagged_points: usize,
+    pub moving_range_signals: usize,
+    pub specification_exceedances: usize,
+    pub hits: Vec<ImrRuleHit>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartInspection {
+    pub request: ControlChartRequest,
+    pub rows: Vec<ControlChartInspectionRow>,
+}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartInspectionRow {
+    pub row_id: String,
+    pub values: Vec<ControlChartInspectionValue>,
+}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartInspectionValue {
+    pub column: String,
+    pub value: Option<String>,
+    pub truncated: bool,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ControlChartRequest {
@@ -106,4 +176,6 @@ pub struct ControlChartResponse {
     pub observations: usize,
     pub charts: Vec<ControlChartSeries>,
     pub warnings: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imr: Option<ImrDiagnostics>,
 }

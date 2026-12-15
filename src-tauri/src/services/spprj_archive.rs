@@ -10906,6 +10906,24 @@ mod tests {
             serde_json::from_value(analysis["definition"].clone()).unwrap();
         assert!(serde_json::to_value(legacy).unwrap().get("memory").is_none());
         let mut analyses = vec![analysis.clone()];
+        let mut enhanced = analysis.clone();
+        enhanced["id"] = json!("imr-enhanced");
+        enhanced["name"] = json!("I-MR diagnostics");
+        enhanced["definition"]["imr"] = json!({
+            "rules":["beyond3","run9","trend6"],"measurement":"Diameter","units":"mm","source":"Synthetic",
+            "lsl":9.0,"usl":11.0,"metadata":[{"name":"Lot","type":"nominal"}],"showNavigator":false
+        });
+        validate_analysis_value(&enhanced,"I-MR diagnostics").unwrap();
+        for (key,value) in [("lsl",json!(12)),("rules",json!(["run9","run9"])),
+            ("rules",json!(["unrecognized"])),("result",json!({})),("units",json!("x".repeat(257)))] {
+            let mut bad = enhanced.clone();
+            bad["definition"]["imr"][key] = value;
+            assert!(validate_analysis_value(&bad,"invalid I-MR settings").is_err(),"{key}");
+        }
+        let mut bad = enhanced.clone();
+        bad["definition"]["chartType"] = json!("run");
+        assert!(validate_analysis_value(&bad,"I-MR-only settings").is_err());
+        analyses.push(enhanced);
         for (chart, settings) in [
             ("ewma", json!({"method":"ewma","targetMean":50,"sigma":2.0539,"lambda":0.3,"limitMultiplier":3})),
             ("cusum", json!({"method":"cusum","targetMean":325,"sigma":0.635,"referenceValue":0.5,"decisionInterval":6.6077})),

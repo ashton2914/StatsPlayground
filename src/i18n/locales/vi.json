@@ -162,6 +162,23 @@
     "readOnly": "Dự án này chỉ đọc."
   },
   "controlChart": {
+    "imr": {
+      "phaseI":"Ước lượng giai đoạn I dùng dữ liệu hiện tại. Xem các quy tắc đơn trị đã chọn và tín hiệu MR vượt giới hạn riêng; giới hạn kiểm soát không phải giới hạn kỹ thuật.",
+      "flagged":"Tín hiệu SPC",
+      "settings":"Thiết lập kỹ thuật I–MR","preset":"Quy tắc tín hiệu","presets":{"basic":"Chỉ vượt giới hạn","nelson":"Nelson (8 phép kiểm)","westernElectric":"Western Electric (4 phép kiểm)","custom":"Tùy chỉnh"},
+      "rules":{"beyond3":"1 điểm vượt 3σ","run9":"9 điểm cùng phía","trend6":"6 điểm tăng hoặc giảm liên tiếp","alternating14":"14 điểm luân phiên tăng giảm","twoOfThree2":"2 trong 3 điểm vượt 2σ cùng phía","fourOfFive1":"4 trong 5 điểm vượt 1σ cùng phía","within15":"15 điểm nằm hẳn trong 1σ","outside8":"8 điểm vượt 1σ (bất kỳ phía nào)","run8":"8 điểm cùng phía"},
+      "invalid":"Kiểm tra I–MR: quy tắc không trùng, tối đa sáu cột siêu dữ liệu, ngữ cảnh tối đa 256 ký tự, giới hạn hữu hạn và LSL < USL.",
+      "measurement":"Tên phép đo","units":"Đơn vị","source":"Nguồn dữ liệu / bối cảnh kỹ thuật","lsl":"LSL (giới hạn kỹ thuật)","usl":"USL (giới hạn kỹ thuật)",
+      "context":"Bối cảnh kỹ thuật","unavailable":"Không có","metadata":"Thời gian, lô và siêu dữ liệu khác (chọn tối đa 6 cột)","navigator":"Hiện thanh điều hướng",
+      "sigma":"Sigma ước lượng (MR̄ / 1.128)","summaryCenter":"Trung bình / MR trung bình",
+      "counts":"Điểm cuối được đánh dấu: {{points}} · Lượt khớp quy tắc: {{hits}} · Điểm MR vượt giới hạn: {{mr}} · Điểm vượt giới hạn kỹ thuật: {{specs}}",
+      "rulePolicy":"Quy tắc bổ sung chỉ áp dụng cho biểu đồ đơn trị. Mỗi cửa sổ khớp đánh dấu điểm cuối; các quy tắc chồng lặp được đếm riêng. Giá trị bằng nhau ngắt xu hướng và luân phiên; điểm trên đường tâm ngắt chuỗi cùng phía. Sigma bằng không tắt kiểm tra vùng. Thêm quy tắc làm tăng báo động giả.",
+      "specPolicy":"Giới hạn kỹ thuật không phải giới hạn kiểm soát. Đường chấm và số điểm vượt giới hạn kỹ thuật không thay đổi giới hạn thống kê hoặc tín hiệu SPC.",
+      "observation":"Thứ tự quan sát","investigation":"Điều tra và diễn giải tín hiệu","inspectHint":"Nhấp điểm biểu đồ hoặc Kiểm tra điểm cuối quy tắc. Chỉ đọc hàng nguồn theo yêu cầu; thời gian/lô thiếu được ghi là không có.",
+      "ruleEvidence":"Bằng chứng quy tắc (30 cửa sổ đầu)","window":"Cửa sổ quan sát","inspect":"Kiểm tra","truncated":"Chỉ liệt kê 30 cửa sổ đầu; tổng số bao gồm mọi cửa sổ.",
+      "stale":"Nguồn hoặc nghiên cứu đã thay đổi. Tính lại trước khi kiểm tra.","copyEvidence":"Sao chép bằng chứng diễn giải AI","copied":"Đã sao chép. Dán vào trợ lý kết nối MCP hiện có để tạo diễn giải.",
+      "aiHint":"Báo cáo không chạy dịch vụ AI và không tự gửi dữ liệu. Sao chép bằng chứng có giới hạn tới trợ lý MCP; yêu cầu xác minh nghiên cứu, trích dẫn cửa sổ tín hiệu, phân biệt giới hạn kỹ thuật và đề xuất điều tra mà không khẳng định nguyên nhân gốc hay nghiệm thu UAT."
+    },
     "title": "Biểu đồ kiểm soát",
     "chartType": "Loại biểu đồ",
     "response": "Giá trị đo / số đếm",

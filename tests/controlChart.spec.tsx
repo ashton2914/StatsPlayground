@@ -37,7 +37,7 @@ test("chart selector exposes the correct roles and all ten choices",async({mount
   await expect(component.getByRole("combobox",{name:"Subgroup ID",exact:true})).toHaveCount(0);
   await expect(component.getByRole("spinbutton",{name:"Constant sample size / opportunity",exact:true})).toBeVisible();
   await component.getByRole("combobox",{name:"Sample size / opportunity column",exact:true}).selectOption("Inspected");
-  await expect(component.getByRole("spinbutton")).toHaveCount(0);
+  await expect(component.getByRole("spinbutton",{name:"Historical target mean",exact:true})).toHaveCount(0);
   await type.selectOption("c");
   await expect(component.getByRole("combobox",{name:"Sample size / opportunity column",exact:true})).toHaveCount(0);
   await component.getByRole("button",{name:"Apply",exact:true}).click();
@@ -101,9 +101,67 @@ test("CUSUM Edit Inputs retains settings and switching to a core chart clears th
   await expect(component.getByRole("spinbutton",{name:"Historical target mean",exact:true})).toHaveValue("325");
   await expect(component.getByRole("spinbutton",{name:"CUSUM decision interval (h, sigma units)",exact:true})).toHaveValue("6.6077");
   await component.getByRole("combobox",{name:"Chart type",exact:true}).selectOption("imr");
-  await expect(component.getByRole("spinbutton")).toHaveCount(0);
+  await expect(component.getByRole("spinbutton",{name:"Historical target mean",exact:true})).toHaveCount(0);
   await component.getByRole("button",{name:"Apply",exact:true}).click();
   expect(JSON.parse(await component.getByLabel("Submitted definition").innerText())).not.toHaveProperty("memory");
+});
+
+test("I-MR presets, context and specifications persist without altering other chart inputs",async({mount})=>{
+  const component=await mount(<ControlChartHarness mode="dialog" />);
+  await expect(component.getByRole("checkbox",{name:"1 point beyond 3σ",exact:true})).toBeChecked();
+  await expect(component.getByRole("checkbox",{name:"9 points on one side",exact:true})).not.toBeChecked();
+  await expect(component.getByRole("checkbox",{name:"Show slider navigators",exact:true})).not.toBeChecked();
+  await component.getByRole("combobox",{name:"Signal rules",exact:true}).selectOption("nelson");
+  await expect(component.getByRole("checkbox",{name:"9 points on one side",exact:true})).toBeChecked();
+  await expect(component.getByRole("checkbox",{name:"8 points on one side",exact:true})).not.toBeChecked();
+  await component.getByRole("textbox",{name:"Units",exact:true}).fill("mm");
+  await component.getByRole("spinbutton",{name:"LSL (specification)",exact:true}).fill("20");
+  await component.getByRole("spinbutton",{name:"USL (specification)",exact:true}).fill("10");
+  await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeDisabled();
+  await component.getByRole("spinbutton",{name:"USL (specification)",exact:true}).fill("30");
+  await component.getByRole("checkbox",{name:"Group",exact:true}).check();
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  const definition=JSON.parse(await component.getByLabel("Submitted definition").innerText());
+  expect(definition.imr.rules).toHaveLength(8);
+  expect(definition.imr).toMatchObject({units:"mm",lsl:20,usl:30,metadata:[{name:"Group",type:"nominal"}]});
+  expect(definition).not.toHaveProperty("memory");
+});
+
+test("I-MR point inspection accepts native object ordering and displays real metadata",async({mount})=>{
+  const component=await mount(<ControlChartHarness />);
+  await expect(component.getByText(/Individuals flagged endpoints: 1/)).toBeVisible();
+  await component.getByRole("button",{name:"Inspect",exact:true}).click();
+  await expect(component.getByText("lot-from-source",{exact:true})).toBeVisible();
+  await expect(component.getByText("Timestamp",{exact:true})).toBeVisible();
+  await expect(component.getByRole("alert")).toHaveCount(0);
+});
+
+test("I-MR delayed point metadata is masked after the source generation changes",async({mount,page})=>{
+  const component=await mount(<ControlChartHarness inspectionDelay={800} />);
+  await component.getByRole("button",{name:"Inspect",exact:true}).click();
+  await component.update(<ControlChartHarness inspectionDelay={800} generation={1} />);
+  await expect(component.getByText(/Individuals flagged endpoints: 1/)).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(component.getByText("lot-from-source",{exact:true})).not.toBeVisible({timeout:1500});
+});
+
+test("I-MR investigation and shared legend preserve the observation zoom",async({mount})=>{
+  const component=await mount(<ControlChartHarness inspectionDelay={1000} zoomProbe />);
+  await expect(component.locator("canvas")).toHaveCount(2);
+  const readZoom=component.getByRole("button",{name:"Read chart zoom",exact:true});
+  const expected="[[{\"start\":20,\"end\":80}],[{\"start\":20,\"end\":80}]]";
+  await component.getByRole("button",{name:"Zoom charts",exact:true}).click();
+  await readZoom.click();
+  await expect(component.getByLabel("Chart zoom")).toHaveText(expected);
+  await component.getByRole("button",{name:"Inspect",exact:true}).click();
+  await readZoom.click();
+  await expect(component.getByLabel("Chart zoom")).toHaveText(expected);
+  await expect(component.getByText("lot-from-source",{exact:true})).toBeVisible();
+  await readZoom.click();
+  await expect(component.getByLabel("Chart zoom")).toHaveText(expected);
+  await component.getByRole("button",{name:"Toggle centerline",exact:true}).click();
+  await readZoom.click();
+  await expect(component.getByLabel("Chart zoom")).toHaveText(expected);
 });
 
 for(const chartType of ["ewma","cusum"] as const) test(`${chartType} reports historical parameters and paints contained graphs`,async({mount,page})=>{
@@ -146,11 +204,11 @@ test("X-bar S submits distinct grouping and chronological order",async({mount})=
 
 test("keyboard focus stays in the dialog and Escape cancels without submitting",async({mount,page})=>{
   const component=await mount(<ControlChartHarness mode="dialog" />);
-  await expect(component.getByRole("textbox")).toBeFocused();
+  await expect(component.getByRole("textbox",{name:"Analysis name",exact:true})).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(component.getByRole("textbox")).toBeFocused();
+  await expect(component.getByRole("textbox",{name:"Analysis name",exact:true})).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(component.getByRole("dialog")).toHaveCount(0);
   await expect(component.getByLabel("Submitted definition")).toHaveText("cancelled");

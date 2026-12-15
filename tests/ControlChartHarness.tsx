@@ -1,29 +1,41 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getInstanceByDom } from "echarts";
 
 import { AnalysisView } from "../src/components/analysis/AnalysisView";
 import { ControlChartDialog } from "../src/components/controlChart/ControlChartDialog";
 import { createControlChartDocument } from "../src/components/analysis/adapters/controlChartAnalysisAdapter";
 import i18n from "../src/i18n";
 import { dataService } from "../src/services/dataService";
+import { controlChartService } from "../src/services/controlChartService";
 import { createControlChartDefinition, type ControlChartResponse, type ControlChartType } from "../src/types/controlChart";
 import type { DatasetMeta } from "../src/types/data";
 import "../src/index.css";
 
 const dataset: DatasetMeta={id:"spc-fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:4,generation:0,createdAt:"now",updatedAt:"now"};
 
-export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType}: {
+export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,zoomProbe=false}: {
   mode?:"view"|"dialog"|"edit";locale?:string;dark?:boolean;fail?:boolean;chartType?:ControlChartType;initialChartType?:ControlChartType;
+  generation?:number;inspectionDelay?:number;zoomProbe?:boolean;
 }) {
   const [ready,setReady]=useState(false);
   const [submitted,setSubmitted]=useState("");
+  const zoomOutput=useRef<HTMLOutputElement>(null);
   useEffect(()=>{
     const oldColumns=dataService.getColumns,oldProps=dataService.getColumnDisplayProps;
+    const oldInspect=controlChartService.inspect;
+    controlChartService.inspect=async(request,rowIds)=>{
+      if(inspectionDelay)await new Promise((resolve)=>setTimeout(resolve,inspectionDelay));
+      const {definition,...identity}=request;
+      return {request:{definition,...identity},rows:rowIds.map((rowId)=>({
+        rowId,values:[{column:"Lot",value:"lot-from-source",truncated:false},{column:"Timestamp",value:null,truncated:false}],
+      }))};
+    };
     dataService.getColumns=async()=>[["Measurement","DOUBLE"],["Group","VARCHAR"],["Order","DOUBLE"],["Inspected","DOUBLE"]];
     dataService.getColumnDisplayProps=async()=>[];
     document.documentElement.dataset.theme=dark?"dark":"light";
     void i18n.changeLanguage(locale).then(()=>setReady(true));
-    return ()=>{dataService.getColumns=oldColumns;dataService.getColumnDisplayProps=oldProps;};
-  },[locale,dark]);
+    return ()=>{dataService.getColumns=oldColumns;dataService.getColumnDisplayProps=oldProps;controlChartService.inspect=oldInspect;};
+  },[locale,dark,inspectionDelay]);
   const definition={...createControlChartDefinition({name:"Measurement",type:"continuous"}),chartType,
     memory: chartType === "ewma" ? {method:"ewma" as const,targetMean:50,sigma:2.0539,lambda:0.3,limitMultiplier:3}
       : chartType === "cusum" ? {method:"cusum" as const,targetMean:325,sigma:0.635,referenceValue:0.5,decisionInterval:6.6077} : undefined};
@@ -35,8 +47,23 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
       initialValue={mode==="edit"?{sourceDatasetId:dataset.id,definition}:undefined}
       onSubmit={async(_name,item)=>{if(fail)throw new Error("Cannot save this project");setSubmitted(JSON.stringify(item.definition));}} />}
     <output aria-label="Submitted definition">{submitted}</output>
-  </div> : <AnalysisView item={item} dataset={dataset}
-    runtime={{getDatasetGeneration:async()=>0,runControlChart:async(request):Promise<ControlChartResponse>=>{
+  </div> : <>{zoomProbe && <div>
+    <button onClick={()=>document.querySelectorAll<HTMLElement>(".analysis-msa-chart").forEach((node)=>
+      getInstanceByDom(node)?.dispatchAction({type:"dataZoom",start:20,end:80}))}>Zoom charts</button>
+    <button onClick={()=>{
+      const node=document.querySelector<HTMLElement>(".analysis-msa-chart");
+      if(node)getInstanceByDom(node)?.dispatchAction({type:"legendToggleSelect",name:i18n.t("controlChart.center")});
+    }}>Toggle centerline</button>
+    <button onClick={()=>{
+      if(zoomOutput.current)zoomOutput.current.textContent=JSON.stringify(
+        Array.from(document.querySelectorAll<HTMLElement>(".analysis-msa-chart"),node=>{
+          const value=getInstanceByDom(node)?.getOption().dataZoom;
+          return Array.isArray(value)?value.map((zoom)=>({start:zoom.start,end:zoom.end})):[];
+        }));
+    }}>Read chart zoom</button>
+    <output ref={zoomOutput} aria-label="Chart zoom" />
+  </div>}<AnalysisView item={item} dataset={{...dataset,generation}}
+    runtime={{getDatasetGeneration:async()=>generation,runControlChart:async(request):Promise<ControlChartResponse>=>{
       const {definition,...identity}=request;
       const points=[1,2,3,100].map((value,i)=>({label:String(i+1),rowIds:[String(i+1)],value,center:2,
         lower:definition.chartType==="run"?null:0,upper:definition.chartType==="run"?null:5,count:1,beyondLimits:definition.chartType!=="run"&&i===3}));
@@ -50,9 +77,11 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
           ...(definition.chartType==="cusum"?[{code:"cusumLower",points:memoryPoints}]:[]),
         ],warnings:["historicalBaseline","memoryAssumptions",...(definition.chartType==="ewma"?["ewmaStartup"]:[])]};
       }
-      return {...identity,chartType:definition.chartType,observations:4,charts:[
+      return {...identity,chartType:definition.chartType,observations:4,
+        ...(definition.chartType==="imr"?{imr:{mean:2,averageMr:1,sigma:1/1.128,flaggedPoints:1,movingRangeSignals:1,specificationExceedances:0,
+          hits:[{rule:"beyond3" as const,start:3,end:3}]}}:{}),charts:[
         {code:definition.chartType==="run"?"run":"individuals",points},
         ...(definition.chartType==="imr"?[{code:"movingRange",points:points.slice(1)}]:[]),
       ],warnings:definition.chartType==="run"?["phaseI","runMedianOnly"]:["phaseI","shortBaseline"]};
-    }}} />;
+    }}} /></>;
 }

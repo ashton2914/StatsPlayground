@@ -4,7 +4,7 @@ import { createMsaDefinition, MSA_STUDIES, MSA_MODELS, msaToleranceError } from 
 import { isValidMsaEmpShiftSettings } from "@/types/msaEmpShift";
 import { runMsaEmpShiftCommand } from "./msaEmpCommands";
 import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
-import { createControlChartDefinition, CONTROL_CHART_TYPES, isValidControlChartMemory } from "@/types/controlChart";
+import { createControlChartDefinition, CONTROL_CHART_TYPES, isValidControlChartMemory, isValidImrSettings, SPC_RULES } from "@/types/controlChart";
 import { createParetoDocument } from "@/components/analysis/adapters/paretoAnalysisAdapter";
 import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation } from "@/types/pareto";
 import { createProcessScreeningDocument } from "@/components/analysis/adapters/processScreeningAnalysisAdapter";
@@ -670,6 +670,8 @@ export const analysisCreateAdapters = {
   },
   controlChart: {
     async create(input, context) {
+      if (input.draft.definition && !isValidImrSettings(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.imr.invalid"));
       if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
         throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
       return createControlChartDocument(context.analysisId, context.name,
@@ -797,6 +799,8 @@ export const analysisUpdateValidators = {
   },
   controlChart: {
     buildNext(current, input, updatedAt) {
+      if (input.draft.definition && !isValidImrSettings(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.imr.invalid"));
       if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
         throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
       const next = { ...current, definition: clone(input.draft.definition),
@@ -961,6 +965,12 @@ export const analysisCommandSchemas = (() => {
     properties: { kind: { type: "string", const: "controlChart" }, chartType: enumSchema(CONTROL_CHART_TYPES),
       response: msaField, subgroup: nullableSchema(msaField), order: nullableSchema(msaField),
       sampleSizeColumn: nullableSchema(msaField), sampleSize: numberSchema(),
+      imr: nullableSchema(objectSchema({ required: ["rules", "measurement", "units", "source", "lsl", "usl", "metadata", "showNavigator"],
+        properties: { rules: { type: "array", items: enumSchema(SPC_RULES), maxItems: 9 },
+          measurement: { type: "string" }, units: { type: "string" },
+          source: { type: "string" }, lsl: nullableSchema(numberSchema()), usl: nullableSchema(numberSchema()),
+          metadata: { type: "array", items: msaField, maxItems: 6 }, showNavigator: { type: "boolean" } },
+        additionalProperties: false })),
       memory: nullableSchema({ type: "object", oneOf: [
         objectSchema({ required: ["method", "targetMean", "sigma", "lambda", "limitMultiplier"],
           properties: { method: { type: "string", const: "ewma" }, targetMean: numberSchema(),

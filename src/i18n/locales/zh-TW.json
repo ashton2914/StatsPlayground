@@ -162,6 +162,23 @@
     "readOnly": "此專案為唯讀。"
   },
   "controlChart": {
+    "imr": {
+      "phaseI":"第一階段使用目前資料估計。請審核所選單值圖規則及獨立的 MR 超限訊號；管制界限不是規格界限。",
+      "flagged":"SPC 訊號",
+      "settings":"I–MR 工程設定","preset":"訊號規則","presets":{"basic":"僅超出管制界限","nelson":"Nelson（8 項檢定）","westernElectric":"Western Electric（4 項檢定）","custom":"自訂"},
+      "rules":{"beyond3":"1 點超出 3σ","run9":"連續 9 點位於同側","trend6":"連續 6 點遞增或遞減","alternating14":"連續 14 點上下交替","twoOfThree2":"3 點中 2 點超出同側 2σ","fourOfFive1":"5 點中 4 點超出同側 1σ","within15":"連續 15 點嚴格位於 1σ 內","outside8":"連續 8 點超出 1σ（任一側）","run8":"連續 8 點位於同側"},
+      "invalid":"請檢查 I–MR 設定：規則不重複，中繼資料最多六欄，背景不超過 256 字元，規格界限為有限值且 LSL < USL。",
+      "measurement":"量測名稱","units":"單位","source":"資料來源 / 工程背景","lsl":"LSL（規格下限）","usl":"USL（規格上限）",
+      "context":"工程背景","unavailable":"無法使用","metadata":"時間戳記、批次及其他中繼資料（最多選 6 欄）","navigator":"顯示滑桿導覽器",
+      "sigma":"估計標準差（MR̄ / 1.128）","summaryCenter":"平均值 / 平均移動全距",
+      "counts":"單值圖標記端點：{{points}} · 規則命中：{{hits}} · MR 超限點：{{mr}} · 超出規格點：{{specs}}",
+      "rulePolicy":"附加規則僅用於單值圖。每個匹配視窗標記其端點；重疊規則分別計數。相等值中斷趨勢和交替序列，中心線上的點中斷同側連串。標準差為零時停用區域檢定。規則越多，誤報風險越高。",
+      "specPolicy":"規格是工程要求，不是統計管制界限。點線規格界限與超規格計數不改變管制界限或 SPC 訊號。",
+      "observation":"觀測順序","investigation":"訊號調查與解讀","inspectHint":"點選圖表資料點或檢查規則端點。依需求取得來源資料列；未提供的時間戳記或批次資訊顯示為無法使用。",
+      "ruleEvidence":"規則證據（前 30 個視窗）","window":"觀測視窗","inspect":"檢查","truncated":"僅列出前 30 個視窗；總數包含所有視窗。",
+      "stale":"資料來源或研究已變更。請重新計算後檢查。","copyEvidence":"複製 AI 解讀證據","copied":"證據已複製。請貼到現有 MCP 連線助理產生解讀。",
+      "aiHint":"報告內不執行 AI 服務，也不自動傳送資料。將有界證據複製到 MCP 連線助理，要求核驗目前研究、引用訊號視窗、區分規格並提出調查建議，不得斷言根因或 UAT 驗收通過。"
+    },
     "title": "管制圖",
     "chartType": "管制圖類型",
     "response": "量測值 / 計數",

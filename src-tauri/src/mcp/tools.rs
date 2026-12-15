@@ -1613,8 +1613,42 @@ pub struct OcCurveAnalysisUpdateDraft {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisCreateInput {
+    pub source_dataset_id: String,
+    pub draft: ControlChartAnalysisCreateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisCreateDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: crate::models::control_chart::ControlChartDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisUpdateInput {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: ControlChartAnalysisUpdateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisUpdateDraft {
+    pub definition: crate::models::control_chart::ControlChartDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisCreateToolInput {
+    ControlChart(ControlChartAnalysisCreateInput),
     OcCurve(OcCurveAnalysisCreateInput),
     ProcessScreening(ProcessScreeningAnalysisCreateInput),
     Distribution(DistributionAnalysisCreateInput),
@@ -1658,6 +1692,7 @@ pub struct HypothesisTestAnalysisUpdateInput {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisUpdateToolInput {
+    ControlChart(ControlChartAnalysisUpdateInput),
     OcCurve(OcCurveAnalysisUpdateInput),
     ProcessScreening(ProcessScreeningAnalysisUpdateInput),
     Distribution(DistributionAnalysisUpdateInput),
@@ -1719,6 +1754,7 @@ pub struct FitModelAnalysisDefinition {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum AnalysisDefinition {
+    ControlChart(crate::models::control_chart::ControlChartDefinition),
     OcCurve(crate::models::oc_curve::OcCurveDefinition),
     ProcessScreening(crate::models::process_screening::ProcessScreeningDefinition),
     Distribution(DistributionAnalysisDefinition),
@@ -1822,6 +1858,7 @@ pub struct DatasetMeta {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum AnalysisKind {
+    ControlChart,
     OcCurve,
     ProcessScreening,
     Distribution,
@@ -3018,7 +3055,7 @@ mod tests {
         let variants = entry.input_schema["oneOf"]
             .as_array()
             .expect("analysis create oneOf variants");
-        assert_eq!(variants.len(), 6);
+        assert_eq!(variants.len(), 7);
         assert!(variants.iter().any(|variant| {
             variant["properties"]["analysisKind"]["const"] == json!("distribution")
                 && variant["required"]
@@ -3034,6 +3071,30 @@ mod tests {
             invalid.is_err(),
             "analysis.create accepted a missing draft payload"
         );
+    }
+
+    #[test]
+    fn control_chart_mcp_accepts_typed_create_update_and_run_output() {
+        let definition = json!({"kind":"controlChart","chartType":"imr","response":{"name":"Diameter","type":"continuous"},
+            "subgroup":null,"order":null,"sampleSizeColumn":null,"sampleSize":1.0,
+            "imr":{"rules":["beyond3","trend6"],"measurement":"Diameter","units":"mm","source":"Synthetic",
+                "lsl":9.0,"usl":11.0,"metadata":[],"showNavigator":false}});
+        let create = json!({"analysisKind":"controlChart","sourceDatasetId":"synthetic",
+            "draft":{"name":"I-MR","definition":definition}});
+        let normalized = normalize_json::<AnalysisCreateToolInput>(create.clone()).unwrap();
+        assert_eq!(normalized, create);
+        assert!(serde_json::from_value::<AnalysisUpdateToolInput>(json!({
+            "analysisKind":"controlChart","analysisId":"imr-1","expectedConfigRevision":1,
+            "draft":{"definition":definition}
+        })).is_ok());
+        assert!(serde_json::from_value::<AnalysisDefinition>(definition.clone()).is_ok());
+        assert!(serde_json::from_value::<AnalysisExecutionState>(json!({
+            "status":"success","analysisKind":"controlChart","analysisId":"imr-1","datasetId":"synthetic",
+            "configRevision":1,"request":{},"result":{"chartType":"imr","imr":{"hits":[]}}
+        })).is_ok());
+        let mut bad = definition;
+        bad["imr"]["result"] = json!({});
+        assert!(serde_json::from_value::<AnalysisDefinition>(bad).is_err());
     }
 
     #[test]

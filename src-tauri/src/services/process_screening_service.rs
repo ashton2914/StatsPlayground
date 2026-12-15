@@ -184,6 +184,7 @@ impl<'a> ProcessScreeningService<'a> {
                         config_revision: request.config_revision,
                         request_fingerprint: request.request_fingerprint.clone(),
                         definition: ControlChartDefinition {
+                            imr: None,
                             kind: "controlChart".into(),
                             chart_type: ControlChartType::Imr,
                             response: d.responses[i].clone(),

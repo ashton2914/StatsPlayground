@@ -162,6 +162,23 @@
     "readOnly": "此项目为只读。"
   },
   "controlChart": {
+    "imr": {
+      "phaseI":"第一阶段使用当前数据估计。请审核所选单值图规则及独立的 MR 超限信号；控制限不是规格限。",
+      "flagged":"SPC 信号",
+      "settings":"I–MR 工程设置","preset":"信号规则","presets":{"basic":"仅超出控制限","nelson":"Nelson（8 项检验）","westernElectric":"Western Electric（4 项检验）","custom":"自定义"},
+      "rules":{"beyond3":"1 点超出 3σ","run9":"连续 9 点位于同侧","trend6":"连续 6 点递增或递减","alternating14":"连续 14 点上下交替","twoOfThree2":"3 点中 2 点超出同侧 2σ","fourOfFive1":"5 点中 4 点超出同侧 1σ","within15":"连续 15 点严格位于 1σ 内","outside8":"连续 8 点超出 1σ（任一侧）","run8":"连续 8 点位于同侧"},
+      "invalid":"请检查 I–MR 设置：规则不重复，元数据最多六列，上下文不超过 256 字符，规格限为有限值且 LSL < USL。",
+      "measurement":"测量名称","units":"单位","source":"数据来源 / 工程背景","lsl":"LSL（规格下限）","usl":"USL（规格上限）",
+      "context":"工程背景","unavailable":"不可用","metadata":"时间戳、批次及其他元数据（最多选 6 列）","navigator":"显示滑块导航器",
+      "sigma":"估计标准差（MR̄ / 1.128）","summaryCenter":"均值 / 平均移动极差",
+      "counts":"单值图标记端点：{{points}} · 规则命中：{{hits}} · MR 超限点：{{mr}} · 超出规格点：{{specs}}",
+      "rulePolicy":"附加规则仅用于单值图。每个匹配窗口标记其端点；重叠规则分别计数。相等值中断趋势和交替序列，中心线上的点中断同侧连串。标准差为零时停用区域检验。规则越多，误报风险越高。",
+      "specPolicy":"规格是工程要求，不是统计控制限。点线规格限与超规格计数不改变控制限或 SPC 信号。",
+      "observation":"观测顺序","investigation":"信号调查与解读","inspectHint":"点击图表数据点或检查规则端点。按需获取源数据行；未提供的时间戳或批次信息显示为不可用。",
+      "ruleEvidence":"规则证据（前 30 个窗口）","window":"观测窗口","inspect":"检查","truncated":"仅列出前 30 个窗口；总数包含所有窗口。",
+      "stale":"数据源或研究已更改。请重新计算后检查。","copyEvidence":"复制 AI 解读证据","copied":"证据已复制。请粘贴到现有 MCP 连接助手生成解读。",
+      "aiHint":"报告内不运行 AI 服务，也不自动发送数据。将有界证据复制到 MCP 连接助手，要求核验当前研究、引用信号窗口、区分规格并提出调查建议，不得断言根因或 UAT 验收通过。"
+    },
     "title": "控制图",
     "chartType": "控制图类型",
     "response": "测量值 / 计数",

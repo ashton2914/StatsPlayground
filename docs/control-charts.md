@@ -44,9 +44,10 @@ Lower count/rate limits are bounded by zero; binomial limits respect their
 physical upper bound. Zero estimated variation produces coincident limits and
 an explicit warning.
 
-Only points **strictly beyond** limits are flagged. Run Charts use a median
+By default, only points **strictly beyond** limits are flagged. I–MR optionally
+supports supplementary tests as described below. Run Charts use a median
 centerline without control limits, run tests or three-sigma signals.
-Supplementary run rules, overdispersion corrections, historical/frozen limits for
+Supplementary rules for other chart types, overdispersion corrections, historical/frozen limits for
 the eight core charts, and automatic baseline selection are not implemented. Control limits are not
 specification limits; short baselines require review.
 
@@ -58,6 +59,77 @@ historical process standard deviation `sigma`. Both inputs start blank. Establis
 these parameters from an independently reviewed, representative in-control process;
 do not substitute specification limits, a tolerance, or a subgroup sample size.
 The supplied sigma describes the individual observations being monitored.
+## I–MR engineering diagnostics
+
+Edit Inputs offers beyond-limit-only (the unchanged legacy/default behavior),
+Nelson and Western Electric presets, and individual rule checkboxes. Nelson
+selects tests 1–8 below; Western Electric selects 1, 5, 6 and a same-side run of
+8 instead of Nelson's 9. Supplementary normal-zone rules apply **only to
+Individuals**. MR retains its own beyond-limit test; its distribution is not
+treated as normal.
+
+| Test | Exact predicate |
+| --- | --- |
+| 1 | One value strictly outside mean ± 3 sigma |
+| 2 | 9 consecutive values strictly on the same side of the mean |
+| 3 | 6 consecutive values strictly increasing or decreasing |
+| 4 | 14 consecutive values strictly alternating up and down |
+| 5 | At least 2 of 3 values strictly beyond 2 sigma on the same side |
+| 6 | At least 4 of 5 values strictly beyond 1 sigma on the same side |
+| 7 | 15 consecutive values strictly inside mean ± 1 sigma |
+| 8 | 8 consecutive values strictly outside mean ± 1 sigma, either or both sides |
+
+Every full sliding window is evaluated, including overlapping windows. A hit
+marks the window's **endpoint**, not every value in the window. Rule-hit counts
+and unique flagged endpoints are separate; neither is a count of independent
+process episodes. Equality does not exceed a zone boundary. Ties break trends
+and alternation; center-line values break same-side runs. With zero estimated
+sigma, zone tests are disabled and the existing zero-variation warning remains.
+Additional rules increase false alarms. No detected signal is not proof of
+stability, especially with a short, autocorrelated or non-normal Phase I baseline.
+
+The summary above the charts shows the mean, average moving range, estimated
+sigma, both panels' limits and separate signal/specification counts. Display
+formatting is locale-aware with up to six significant digits; internal results
+remain full precision. Observation indices follow the actual configured order,
+not row IDs. The paired charts share one legend. Slider navigators start hidden;
+enable them in Edit Inputs. Mouse/touch inside-zoom remains available.
+
+Measurement name, units and source context are optional user inputs (up to 256
+characters); absent units remain unavailable, and the table name is the default
+source label. Select up to six timestamp, lot or other metadata columns.
+Click a point or use a rule window's **Inspect** action for keyboard-accessible
+investigation. Source rows are fetched on demand: at most two rows and eight
+columns, with each text cell limited to 256 characters and truncation indicated.
+The response is fenced by analysis identity, revision, request fingerprint,
+dataset generation and selection token. Changing the source masks prior
+inspection immediately; missing metadata is never fabricated.
+
+Optional finite LSL/USL must satisfy LSL < USL when both are supplied.
+Specification lines are dotted and appear on Individuals only. Exceedances
+are counted separately and do not alter estimates, limits or rule signals.
+
+**Copy AI interpretation evidence** creates a bounded, structured packet for
+the user's existing MCP-connected assistant: identity, engineering context,
+estimates/limits, full counts, the first 30 rule windows, and up to 10 MR
+examples. Truncation is explicit. Copying is user-initiated; nothing is sent to
+an AI provider automatically, and the report does not pretend to generate AI.
+Paste the packet into that assistant to generate the engineering interpretation.
+The built-in MCP guide requires verifying the current study and source first,
+citing windows/row evidence, disclosing assumptions, and presenting
+investigations as hypotheses rather than root-cause or acceptance claims.
+
+All settings use the existing optional `definition.imr` contract and survive
+save/reopen. Older definitions without that property retain their behavior.
+Computed diagnostics and inspection results are never saved in the project.
+Switching to another chart type removes I–MR-only settings.
+
+Rule reference: [NIST/SEMATECH variables control charts and WECO rules](https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc32.htm).
+Nelson test numbering follows Lloyd S. Nelson, *The Shewhart Control Chart—Tests
+for Special Causes*, Journal of Quality Technology 16(4), 1984, pp. 237–239.
+The strict tie/zone conventions and endpoint marking above define this
+implementation explicitly.
+
 Subgroup and sample-size-column roles are unavailable for these methods.
 
 The existing Control Charts dialog and shared Analysis results are the UI

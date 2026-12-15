@@ -1,5 +1,68 @@
 use super::*;
 
+#[test]
+fn control_chart_imr_rule_windows_boundaries_and_ties() {
+    use SpcRule::*;
+    let hits = |values: &[f64], rule| evaluate_imr_rules(values, 0.0, 1.0, &[rule]);
+    assert!(hits(&[3.0, -3.0], Beyond3).is_empty());
+    assert!(
+        evaluate_imr_rules(&[10.0 + 3.0 * 0.1], 10.0, 0.1, &[Beyond3]).is_empty(),
+        "a value exactly on the computed limit must not be a signal"
+    );
+    assert!(evaluate_imr_rules(&[10.0 + 2.0 * 0.1; 3], 10.0, 0.1, &[TwoOfThree2]).is_empty());
+    assert_eq!(hits(&[3.01], Beyond3)[0].end, 0);
+    assert!(hits(&[1.0; 8], Run9).is_empty());
+    assert_eq!(hits(&[1.0; 9], Run9)[0].start, 0);
+    assert_eq!(hits(&[-1.0; 8], Run8).len(), 1);
+    assert!(hits(&[1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0], Run9).is_empty());
+    assert_eq!(hits(&[0., 1., 2., 3., 4., 5.], Trend6).len(), 1);
+    assert!(hits(&[0., 1., 2., 2., 4., 5.], Trend6).is_empty());
+    let alternate = (0..14).map(|i| (i % 2) as f64).collect::<Vec<_>>();
+    assert_eq!(hits(&alternate, Alternating14).len(), 1);
+    assert!(hits(&[2., 2., 0.], TwoOfThree2).is_empty());
+    assert_eq!(hits(&[2.1, 0., 2.2], TwoOfThree2).len(), 1);
+    assert!(hits(&[2.1, -2.2, 0.], TwoOfThree2).is_empty());
+    assert_eq!(hits(&[1.1, 1.2, 0., 1.3, 1.4], FourOfFive1).len(), 1);
+    assert_eq!(hits(&[0.5; 15], Within15).len(), 1);
+    assert!(hits(&[1.0; 15], Within15).is_empty());
+    assert_eq!(hits(&[1.1; 8], Outside8).len(), 1);
+    assert!(hits(&[1.; 8], Outside8).is_empty());
+    assert!(evaluate_imr_rules(&[0.; 20], 0., 0., &[Within15, Run9]).is_empty());
+    let overlap = evaluate_imr_rules(&[1.1; 10], 0., 1., &[Run8, Run9]);
+    assert_eq!(overlap.len(), 5);
+    assert_eq!(
+        overlap.iter().map(|h| h.end).collect::<BTreeSet<_>>().len(),
+        3
+    );
+}
+
+#[test]
+fn control_chart_imr_summary_specs_are_not_signals_and_settings_validate() {
+    let mut req = request(ControlChartType::Imr);
+    req.definition.imr = Some(ImrSettings {
+        rules: vec![SpcRule::Beyond3],
+        lsl: Some(1.5),
+        usl: Some(2.5),
+        ..Default::default()
+    });
+    let output = compute(&req, &rows(&[1., 2., 3.])).unwrap();
+    let summary = output.imr.unwrap();
+    near(summary.mean, 2.);
+    near(summary.average_mr, 1.);
+    near(summary.sigma, 1. / 1.128);
+    assert_eq!(summary.specification_exceedances, 2);
+    assert_eq!(summary.flagged_points, 0);
+    assert!(summary.hits.is_empty());
+    req.definition.imr.as_mut().unwrap().lsl = Some(3.);
+    assert!(validate_definition(&req.definition).is_err());
+    req.definition.imr.as_mut().unwrap().lsl = None;
+    req.definition.imr.as_mut().unwrap().rules = vec![SpcRule::Run9; 2];
+    assert!(validate_definition(&req.definition).is_err());
+    req.definition.imr.as_mut().unwrap().rules.clear();
+    req.definition.chart_type = ControlChartType::Run;
+    assert!(validate_definition(&req.definition).is_err());
+}
+
 fn request(chart_type: ControlChartType) -> ControlChartRequest {
     ControlChartRequest {
         analysis_kind: "controlChart".into(),
@@ -24,6 +87,7 @@ fn request(chart_type: ControlChartType) -> ControlChartRequest {
             sample_size_column: None,
             sample_size: 10.0,
             memory: None,
+            imr: None,
         },
     }
 }
@@ -455,6 +519,75 @@ fn control_chart_flags_only_points_strictly_beyond_limits() {
     let out = compute(&request(ControlChartType::Imr), &rows(&[4., 4., 4.])).unwrap();
     assert!(!out.charts[0].points.iter().any(|p| p.beyond_limits));
     assert!(out.warnings.contains(&"zeroVariation".into()));
+}
+
+#[test]
+fn control_chart_imr_inspection_is_bounded_and_rejects_stale_bindings() {
+    let state = AppState::new().unwrap();
+    let mut req = request(ControlChartType::Imr);
+    {
+        let db = state.db.lock().unwrap();
+        db.create_empty_table(
+            &req.dataset_id,
+            "inspection",
+            &["y".into(), "lot".into()],
+            &["DOUBLE".into(), "VARCHAR".into()],
+        )
+        .unwrap();
+        let table =
+            DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(&req.dataset_id));
+        db.conn()
+            .execute(
+                &format!("INSERT INTO {table} (_row_id,y,lot) VALUES (?, ?, ?), (?, ?, ?)"),
+                duckdb::params![
+                    1_i64,
+                    1.0,
+                    "批".repeat(300),
+                    2_i64,
+                    2.0,
+                    Option::<String>::None
+                ],
+            )
+            .unwrap();
+    }
+    let mut lot = field("lot");
+    lot.field_type = "nominal".into();
+    req.definition.imr = Some(ImrSettings {
+        metadata: vec![lot],
+        ..Default::default()
+    });
+    let service = ControlChartService::new(&state);
+    let output = service
+        .inspect(req.clone(), vec!["1".into(), "2".into()])
+        .unwrap();
+    assert_eq!(output.rows.len(), 2);
+    assert_eq!(output.rows[0].values.len(), 2);
+    assert_eq!(
+        output.rows[0].values[1]
+            .value
+            .as_ref()
+            .unwrap()
+            .chars()
+            .count(),
+        256
+    );
+    assert!(output.rows[0].values[1].truncated);
+    assert!(output.rows[1].values[1].value.is_none());
+    assert!(!output.rows[1].values[1].truncated);
+    for row_ids in [
+        vec![],
+        vec!["1".into(); 3],
+        vec!["1 OR 1=1".into()],
+        vec!["999".into()],
+    ] {
+        assert!(service.inspect(req.clone(), row_ids).is_err());
+    }
+    req.generation = 99;
+    assert!(service.inspect(req.clone(), vec!["1".into()]).is_err());
+    req.generation = 0;
+    req.definition.imr.as_mut().unwrap().metadata[0].column_id = Some("wrong".into());
+    assert!(service.inspect(req.clone(), vec!["1".into()]).is_err());
+    assert!(service.run(req).is_err());
 }
 
 #[test]

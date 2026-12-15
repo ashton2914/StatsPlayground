@@ -162,6 +162,23 @@
     "readOnly": "This project is read-only."
   },
   "controlChart": {
+    "imr": {
+      "phaseI":"Phase I estimates use the current data. Review the selected Individuals rules and the separate MR beyond-limit signals; control limits are not specification limits.",
+      "flagged":"SPC signals",
+      "settings": "I–MR engineering settings", "preset": "Signal rules", "presets": {"basic":"Beyond limits only","nelson":"Nelson (8 tests)","westernElectric":"Western Electric (4 tests)","custom":"Custom"},
+      "rules": {"beyond3":"1 point beyond 3σ","run9":"9 points on one side","trend6":"6 points increasing or decreasing","alternating14":"14 alternating points","twoOfThree2":"2 of 3 beyond 2σ on one side","fourOfFive1":"4 of 5 beyond 1σ on one side","within15":"15 points strictly within 1σ","outside8":"8 points beyond 1σ (either side)","run8":"8 points on one side"},
+      "invalid": "Check I–MR settings: unique rules, at most six metadata columns, context up to 256 characters, and finite specifications with LSL < USL.",
+      "measurement":"Measurement name","units":"Units","source":"Data source / engineering context","lsl":"LSL (specification)","usl":"USL (specification)",
+      "context":"Engineering context","unavailable":"Unavailable","metadata":"Timestamp, lot and other metadata (select up to 6 columns)",
+      "navigator":"Show slider navigators","sigma":"Estimated sigma (MR̄ / 1.128)","summaryCenter":"Mean / average MR",
+      "counts":"Individuals flagged endpoints: {{points}} · Rule hits: {{hits}} · MR beyond-limit points: {{mr}} · Specification exceedances: {{specs}}",
+      "rulePolicy":"Supplementary rules apply only to Individuals. Each matching window flags its endpoint; overlapping rules count separately. Ties break trends and alternating sequences; center-line points break side runs. Zero sigma disables zone tests. More rules increase false alarms.",
+      "specPolicy":"Specifications are engineering requirements, not control limits. Dotted specification lines and exceedance counts never change statistical limits or SPC signals.",
+      "observation":"Observation order","investigation":"Signal investigation and interpretation","inspectHint":"Click a chart point or Inspect a rule endpoint. Source rows are fetched only on demand; missing timestamp/lot metadata is unavailable.",
+      "ruleEvidence":"Rule evidence (first 30 windows)","window":"Observation window","inspect":"Inspect","truncated":"Only the first 30 windows are listed; totals include all windows.",
+      "stale":"Source or study changed. Recompute before inspecting.","copyEvidence":"Copy AI interpretation evidence","copied":"Evidence copied. Paste into your existing MCP-connected assistant to generate the interpretation.",
+      "aiHint":"No AI provider runs inside this report and nothing is sent automatically. Copy the bounded evidence to your MCP-connected assistant; ask it to verify the current study, cite signal windows, distinguish specifications, and recommend investigations without claiming root cause or UAT acceptance."
+    },
     "title": "Control Charts",
     "chartType": "Chart type",
     "response": "Measurement / count",

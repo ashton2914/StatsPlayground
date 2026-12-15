@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ControlChartEditorItem } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
-import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
+import { Button, Checkbox, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
-import { CONTROL_CHART_TYPES, createControlChartDefinition, isValidControlChartMemory, withControlChartType, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
+import { CONTROL_CHART_TYPES, SPC_RULES, SPC_PRESETS, createImrSettings, createControlChartDefinition, isValidControlChartMemory, isValidImrSettings, withControlChartType, type ImrSettings, type ControlChartDefinition, type ControlChartType } from "@/types/controlChart";
 import "./controlChart.css";
 
 export function ControlChartDialog({ dataset, defaultName, initialValue, initialChartType = "imr", onCancel, onSubmit }: {
@@ -46,6 +46,8 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
   const grouped = definition && ["xbarR", "xbarS"].includes(definition.chartType);
   const denominator = definition && ["p", "np", "u"].includes(definition.chartType);
   const memory = definition?.memory;
+  const imr = definition?.imr ?? createImrSettings();
+  const updateImr = (patch: Partial<ImrSettings>) => setDefinition((d) => d && ({ ...d, imr: { ...(d.imr ?? createImrSettings()), ...patch } }));
   const chooseRole = (key: "response" | "subgroup" | "order" | "sampleSizeColumn", required = false) => (
     <Select key={key} label={t(`controlChart.${key}`)} value={definition?.[key]?.name ?? ""} required={required}
       onChange={(e) => {
@@ -73,6 +75,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
         e.preventDefault();
         if (!definition || busy) return;
         if (!isValidControlChartMemory(definition)) { setError(t("controlChart.invalidMemory")); return; }
+        if (!isValidImrSettings(definition)) { setError(t("controlChart.imr.invalid")); return; }
         setBusy(true); setError(null);
         try { await onSubmit(name.trim(), { sourceDatasetId: dataset.id, definition }); }
         catch (e) { setError(String(e)); setBusy(false); }
@@ -110,6 +113,38 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
               </>}
             </>}
           </div>
+          {definition.chartType === "imr" && <>
+            <h3>{t("controlChart.imr.settings")}</h3>
+            <Select label={t("controlChart.imr.preset")}
+              value={Object.entries(SPC_PRESETS).find(([, rules]) => rules.length === imr.rules.length && rules.every((r) => imr.rules.includes(r)))?.[0] ?? "custom"}
+              onChange={(e) => { const preset = SPC_PRESETS[e.target.value as keyof typeof SPC_PRESETS]; if (preset) updateImr({ rules: [...preset] }); }}>
+              {Object.keys(SPC_PRESETS).map((p) => <option key={p} value={p}>{t(`controlChart.imr.presets.${p}`)}</option>)}
+              <option value="custom">{t("controlChart.imr.presets.custom")}</option>
+            </Select>
+            <div className="sp-control-chart-grid">{SPC_RULES.map((rule) => <Checkbox key={rule} checked={imr.rules.includes(rule)}
+              onChange={(e) => updateImr({ rules: e.target.checked ? [...imr.rules, rule] : imr.rules.filter((r) => r !== rule) })}>
+              {t(`controlChart.imr.rules.${rule}`)}
+            </Checkbox>)}</div>
+            <p>{t("controlChart.imr.rulePolicy")}</p>
+            <div className="sp-control-chart-grid">
+              {(["measurement", "units", "source"] as const).map((key) => <Field key={key} label={t(`controlChart.imr.${key}`)}>
+                <TextField value={imr[key]} maxLength={256} placeholder={key === "measurement" ? definition.response.name : undefined}
+                  onChange={(e) => updateImr({ [key]: e.target.value })} />
+              </Field>)}
+              {(["lsl", "usl"] as const).map((key) => <NumberField key={key} label={t(`controlChart.imr.${key}`)} value={imr[key] ?? ""} step="any"
+                onValueChange={(v) => updateImr({ [key]: v ?? null })} />)}
+            </div>
+            <p>{t("controlChart.imr.specPolicy")}</p>
+            <h3>{t("controlChart.imr.metadata")}</h3>
+            <div className="sp-control-chart-grid">{fields.map((field) => <Checkbox key={field.name}
+              checked={imr.metadata.some((f) => f.name === field.name)}
+              disabled={imr.metadata.length >= 6 && !imr.metadata.some((f) => f.name === field.name)}
+              onChange={(e) => updateImr({ metadata: e.target.checked ? [...imr.metadata, field] : imr.metadata.filter((f) => f.name !== field.name) })}>
+              {field.name}
+            </Checkbox>)}</div>
+            <Checkbox checked={imr.showNavigator} onChange={(e) => updateImr({ showNavigator: e.target.checked })}>{t("controlChart.imr.navigator")}</Checkbox>
+            {!isValidImrSettings(definition) && <p role="alert">{t("controlChart.imr.invalid")}</p>}
+          </>}
           {memory && <p>{t(`controlChart.hints.${memory.method}`)}</p>}
           <p>{t(`controlChart.hints.${grouped ? "subgroups" : definition.chartType === "np" ? "np" : definition.chartType === "p" ? "p" : definition.chartType === "u" ? "u" : definition.chartType === "c" ? "c" : "ordered"}`)}</p>
         </fieldset>}
@@ -118,7 +153,7 @@ export function ControlChartDialog({ dataset, defaultName, initialValue, initial
       </div>
       <div className="sp-dialog-footer">
         <Button type="button" onClick={onCancel} disabled={busy}>{t("common.cancel")}</Button>
-        <Button type="submit" variant="primary" disabled={busy || !definition || !name.trim() || !!definition && !isValidControlChartMemory(definition) || !!grouped && !definition.subgroup
+        <Button type="submit" variant="primary" disabled={busy || !definition || !name.trim() || !!definition && (!isValidControlChartMemory(definition) || !isValidImrSettings(definition)) || !!grouped && !definition.subgroup
           || !!denominator && !definition.sampleSizeColumn && definition.sampleSize <= 0}>{t(busy ? "controlChart.running" : "msa.create")}</Button>
       </div>
     </form>

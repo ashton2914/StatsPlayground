@@ -7,12 +7,43 @@ use crate::error::AppError;
 use crate::models::control_chart::*;
 use crate::state::AppState;
 
+#[path = "control_chart_rules.rs"]
+mod imr_rules;
+use imr_rules::evaluate_imr_rules;
+
 fn invalid(message: impl Into<String>) -> AppError {
     AppError::InvalidParam(message.into())
 }
 
 pub(crate) fn validate_definition(d: &ControlChartDefinition) -> Result<(), AppError> {
     use ControlChartType::*;
+    if let Some(s) = &d.imr {
+        if d.chart_type != Imr
+            || s.rules.iter().collect::<BTreeSet<_>>().len() != s.rules.len()
+            || [&s.measurement, &s.units, &s.source]
+                .iter()
+                .any(|v| v.chars().count() > 256)
+            || s.lsl.is_some_and(|v| !v.is_finite())
+            || s.usl.is_some_and(|v| !v.is_finite())
+            || s.lsl.zip(s.usl).is_some_and(|(lo, hi)| lo >= hi)
+            || s.metadata.len() > 6
+            || s.metadata
+                .iter()
+                .map(|f| &f.name)
+                .collect::<BTreeSet<_>>()
+                .len()
+                != s.metadata.len()
+            || s.metadata.iter().any(|f| {
+                f.name.trim().is_empty()
+                    || f.name.chars().count() > 256
+                    || !matches!(f.field_type.as_str(), "continuous" | "nominal" | "ordinal")
+            })
+        {
+            return Err(invalid(
+                "Invalid I-MR rules, context, metadata or specification limits",
+            ));
+        }
+    }
     let positive = |v: f64| v.is_finite() && v > 0.0;
     let valid_memory = match (&d.chart_type, &d.memory) {
         (
@@ -121,6 +152,85 @@ impl<'a> ControlChartService<'a> {
         };
         compute(&request, &rows)
     }
+
+    pub fn inspect(
+        &self,
+        request: ControlChartRequest,
+        row_ids: Vec<String>,
+    ) -> Result<ControlChartInspection, AppError> {
+        validate_definition(&request.definition)?;
+        if request.analysis_kind != "controlChart"
+            || request.definition.chart_type != ControlChartType::Imr
+            || request.analysis_id.trim().is_empty()
+            || request.config_revision == 0
+            || request.request_fingerprint.is_empty()
+            || row_ids.is_empty()
+            || row_ids.len() > 2
+        {
+            return Err(invalid("Invalid I-MR inspection request"));
+        }
+        let db = self
+            .state
+            .db
+            .lock()
+            .map_err(|e| AppError::Database(e.to_string()))?;
+        if db.get_dataset_generation(&request.dataset_id)? != request.generation {
+            return Err(invalid("Stale dataset generation"));
+        }
+        let descriptors = db.get_table_column_descriptors(&request.dataset_id)?;
+        let mut fields = vec![&request.definition.response];
+        fields.extend(request.definition.order.iter());
+        fields.extend(request.definition.imr.iter().flat_map(|s| &s.metadata));
+        let mut seen = BTreeSet::new();
+        fields.retain(|f| seen.insert(&f.name));
+        for f in &fields {
+            if !descriptors.iter().any(|c| {
+                c.name == f.name && f.column_id.as_ref().is_none_or(|id| id == &c.column_id)
+            }) {
+                return Err(invalid("Invalid or stale inspection column"));
+            }
+        }
+        let columns = fields
+            .iter()
+            .map(|f| {
+                format!(
+                    "LEFT(CAST({} AS VARCHAR), 257)",
+                    DuckDbEngine::quote_identifier(&f.name)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let table =
+            DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(&request.dataset_id));
+        let mut statement = db
+            .conn()
+            .prepare(&format!("SELECT {columns} FROM {table} WHERE _row_id = ?"))?;
+        let mut rows = Vec::new();
+        for row_id in row_ids {
+            let id = row_id
+                .parse::<i64>()
+                .map_err(|_| invalid("Invalid row identity"))?;
+            if id < 0 || id.to_string() != row_id {
+                return Err(invalid("Invalid row identity"));
+            }
+            let mut query = statement.query(duckdb::params![id])?;
+            let row = query
+                .next()?
+                .ok_or_else(|| invalid("Source row is no longer available"))?;
+            let mut values = Vec::new();
+            for (index, field) in fields.iter().enumerate() {
+                let value: Option<String> = row.get(index)?;
+                let truncated = value.as_ref().is_some_and(|v| v.chars().count() > 256);
+                values.push(ControlChartInspectionValue {
+                    column: field.name.clone(),
+                    value: value.map(|v| v.chars().take(256).collect()),
+                    truncated,
+                });
+            }
+            rows.push(ControlChartInspectionRow { row_id, values });
+        }
+        Ok(ControlChartInspection { request, rows })
+    }
 }
 
 #[derive(Debug)]
@@ -138,6 +248,14 @@ fn read_rows(
     let d = &request.definition;
     let columns = db.get_user_columns(&request.dataset_id)?;
     let descriptors = db.get_table_column_descriptors(&request.dataset_id)?;
+    for f in d.imr.iter().flat_map(|s| &s.metadata) {
+        if !descriptors
+            .iter()
+            .any(|c| c.name == f.name && f.column_id.as_ref().is_none_or(|id| id == &c.column_id))
+        {
+            return Err(invalid("Invalid or stale metadata column"));
+        }
+    }
     for (field, numeric) in [
         (Some(&d.response), true),
         (d.subgroup.as_ref(), false),
@@ -544,6 +662,34 @@ pub(crate) fn compute(
     }) {
         warnings.push("zeroVariation".into());
     }
+    let imr = if d.chart_type == ControlChartType::Imr {
+        let average_mr = charts[1].points[0].center;
+        let sigma = average_mr / 1.128;
+        let rules = d
+            .imr
+            .as_ref()
+            .map(|s| s.rules.as_slice())
+            .unwrap_or(&[SpcRule::Beyond3]);
+        let hits = evaluate_imr_rules(&values, charts[0].points[0].center, sigma, rules);
+        Some(ImrDiagnostics {
+            mean: charts[0].points[0].center,
+            average_mr,
+            sigma,
+            flagged_points: hits.iter().map(|h| h.end).collect::<BTreeSet<_>>().len(),
+            moving_range_signals: charts[1].points.iter().filter(|p| p.beyond_limits).count(),
+            specification_exceedances: values
+                .iter()
+                .filter(|&&v| {
+                    d.imr.as_ref().is_some_and(|s| {
+                        s.lsl.is_some_and(|lo| v < lo) || s.usl.is_some_and(|hi| v > hi)
+                    })
+                })
+                .count(),
+            hits,
+        })
+    } else {
+        None
+    };
     Ok(ControlChartResponse {
         analysis_kind: "controlChart".into(),
         analysis_id: request.analysis_id.clone(),
@@ -555,6 +701,7 @@ pub(crate) fn compute(
         observations: rows.len(),
         charts,
         warnings,
+        imr,
     })
 }
 
