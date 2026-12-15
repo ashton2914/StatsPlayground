@@ -2,7 +2,8 @@
   "doe": {
     "menu": "DOE",
     "nominal": "類別水準範例 Material: X, Y。類別因子不能追加中心點，主效應最多 16 欄。",
-    "title": "設計實驗",
+    "title": "新增 DOE",
+    "remove": "刪除 {{name}}？已建立的資料表會保留。",
     "method": "設計方法",
     "full": "全因子",
     "fraction": "部分因子",

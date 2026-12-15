@@ -1,33 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, NumberField, Select } from '@/components/ui';
+import { Button, Checkbox, NumberField, Select, TextField } from '@/components/ui';
 import { defaults, generate, methods, type Method } from './design';
+import type { DoeDocument } from './documents';
 import './doe.css';
 
 interface Props {
-  close: () => void;
+  document: DoeDocument;
+  readOnly: boolean;
+  rename: (name: string) => void;
+  change: (options: typeof defaults) => void;
   create: (design: ReturnType<typeof generate>, method: string) => Promise<void>;
 }
 
-export function DoeDialog({ close, create }: Props) {
+export function DoeEditor({ document, readOnly, rename, change: changeOptions, create }: Props) {
   const { t } = useTranslation();
   const label = (key: string) => t('doe.' + key);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [o, set] = useState(defaults);
+  const o = document.options;
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState('');
-  useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
   const result = useMemo(() => {
     try { return { data: generate(o) }; } catch (e) { return { problem: (e as Error).message }; }
   }, [o]);
   const d = result.data, m = o.method;
   function update(change: Partial<typeof defaults>) {
     fail('');
-    set({ ...o, ...change });
+    try { changeOptions({ ...o, ...change }); } catch (e) { fail(String(e)); }
   }
   function number(key: 'runs' | 'seed' | 'reps' | 'centers' | 'effect', caption: string = key) {
     return <NumberField label={label(caption)} value={Number.isNaN(o[key]) ? '' : o[key]}
@@ -37,15 +36,39 @@ export function DoeDialog({ close, create }: Props) {
     return <Checkbox checked={o[key]} onChange={e => update({ [key]: e.target.checked })}>{label(key)}</Checkbox>;
   }
   async function submit() {
-    if (!d || busy) return;
+    if (!d || busy || readOnly) return;
     setBusy(true);
-    try { await create(d, label(m)); close(); } catch (e) { fail(String(e)); setBusy(false); }
+    try { await create(d, label(m)); } catch (e) { fail(String(e)); } finally { setBusy(false); }
   }
-  return <dialog ref={dialog} className="sp-dialog doe-dialog" aria-labelledby="doe-title"
-    onCancel={e => { e.preventDefault(); if (!busy) close(); }} onKeyDown={e => e.stopPropagation()}>
-    <div className="sp-dialog-header"><strong id="doe-title">{label('title')}</strong></div>
-    <div className="sp-dialog-body doe-body">
-      <fieldset disabled={busy}>
+  return <section className="doe-editor" aria-label={document.name}>
+    <header className="doe-toolbar">
+      <i className="fa-solid fa-flask" aria-hidden="true" />
+      {editing && !readOnly ? (
+        <TextField autoFocus aria-label={t('common.rename')} defaultValue={document.name}
+          onFocus={e => e.target.select()}
+          onKeyDown={e => {
+            e.stopPropagation();
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Escape') { e.currentTarget.value = document.name; e.currentTarget.blur(); }
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+          onBlur={e => {
+            setEditing(false);
+            if (e.currentTarget.value === document.name) return;
+            try { rename(e.currentTarget.value); fail(''); } catch (err) { fail(String(err)); }
+          }} />
+      ) : <div className="doe-name">
+        <strong>{document.name}</strong>
+        {!readOnly && <Button variant="icon" disabled={busy} aria-label={t('common.rename')}
+          title={t('common.rename')} onClick={() => setEditing(true)}>
+          <i className="fa-solid fa-pen" aria-hidden="true" />
+        </Button>}
+      </div>}
+      <Button variant="primary" disabled={readOnly || busy || !d} onClick={submit}>{label('create')}</Button>
+    </header>
+    {error && <span role="alert">{error}</span>}
+    <div className="doe-body">
+      <fieldset disabled={busy || readOnly}>
         <Select label={label('method')} value={m} onChange={e => {
           const method = e.target.value as Method;
           update({
@@ -71,7 +94,11 @@ export function DoeDialog({ close, create }: Props) {
       <section aria-live="polite">
         {result.problem && <p role="alert">{label(result.problem)}</p>}
         {d && <>
-          <strong>{d.rows.length} {label('total')} · {label('rank')} {d.stats.rank}/{d.stats.p} · D {d.stats.d.toFixed(4)}</strong>
+          <div className="doe-metrics">
+            <span><b>{d.rows.length}</b> {label('total')}</span>
+            <span>{label('rank')} <b>{d.stats.rank}/{d.stats.p}</b></span>
+            <span>D <b>{d.stats.d.toFixed(4)}</b></span>
+          </div>
           <p>{label(m === 'mix' ? 'linear' : m === 'ccd' || m === 'bb' ? 'quadratic' : 'main')}</p>
           {d.resolution && <p>{label('resolution')} {d.resolution}</p>}
           {d.repeated && <p role="alert">{label('repeated')}</p>}
@@ -86,10 +113,5 @@ export function DoeDialog({ close, create }: Props) {
         </>}
       </section>
     </div>
-    <div className="sp-dialog-actions">
-      {error && <span role="alert">{error}</span>}
-      <Button disabled={busy} onClick={close}>{label('cancel')}</Button>
-      <Button variant="primary" disabled={busy || !d} onClick={submit}>{label('create')}</Button>
-    </div>
-  </dialog>;
+  </section>;
 }

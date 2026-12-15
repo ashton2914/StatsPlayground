@@ -2,7 +2,8 @@
   "doe": {
     "menu": "DOE",
     "nominal": "Mức chữ như Material: X, Y cần 0 điểm tâm thêm. Tối đa 16 cột hiệu ứng chính.",
-    "title": "Thiết kế thí nghiệm",
+    "title": "Tạo DOE",
+    "remove": "Xóa {{name}}? Các bảng đã tạo sẽ được giữ lại.",
     "method": "Phương pháp",
     "full": "Toàn phần",
     "fraction": "Phân số",

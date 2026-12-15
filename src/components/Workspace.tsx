@@ -1,4 +1,5 @@
-import { DoeDialog } from "@/doe/DoeDialog";
+import { DoeEditor } from "@/doe/DoeEditor";
+import { useDoeDocuments } from "@/doe/useDoeDocuments";
 import { emitProjectRecordMutation } from "@/projectPersistence/recordMutations";
 import { createDataLinkDraft, DATA_LINK_DRAFTS_SETTING, type DataLinkDraft } from "@/utils/dataLinkDrafts";
 import {TableDirectory} from "./directory/TableDirectory";
@@ -464,6 +465,8 @@ export function Workspace() {
   const [showPrefs, setShowPrefs] = useState(false);
   const [showSqlQuery, setShowSqlQuery] = useState(false);
   const [showPostgresDataLink, setShowPostgresDataLink] = useState(false);
+  const doe = useDoeDocuments();
+  const [activeDoeId, setActiveDoeId] = useState<string | null>(null);
   const [activeDataLinkId, setActiveDataLinkId] = useState<string | null>(null);
   const [localDataLinkDrafts, setLocalDataLinkDrafts] = useState<{
     epoch: number;
@@ -481,9 +484,10 @@ export function Workspace() {
   const [refreshingContentTransform, setRefreshingContentTransform] = useState<string | null>(null);
   const contentRefreshLock = useRef(false);
   const hasActiveDocument = Boolean(activeGraphBuilderNewId || Object.values(workspaceSelection).some(Boolean));
+  const activeDoe = hasActiveDocument ? undefined : doe.items.find(item => item.id === activeDoeId);
   const activeDataLinkDraft = hasActiveDocument ? undefined : dataLinkDrafts.find(({ id }) => id === activeDataLinkId);
   useEffect(() => {
-    if (hasActiveDocument) setActiveDataLinkId(null);
+    if (hasActiveDocument) { setActiveDataLinkId(null); setActiveDoeId(null); }
   }, [hasActiveDocument]);
 
   useEffect(() => {
@@ -598,7 +602,6 @@ export function Workspace() {
   const checkForUpdate = useUpdateStore((state) => state.check);
   const dismissUpdate = useUpdateStore((state) => state.dismiss);
   const [showTableTransformDialog, setShowTableTransformDialog] = useState(false);
-  const [showDoe, setShowDoe] = useState(false);
   const [showTableExport, setShowTableExport] = useState(false);
   const [showFitYByXDialog, setShowFitYByXDialog] = useState(false);
   const [showFitModelDialog, setShowFitModelDialog] = useState(false);
@@ -692,6 +695,7 @@ export function Workspace() {
       setActiveGraphBuilderNewId(null);
     }
     setActiveDataLinkId(null);
+    setActiveDoeId(null);
     loadWorkspaceSelection(selection);
     setActiveDataset(selection.activeDatasetId);
   }, [activeGraphBuilderNewId, closeGraphBuilderNew, loadWorkspaceSelection, setActiveDataset]);
@@ -725,14 +729,27 @@ export function Workspace() {
     await applyWorkspaceDocumentSelection(createEmptyWorkspaceDocumentSelection(),token);
   }, [applyWorkspaceDocumentSelection]);
 
-  const selectDataLinkDraft = async (id: string) => {
+  const selectDraft = async (id: string, kind: "doe" | "dataLink") => {
     const token = ++selectionRequestRef.current;
     const owner = useProjectStore.getState().persistence;
     setDocumentLoadFailure(null);
     await applyWorkspaceDocumentSelection(createEmptyWorkspaceDocumentSelection(), token);
     if (token !== selectionRequestRef.current || useProjectStore.getState().persistence !== owner) return;
     setActiveTab("files");
-    setActiveDataLinkId(id);
+    if (kind === "doe") setActiveDoeId(id);
+    else setActiveDataLinkId(id);
+  };
+  const selectDataLinkDraft = (id: string) => selectDraft(id, "dataLink");
+
+  const createDoe = async () => {
+    if (readOnly) return;
+    try {
+      const item = await doe.add();
+      if (item) {
+        await selectDraft(item.id, "doe");
+        recordAction(t("doe.title") + " · " + item.name);
+      }
+    } catch (error) { alert(String(error)); }
   };
 
   const handleOpenGraphBuilderNew = async (id: string) => {
@@ -3199,7 +3216,7 @@ export function Workspace() {
             </MenuDropdown>
             <MenuDropdown label={t("doe.menu")}>
               <button className={`menu-item doe-menu-item${readOnly ? " menu-item-disabled" : ""}`} disabled={readOnly}
-                onClick={() => setShowDoe(true)}>{t("doe.title")}</button>
+                onClick={() => void createDoe()}>{t("doe.title")}</button>
             </MenuDropdown>
             <MenuDropdown label={t("menu.analyze")}>
               <div
@@ -3353,6 +3370,28 @@ export function Workspace() {
                   }
                 }}
               >
+                {doe.failed && <button onClick={() => void doe.load().catch(error => alert(String(error)))}>
+                  DOE · {t("workspace.retryDocumentLoad")}
+                </button>}
+                {doe.items.map(item => (
+                  <div key={item.id} className="doe-file">
+                    <button type="button" aria-pressed={activeDoe?.id === item.id}
+                      className={`dataset-item datalink-directory-item${activeDoe?.id === item.id ? " active" : ""}`}
+                      onClick={() => void selectDraft(item.id, "doe").catch(error => alert(String(error)))}>
+                      <i className="ds-icon fa-solid fa-flask" aria-hidden="true" />
+                      <span>{item.name}.spdoe</span>
+                    </button>
+                    {!readOnly && <button className="sp-content-action" title={t("common.delete")}
+                      aria-label={t("common.delete") + " " + item.name}
+                      onClick={async () => {
+                        try {
+                          if (!await confirm(t("doe.remove", { name: item.name }), { kind: "warning" })) return;
+                          doe.write(items => items.filter(d => d.id !== item.id));
+                          setActiveDoeId(id => id === item.id ? null : id);
+                        } catch (error) { alert(String(error)); }
+                      }}><i className="fa-solid fa-trash" aria-hidden="true" /></button>}
+                  </div>
+                ))}
                 {!tableDirectory && dataLinkSources.map(renderDataLinkSource)}
                 {draftSetting?.status === "error" && !dataLinkDrafts.length && (
                   <div role="alert">
@@ -3362,7 +3401,7 @@ export function Workspace() {
                     }}>{t("workspace.retryDocumentLoad")}</button>
                   </div>
                 )}
-                {dataLinkDrafts.length === 0 && (nativeDirectory?.length??0)===0 && datasets.length === 0 && graphBuilders.length === 0 && graphBuildersNew.length === 0 && reportItems.length === 0 && analysisItems.length === 0 && tabulates.length === 0 && folders.length === 0 ? (
+                {doe.items.length === 0 && dataLinkDrafts.length === 0 && (nativeDirectory?.length??0)===0 && datasets.length === 0 && graphBuilders.length === 0 && graphBuildersNew.length === 0 && reportItems.length === 0 && analysisItems.length === 0 && tabulates.length === 0 && folders.length === 0 ? (
                   <div className="empty-hint">{t("common.noContent")}</div>
                 ) : (
                   renderFolderLevel(null, 0)
@@ -3450,6 +3489,34 @@ export function Workspace() {
                 return handleRunWorkflow(workflow, bindings);
               }}
             />
+          ) : activeDoe ? (
+            <DoeEditor key={activeDoe.id} document={activeDoe} readOnly={readOnly}
+              rename={requested => {
+                try {
+                  const name = allocateProjectLogicalName(requested.trim().replace(/\.spdoe$/i, ""),
+                    doe.items.map(item => item.name), activeDoe.name);
+                  doe.write(items => items.map(item => item.id === activeDoe.id ? { ...item, name } : item));
+                } catch (error) {
+                  if (error instanceof ProjectNameValidationError) throw Error(invalidProjectNameMessage(error.code));
+                  throw error;
+                }
+              }}
+              change={options => doe.write(items => items.map(item =>
+                item.id === activeDoe.id ? { ...item, options } : item))}
+              create={async ({ columnNames, columnTypes, rows }, method) => {
+                const token = selectionRequestRef.current;
+                const name = allocateProjectLogicalName(activeDoe.name, datasets.map(d => d.name));
+                const dataset = await dataService.createTableFromRows({ name, columnNames, columnTypes, rows });
+                if (useProjectStore.getState().persistence !== persistence) return;
+                markDirty();
+                recordAction(t("doe.title") + " · " + method);
+                try {
+                  await refreshDatasets();
+                  if (token === selectionRequestRef.current && useProjectStore.getState().persistence === persistence) {
+                    await activateWorkspaceDocument("dataset", dataset.id);
+                  }
+                } catch (error) { alert(String(error)); }
+              }} />
           ) : activeDataLinkDraft ? (
             renderPostgresDataLink(activeDataLinkDraft)
           ) : activeGraphBuilderNewId ? (
@@ -3746,25 +3813,6 @@ export function Workspace() {
         onDownload={() => void handleDownloadUpdate()}
       />
 
-      {showDoe && !readOnly && (
-        <DoeDialog close={() => setShowDoe(false)} create={async ({ columnNames, columnTypes, rows }, method) => {
-          const name = allocateProjectBasename("DOE", ".sptb", datasets.map(d => d.name));
-          const dataset = await dataService.createTableFromRows({
-            name, columnNames, columnTypes, rows,
-          });
-          markDirty();
-          recordAction(t("doe.title") + " · " + method);
-          try {
-            await refreshDatasets();
-            if (useDataStore.getState().datasets.some(d => d.id === dataset.id)) {
-              setActiveDataset(dataset.id);
-            }
-          } catch (error) {
-            // Creation already succeeded. Avoid a duplicate submission on refresh failure.
-            alert(String(error));
-          }
-        }} />
-      )}
       {showTableExport && (
         <TableExportDialog
           datasets={datasets}

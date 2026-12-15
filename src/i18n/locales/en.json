@@ -2,7 +2,8 @@
   "doe": {
     "menu": "DOE",
     "nominal": "Text levels (e.g. Material: X, Y) require zero extra centers. Up to 16 main effect columns.",
-    "title": "Design experiments",
+    "title": "New DOE",
+    "remove": "Delete {{name}}? Generated tables will be kept.",
     "method": "Design",
     "full": "Full factorial",
     "fraction": "Fractional factorial",

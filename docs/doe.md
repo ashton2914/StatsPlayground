@@ -1,6 +1,10 @@
 # Design of experiments
 
-Select **DOE** between **Graph** and **Analysis** in the menu bar. Choose **Design experiments**, then choose a design. Enter one factor per line, for example:
+Select **DOE** between **Graph** and **Analysis** in the menu bar. Choose **New DOE** to add a file such as `DOE 1.spdoe` to Content and open its editor in the main workspace. Use the pencil beside its name to rename it. Select any design in Content to resume editing. In v5 projects the design files are stored inside the project. Legacy builds without project persistence keep designs only for the current session.
+
+The editor shows settings and a live preview side by side, stacking them in narrow workspaces. **Create table** opens a separate run sheet. Editing or deleting a design leaves previously created tables intact.
+
+Enter one factor per line, for example:
 
 ```text
 Temperature: 120, 150

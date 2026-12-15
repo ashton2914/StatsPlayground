@@ -2,7 +2,8 @@
   "doe": {
     "menu": "DOE",
     "nominal": "分类水平示例 Material: X, Y。分类因子不能追加中心点，主效应最多 16 列。",
-    "title": "设计试验",
+    "title": "新建 DOE",
+    "remove": "删除 {{name}}？已生成的数据表将保留。",
     "method": "设计方法",
     "full": "全因子",
     "fraction": "部分因子",

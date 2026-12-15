@@ -259,7 +259,7 @@ impl<'a> ProjectCatalog<'a> {
             conn.execute("DELETE FROM _project_directory WHERE id=?", [id])?;
         }
         for write in &patch.settings {
-            let allowed = ["lineage", "logicalFolders", "snapshots", "dataLinkDrafts"].contains(&write.key.as_str())
+            let allowed = ["lineage", "logicalFolders", "snapshots", "dataLinkDrafts", "doeDocuments"].contains(&write.key.as_str())
                 || ["filter:", "display:", "workflowBinding:", "workflowRun:", "transformBinding:", "datalink:"].iter().any(|prefix| write.key.starts_with(prefix) && write.key.len() > prefix.len());
             if let Some(id) = write.key.strip_prefix("operationHistory:") {
                 if uuid::Uuid::parse_str(id).is_err()
@@ -302,6 +302,20 @@ impl<'a> ProjectCatalog<'a> {
                     }
                 }
                 encode(&link)?
+            } else if write.key == "doeDocuments" {
+                let docs = write.value.as_array().ok_or_else(|| invalid("project_doe_invalid"))?;
+                let mut ids = std::collections::HashSet::new();
+                for doc in docs {
+                    let id = doc["id"].as_str().and_then(|s| uuid::Uuid::parse_str(s).ok());
+                    if !id.is_some_and(|id| ids.insert(id))
+                        || !doc["name"].as_str().is_some_and(|s| !s.trim().is_empty())
+                        || !doc["options"]["method"].is_string()
+                        || !doc["options"]["factors"].is_string()
+                    {
+                        return Err(invalid("project_doe_invalid"));
+                    }
+                }
+                encode(&write.value)?
             } else if write.key == "dataLinkDrafts" {
                 let drafts: Vec<DataLinkDraft> = serde_json::from_value(write.value.clone())
                     .map_err(|_| invalid("project_datalink_drafts_invalid"))?;
@@ -648,6 +662,28 @@ mod tests {
         let reopened = ProjectDatabase::open(&path, true).unwrap();
         let stored = reopened.with_reader(reopened.epoch(), |engine| ProjectCatalog::new(engine).get_setting("datalink:table")).unwrap();
         assert_eq!(stored, Some((1, link)));
+    }
+
+    #[test]
+    fn project_catalog_doe_round_trip() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("design.spprj");
+        let db = ProjectDatabase::create(&path, false).unwrap();
+        let key = "doeDocuments";
+        let doc = json!({"id": uuid::Uuid::new_v4(), "name":"DOE 1",
+            "options":{"method":"fraction","factors":"A: 0,1","seed":null}});
+        let patch = |value| ProjectRecordPatch {
+            settings: vec![ProjectSettingWrite { key: key.into(), expected_revision: None, value }],
+            ..Default::default()
+        };
+        assert!(commit(&db,"duplicate",&patch(json!([doc, doc]))).is_err());
+        commit(&db,"design",&patch(json!([doc]))).unwrap();
+        db.shutdown().unwrap();
+        let reopened = ProjectDatabase::open(&path, true).unwrap();
+        let record = reopened.with_reader(reopened.epoch(), |engine| {
+            ProjectCatalog::new(engine).get_setting(key)
+        }).unwrap();
+        assert_eq!(record, Some((1, json!([doc]))));
     }
 
     #[test]
