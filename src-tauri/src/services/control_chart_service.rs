@@ -479,6 +479,8 @@ fn point(
         upper: limits.map(|v| v.1),
         count: rows.len(),
         beyond_limits: limits.is_some_and(|(lo, hi)| value < lo || value > hi),
+        sample_size: None,
+        source_count: None,
     }
 }
 
@@ -739,7 +741,7 @@ pub(crate) fn compute(
                         ),
                         _ => (r.value, base, base.sqrt(), f64::INFINITY),
                     };
-                    point(
+                    let mut output = point(
                         r.id.clone(),
                         &[r],
                         value,
@@ -748,7 +750,12 @@ pub(crate) fn compute(
                             (center - 3.0 * sigma).max(0.0),
                             (center + 3.0 * sigma).min(maximum),
                         )),
-                    )
+                    );
+                    output.source_count = Some(r.value);
+                    if d.chart_type != C {
+                        output.sample_size = Some(r.size);
+                    }
+                    output
                 })
                 .collect();
             vec![series(
@@ -781,6 +788,7 @@ pub(crate) fn compute(
         warnings.push("zeroVariation".into());
     }
     let spc = spc_diagnostics::diagnostics(d, &charts, rows);
+    let summary = spc_diagnostics::summary(d, &charts, rows);
     let imr = if d.chart_type == ControlChartType::Imr {
         let average_mr = charts[1].points[0].center;
         let sigma = average_mr / 1.128;
@@ -817,6 +825,7 @@ pub(crate) fn compute(
         warnings,
         imr,
         spc,
+        summary,
     })
 }
 

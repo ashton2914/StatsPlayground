@@ -178,6 +178,47 @@ pub struct ControlChartPoint {
     pub upper: Option<f64>,
     pub count: usize,
     pub beyond_limits: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sample_size: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_count: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartSampleSize {
+    pub minimum: f64,
+    pub maximum: f64,
+    pub constant: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ControlChartValidationStatus {
+    Checked,
+    RequiresReview,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartValidation {
+    pub code: String,
+    pub status: ControlChartValidationStatus,
+    pub affected_count: usize,
+    pub observations: Vec<usize>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlChartSummary {
+    pub subgroup_count: usize,
+    pub sample_size: Option<ControlChartSampleSize>,
+    pub total_inspected: Option<f64>,
+    pub total_defective: Option<f64>,
+    pub pooled_p: Option<f64>,
+    pub total_defects: Option<f64>,
+    pub total_opportunity: Option<f64>,
+    pub validation: Vec<ControlChartValidation>,
 }
 
 #[derive(Debug, Serialize)]
@@ -203,4 +244,5 @@ pub struct ControlChartResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imr: Option<ImrDiagnostics>,
     pub spc: Vec<SpcDiagnostics>,
+    pub summary: ControlChartSummary,
 }

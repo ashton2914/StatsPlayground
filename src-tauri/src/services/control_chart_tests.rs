@@ -18,7 +18,6 @@ fn control_chart_constant_decimals_do_not_create_rounding_signals() {
         assert!(output.spc.iter().all(|d| d.flagged_points == 0));
     }
 }
-
 #[test]
 fn control_chart_imr_rule_windows_boundaries_and_ties() {
     use SpcRule::*;
@@ -920,4 +919,57 @@ fn control_chart_database_order_missing_and_stale_identity() {
         .unwrap_err()
         .to_string()
         .contains("not silently excluded"));
+}
+#[test]
+fn control_chart_summary_uses_pooled_counts_and_actual_subgroup_sizes() {
+    let mut r = request(ControlChartType::P);
+    let mut data = rows(&[1.0, 3.0]);
+    data[0].size = 10.0;
+    data[1].size = 30.0;
+    let output = serde_json::to_value(compute(&r, &data).unwrap()).unwrap();
+    assert_eq!(output["summary"]["subgroupCount"], 2);
+    assert_eq!(output["summary"]["totalInspected"], 40.0);
+    assert_eq!(output["summary"]["totalDefective"], 4.0);
+    assert_eq!(output["summary"]["pooledP"], 0.1);
+    assert_eq!(output["summary"]["sampleSize"]["minimum"], 10.0);
+    assert_eq!(output["summary"]["sampleSize"]["maximum"], 30.0);
+    assert_eq!(output["summary"]["sampleSize"]["constant"], false);
+    assert_eq!(output["charts"][0]["points"][1]["sampleSize"], 30.0);
+    assert_eq!(output["charts"][0]["points"][1]["sourceCount"], 3.0);
+    r.definition.chart_type = ControlChartType::Np;
+    assert!(compute(&r, &data).unwrap_err().to_string().contains("constant"));
+    data[1].size = 10.0;
+    let np = serde_json::to_value(compute(&r, &data).unwrap()).unwrap();
+    assert_eq!(np["summary"]["totalInspected"], 20.0);
+    assert_eq!(np["summary"]["sampleSize"]["constant"], true);
+    assert_eq!(np["summary"]["pooledP"], 0.2);
+    let mut grouped = request(ControlChartType::XbarR);
+    grouped.definition.subgroup = Some(field("Group"));
+    let mut data = rows(&[1.0, 2.0, 3.0, 4.0]);
+    for (i, row) in data.iter_mut().enumerate() { row.subgroup = Some((i / 2).to_string()); }
+    let summary = serde_json::to_value(compute(&grouped, &data).unwrap()).unwrap();
+    assert_eq!(summary["summary"]["subgroupCount"], 2);
+    assert_eq!(summary["summary"]["sampleSize"]["minimum"], 2.0);
+    assert!(summary["summary"]["totalDefective"].is_null());
+}
+
+#[test]
+fn control_chart_validation_distinguishes_numeric_checks_from_binomial_assumptions() {
+    let r = request(ControlChartType::Np);
+    for counts in [[0.0, 0.0], [10.0, 10.0], [1.0, 2.0]] {
+        let mut data = rows(&counts);
+        for row in &mut data { row.size = 10.0; }
+        let output = serde_json::to_value(compute(&r, &data).unwrap()).unwrap();
+        let findings = output["summary"]["validation"].as_array().unwrap();
+        assert!(findings.iter().any(|f| f["code"] == "constantSampleSize" && f["status"] == "checked"));
+        assert!(findings.iter().any(|f| f["code"] == "binomialAssumptions" && f["status"] == "requiresReview"));
+        let sparse = findings.iter().find(|f| f["code"] == "sparseBinomial").unwrap();
+        assert_eq!(sparse["affectedCount"], 2);
+        assert_eq!(sparse["observations"], serde_json::json!([1, 2]));
+    }
+    for (count, size) in [(0.5, 10.0), (-1.0, 10.0), (11.0, 10.0), (1.0, 2.5), (1.0, 0.0)] {
+        let mut data = rows(&[count, 1.0]);
+        for row in &mut data { row.size = size; }
+        assert!(compute(&r, &data).is_err());
+    }
 }

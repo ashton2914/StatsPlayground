@@ -100,6 +100,14 @@ export interface ControlChartRequest {
 export interface ControlChartPoint {
   label: string; rowIds: string[]; value: number; center: number;
   lower: number | null; upper: number | null; count: number; beyondLimits: boolean;
+  sampleSize?: number; sourceCount?: number;
+}
+export interface ControlChartSummary {
+  subgroupCount: number;
+  sampleSize: { minimum: number; maximum: number; constant: boolean } | null;
+  totalInspected: number | null; totalDefective: number | null; pooledP: number | null;
+  totalDefects: number | null; totalOpportunity: number | null;
+  validation: { code: string; status: "checked" | "requiresReview"; affectedCount: number; observations: number[] }[];
 }
 export interface ControlChartSeries { code: string; points: ControlChartPoint[] }
 export interface ImrRuleHit { rule: SpcRule; start: number; end: number }
@@ -123,6 +131,7 @@ export interface ControlChartResponse extends Omit<ControlChartRequest, "definit
   charts: ControlChartSeries[]; warnings: string[];
   imr?: ImrDiagnostics | null;
   spc?: SpcDiagnostics[];
+  summary?: ControlChartSummary;
 }
 export function withControlChartType(definition: ControlChartDefinition, chartType: ControlChartType): ControlChartDefinition {
   const { memory, imr, spc, ...base } = definition;
