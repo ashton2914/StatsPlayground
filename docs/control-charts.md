@@ -66,11 +66,16 @@ test or proof of stability. NP rejects varying n; P supports it.
 Charts label their right-edge center and limits (CUSUM uses its decision interval
 h). These are endpoint values when limits vary, not universal thresholds.
 Hover shows the actual ordered observation, source label, value, point-specific
-limits and applicable n/opportunity/count. Signal evidence starts collapsed when
-empty. Expanded rules disclose the detector's plotted, ordered or standardized
+limits and applicable n/opportunity/count. **Signals and data** groups all chart
+families by panel and rule in a compact table: rule, flagged observations and
+unique endpoint count. Previews show the first 30 observations; expanding a rule
+retains access to all endpoints through the existing episode pagination. An
+observation may appear under multiple rules. Only one rule's details open at a
+time; full chart data remains optional. Empty rule evidence starts collapsed.
+Expanded rules disclose the detector's plotted, ordered or standardized
 evaluation basis and applicable numeric zones. Selecting a flagged endpoint shows
-the actual point limits and each original rule window, retaining ordered values,
-standardized values where applicable and bounded source-row references. Merged
+the actual point limits and the selected rule's original window, retaining ordered
+values, standardized values where applicable and bounded source-row references. Merged
 episodes never replace original windows. Copied evidence includes the same
 summary, criteria and point-specific endpoint values within its existing bounds.
 No enabled/evaluable tests is reported as not evaluated, never as a successful
@@ -81,7 +86,7 @@ is no automatic root-cause conclusion, AI transmission or UAT sign-off.
 
 All Control Charts share the I–MR-style Edit Inputs and results workflow:
 engineering context, readable statistics/limits, signal counts, chart markers,
-collapsed per-rule episodes, source investigation and bounded interpretation
+on-demand per-rule episodes, source investigation and bounded interpretation
 evidence. **Method and assumptions** remains last and collapsed; important
 warnings remain visible. Slider navigators start hidden and can be enabled in
 Edit Inputs. Supplementary rules are never activated automatically.

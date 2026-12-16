@@ -14,12 +14,13 @@ import "../src/App.css";
 
 const dataset: DatasetMeta={id:"spc-fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:4,generation:0,createdAt:"now",updatedAt:"now"};
 
-export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,inspectionFailOnce=false,zoomProbe=false,ruleHits,subgroupRows=2,metadata,attributeSampleSizes,ruleCriteria}: {
+export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,inspectionFailOnce=false,zoomProbe=false,ruleHits,movingRangeHits,subgroupRows=2,metadata,attributeSampleSizes,ruleCriteria}: {
   mode?:"view"|"dialog"|"edit";locale?:string;dark?:boolean;fail?:boolean;chartType?:ControlChartType;initialChartType?:ControlChartType;
   generation?:number;inspectionDelay?:number;inspectionFailOnce?:boolean;zoomProbe?:boolean;ruleHits?:ImrRuleHit[];subgroupRows?:number;
   metadata?:ImrSettings["metadata"];
   attributeSampleSizes?:number[];
   ruleCriteria?:SpcRuleCriterion[];
+  movingRangeHits?:ImrRuleHit[];
 }) {
   const [ready,setReady]=useState(false);
   const [submitted,setSubmitted]=useState("");
@@ -130,7 +131,11 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
       return {...identity,summary,chartType:definition.chartType,observations:points.length,
         ...(definition.chartType==="imr"?{imr:{mean:2,averageMr:1,sigma:1/1.128,flaggedPoints:new Set(hits.map((hit)=>hit.end)).size,movingRangeSignals:1,specificationExceedances:0,
           hits}}:{spc:[{code,rules:ruleCriteria?.map((criterion)=>criterion.rule)??(definition.chartType==="run"?[]:["beyond3"]),criteria:ruleCriteria,sigma:null,
-            flaggedPoints:definition.chartType==="run"?0:new Set(hits.map((hit)=>hit.end)).size,hits:definition.chartType==="run"?[]:hits,warnings:[]}]}),charts:[
+            flaggedPoints:definition.chartType==="run"?0:new Set(hits.map((hit)=>hit.end)).size,hits:definition.chartType==="run"?[]:hits,warnings:[]}]}),
+        ...(definition.chartType==="imr"&&movingRangeHits?{spc:[
+          {code,rules:["beyond3" as const],sigma:1/1.128,flaggedPoints:new Set(hits.map((hit)=>hit.end)).size,hits,warnings:[]},
+          {code:"movingRange",rules:["beyond3" as const],sigma:null,flaggedPoints:new Set(movingRangeHits.map((hit)=>hit.end)).size,hits:movingRangeHits,warnings:[]},
+        ]}:{}),charts:[
         {code,points:binomial?points.map((point,index)=>({...point,sampleSize:sizes[index],sourceCount:values[index],
           upper:definition.chartType==="p"?0.3+index*0.01:5})):points},
         ...(definition.chartType==="imr"?[{code:"movingRange",points:points.slice(1)}]:[]),

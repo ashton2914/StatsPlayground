@@ -24,6 +24,7 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
   const { t, i18n } = useTranslation();
   const state = useAnalysisExecution(item, dataset ?? null, runtime);
   const [details, setDetails] = useState(false);
+  const [expandedRule, setExpandedRule] = useState<{ result: ControlChartResponse; key: string } | null>(null);
   const [legend, setLegend] = useState<Record<string, boolean>>({});
   const [inspection, setInspection] = useState<{ result: ControlChartResponse; code: string; index: number; offset: number;
     data?: ControlChartInspection; error?: string } | null>(null);
@@ -66,13 +67,16 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
   const enhanced = !!imr || !!result?.spc;
   const warningText = (code: string) => t(code === "runPatterns" ? "controlChart.spc.runPolicy"
     : imr && code === "phaseI" ? "controlChart.imr.phaseI" : `controlChart.warnings.${code}`);
-  const ruleGroups = useMemo(() => result?.spc?.flatMap((series) =>
+  const ruleGroups = useMemo(() => (result?.spc?.flatMap((series) =>
     groupImrRuleEvidence(series.hits).map((group) => ({ ...group, code: series.code })))
-    ?? (imr ? groupImrRuleEvidence(imr.hits).map((group) => ({ ...group, code: "individuals" })) : []), [result, imr]);
+    ?? (imr ? groupImrRuleEvidence(imr.hits).map((group) => ({ ...group, code: "individuals" })) : []))
+    .map((group) => ({ ...group, observations: group.episodes.flatMap((episode) => episode.endpoints) })), [result, imr]);
+  const activeRule = expandedRule?.result === result ? expandedRule.key : null;
   const signalIndices = useMemo(() => new Map(result?.spc?.map((series) =>
     [series.code, new Set(series.hits.map((hit) => hit.end))])), [result]);
   const ruleLabel = (rule: string, code: string) => t(rule === "beyond3" && !["individuals", "xbar"].includes(code)
     ? "controlChart.spc.limitSignal" : `controlChart.imr.rules.${rule}`);
+  const groupLabel = (rule: string, code: string) => `${imr && code === "individuals" ? "" : `${t(`controlChart.series.${code}`)} · `}${ruleLabel(rule, code)}`;
   const evidenceLimit = (key: string) => (evidencePages?.result === result ? evidencePages.limits[key] : undefined) ?? 30;
   const revealEvidence = (key: string, evidenceResult: ControlChartResponse) => setEvidencePages((previous) => {
     const limits = previous?.result === evidenceResult ? previous.limits : {};
@@ -180,25 +184,45 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
         </>}
         {charts.map(({ chart, title, option }) => {
           return <AnalysisGraph key={chart.code} title={title} graphRole={chart.code} strategy={{ mode: "custom", render: () => <MsaChart
-            onPointClick={enhanced ? (index) => { void inspect(chart.code, index); } : undefined}
+            onPointClick={enhanced ? (index) => { setExpandedRule(null); void inspect(chart.code, index); } : undefined}
             onLegendSelect={enhanced ? setLegend : undefined}
             preserveInteraction={enhanced} title={title} option={option} /> }} />;
         })}
-        {enhanced && <AnalysisFrame title={t("controlChart.imr.investigation")}>
-          <AnalysisText>{t("controlChart.imr.inspectHint")}</AnalysisText>
+        <AnalysisFrame title={t("controlChart.signals")} aria-label={t("controlChart.signals")}>
+          {enhanced && <>
           <AnalysisFrame key={`${state.result.datasetId}:${state.result.generation}:${state.result.configRevision}:${state.result.requestFingerprint}`}
             title={t("controlChart.imr.ruleEvidence")} defaultExpanded={ruleGroups.length > 0}>
-            <AnalysisText>{t("controlChart.imr.episodePolicy")}</AnalysisText>
             {!ruleGroups.length && <AnalysisText>{t(evaluated ? "controlChart.imr.noRuleEvidence" : "controlChart.p0.noEvaluation")}</AnalysisText>}
-            {ruleGroups.map((group) => {
-              const rule = `${imr && group.code === "individuals" ? "" : `${t(`controlChart.series.${group.code}`)} · `}${ruleLabel(group.rule, group.code)}`;
+            <AnalysisTable title={t("controlChart.imr.ruleEvidence")} ariaLabel={t("controlChart.imr.ruleEvidence")} framed={false} columns={[
+              { key: "rule", label: t("controlChart.p0.rule"), rowHeader: true },
+              { key: "observations", label: t("controlChart.imr.flaggedObservations") },
+              { key: "count", label: t("controlChart.spc.signalCount"), numeric: true },
+            ]} rows={ruleGroups.map((group) => {
+              const key = `${group.code}:${group.rule}`;
+              const observations = group.observations.slice(0, 30)
+                .map((index) => index + (group.code === "movingRange" ? 2 : 1)).join(", ");
+              return { key, cells: [
+                <AnalysisButton key="toggle" aria-expanded={activeRule === key}
+                  aria-label={t("controlChart.imr.groupSummary", {
+                    rule: groupLabel(group.rule, group.code), hits: group.hitCount, episodes: group.episodes.length,
+                  })}
+                  onClick={() => {
+                    setExpandedRule(activeRule === key ? null : { result: state.result, key });
+                    setInspection(null);
+                    token.current++;
+                  }}>{groupLabel(group.rule, group.code)}</AnalysisButton>,
+                group.observations.length > 30 ? t("controlChart.p0.observationPreview", { observations }) : observations,
+                group.observations.length,
+              ] };
+            })} />
+            {ruleGroups.filter((group) => activeRule === `${group.code}:${group.rule}`).map((group) => {
+              const rule = groupLabel(group.rule, group.code);
               const offset = group.code === "movingRange" ? 2 : 1;
               const groupKey = `${group.code}:${group.rule}`;
               const limit = evidenceLimit(groupKey);
               const criterion = result?.spc?.find((series) => series.code === group.code)?.criteria?.find((c) => c.rule === group.rule);
-              return <AnalysisFrame key={`${result?.analysisId}:${result?.datasetId}:${result?.generation}:${result?.configRevision}:${groupKey}`}
-                title={t("controlChart.imr.groupSummary", { rule, hits: group.hitCount, episodes: group.episodes.length })}
-                defaultExpanded={false} contentPadding="compact">
+              return <AnalysisStack key={groupKey}>
+                <AnalysisText>{t("controlChart.imr.episodePolicy")}</AnalysisText>
                 <AnalysisText>{ruleLabel(group.rule, group.code)}
                   {criterion ? ` · ${t("controlChart.p0.window", { count: criterion.windowLength })}` : ""}
                 </AnalysisText>
@@ -235,7 +259,7 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
                 {group.episodes.length > limit && <AnalysisButton onClick={() => revealEvidence(groupKey, state.result)}>
                   {t("controlChart.imr.showMoreEpisodes")}
                 </AnalysisButton>}
-              </AnalysisFrame>;
+              </AnalysisStack>;
             })}
           </AnalysisFrame>
           {activeInspection && <>
@@ -252,7 +276,8 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
               </>;
             })()}
             {(activeInspection.code === "individuals" && imr ? imr.hits : result?.spc?.find((s) => s.code === activeInspection.code)?.hits ?? [])
-              .filter((hit) => hit.end === activeInspection.index).map((hit) => {
+              .filter((hit) => hit.end === activeInspection.index
+                && (!activeRule || activeRule === `${activeInspection.code}:${hit.rule}`)).map((hit) => {
                 const chart = result?.charts.find((series) => series.code === activeInspection.code);
                 const criterion = result?.spc?.find((series) => series.code === activeInspection.code)?.criteria?.find((c) => c.rule === hit.rule);
                 const offset = activeInspection.code === "movingRange" ? 2 : 1;
@@ -302,18 +327,8 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
               if (current.current === state.result) setCopyStatus({ result: state.result, message: String(error), error: true });
             }
           }}>{t("controlChart.imr.copyEvidence")}</AnalysisButton>
-          <AnalysisText>{t("controlChart.imr.aiHint")}</AnalysisText>
           {copyStatus?.result === result && <AnalysisText role={copyStatus.error ? "alert" : "status"}>{copyStatus.message}</AnalysisText>}
-        </AnalysisFrame>}
-        <AnalysisFrame title={t("controlChart.signals")}>
-          <AnalysisTable title={t("controlChart.summary")} columns={[
-            { key: "chart", label: t("controlChart.chartType"), rowHeader: true },
-            { key: "points", label: t("controlChart.points"), numeric: true },
-            { key: "signals", label: t(imr ? "controlChart.imr.flagged" : enhanced ? "controlChart.spc.signalCount" : "controlChart.signal"), numeric: true },
-          ]} rows={state.result.charts.map((c) => ({ key: c.code, cells: [
-            t(`controlChart.series.${c.code}`), c.points.length, result?.spc?.find((s) => s.code === c.code)?.flaggedPoints
-              ?? (imr && c.code === "individuals" ? imr.flaggedPoints : c.points.filter((p) => p.beyondLimits).length),
-          ] }))} />
+          </>}
           <AnalysisButton onClick={() => setDetails(!details)} aria-expanded={details}>{t("controlChart.showData")}</AnalysisButton>
           {details && <AnalysisTable title={t("controlChart.data")} width="wide" columns={[
             { key: "chart", label: t("controlChart.chartType") }, { key: "label", label: t("controlChart.label"), rowHeader: true },
@@ -329,6 +344,7 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
           <AnalysisText>{t(`controlChart.types.${state.result.chartType}`)} · {t("msa.observations")}: {state.result.observations}</AnalysisText>
           {state.result.warnings.filter((code) => METHOD_WARNING_CODES.has(code)).map((code) =>
             <AnalysisText key={code}>{warningText(code)}</AnalysisText>)}
+          {enhanced && <AnalysisText>{t("controlChart.imr.aiHint")}</AnalysisText>}
         </AnalysisMethods>
       </AnalysisStack>}
   </AnalysisShell>;

@@ -207,6 +207,7 @@
       "signalStatus": "检测到信号：{{points}} 个图表终点；{{hits}} 个规则窗口。",
       "noSignals": "未检测到信号", "noRules": "未选择补充规则",
       "noEvaluation": "未执行信号检验：未启用检验、观测不足或变异不可用。",
+      "rule": "规则", "observationPreview": "{{observations}} …（前30个）",
       "binomialResponse": "不合格品数列", "defectsResponse": "缺陷计数列",
       "validation": "校验与适用性", "checked": "已校验", "requiresReview": "需要审核",
       "affected": "{{count}} 个受影响子组；观测序号：{{observations}}。",

@@ -207,6 +207,7 @@
       "signalStatus": "Phát hiện tín hiệu: {{points}} điểm cuối trên các biểu đồ; {{hits}} cửa sổ quy tắc.",
       "noSignals": "Không phát hiện tín hiệu", "noRules": "Chưa chọn quy tắc bổ sung",
       "noEvaluation": "Chưa đánh giá kiểm định tín hiệu: chưa bật, thiếu quan sát hoặc không có biến thiên phù hợp.",
+      "rule": "Quy tắc", "observationPreview": "{{observations}} … (30 quan sát đầu)",
       "binomialResponse": "Cột số đơn vị không phù hợp", "defectsResponse": "Cột số khuyết tật",
       "validation": "Kiểm tra và tính phù hợp", "checked": "Đã kiểm tra", "requiresReview": "Cần xem xét",
       "affected": "{{count}} nhóm con bị ảnh hưởng; quan sát: {{observations}}.",

@@ -207,6 +207,7 @@
       "signalStatus": "Signals detected: {{points}} flagged panel endpoints; {{hits}} rule windows.",
       "noSignals": "No signals detected", "noRules": "No supplementary rules selected",
       "noEvaluation": "Signal tests were not evaluated: none enabled, insufficient observations or unavailable variation.",
+      "rule": "Rule", "observationPreview": "{{observations}} … (first 30)",
       "binomialResponse": "Defective units column", "defectsResponse": "Defect count column",
       "validation": "Validation and applicability", "checked": "Checked", "requiresReview": "Requires review",
       "affected": "{{count}} affected subgroups; observations: {{observations}}.",

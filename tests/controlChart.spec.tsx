@@ -1,6 +1,77 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { ControlChartHarness } from "./ControlChartHarness";
 
+test("Signals and data groups observations by rule and expands only the selected rule", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness ruleHits={[
+    { rule: "run9", start: 0, end: 8 }, { rule: "run9", start: 1, end: 9 },
+    { rule: "trend6", start: 4, end: 9 },
+  ]} />);
+  const section = component.getByRole("region", { name: "Signals and data", exact: true });
+  const table = section.getByRole("table", { name: "Rule evidence", exact: true });
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.getByRole("row").filter({ hasText: "9 points on one side" }).getByRole("cell")).toHaveText(["9, 10", "2"]);
+  await expect(table.getByRole("row").filter({ hasText: "6 points increasing or decreasing" }).getByRole("cell")).toHaveText(["10", "1"]);
+  await expect(section.getByRole("combobox")).toHaveCount(0);
+  await expect(component.getByRole("button", { name: "Signal investigation and interpretation", exact: true })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Chart data", exact: true })).toHaveCount(0);
+  const run = table.getByRole("button", { name: /^9 points on one side/ });
+  const trend = table.getByRole("button", { name: /^6 points increasing or decreasing/ });
+  await run.click();
+  await section.getByRole("combobox").selectOption("9");
+  await expect(section.getByRole("table", { name: /Original rule window/ })).toHaveCount(1);
+  await expect(section.getByRole("table", { name: /Original rule window/ })).toContainText("9");
+  await trend.click();
+  await expect(run).toHaveAttribute("aria-expanded", "false");
+  await expect(trend).toHaveAttribute("aria-expanded", "true");
+  await expect(section.getByText("lot-from-source", { exact: true })).toHaveCount(0);
+  await expect(section.getByRole("combobox")).toHaveCount(1);
+  await section.getByRole("combobox").selectOption("9");
+  await expect(section.getByRole("table", { name: /Original rule window/ })).toHaveCount(1);
+  await expect(section.getByRole("table", { name: /Original rule window: 6 points/ })).toBeVisible();
+});
+
+test("compact rule groups bound observation previews without losing the full count", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness ruleHits={
+    Array.from({ length: 35 }, (_, index) => ({ rule: "beyond3" as const, start: index, end: index }))
+  } />);
+  const table = component.getByRole("table", { name: "Rule evidence", exact: true });
+  const row = table.getByRole("row").filter({ hasText: "1 point beyond 3σ" });
+  await expect(row.getByRole("cell").last()).toHaveText("35");
+  await expect(row).toContainText("(first 30)");
+  await expect(row.getByRole("cell").first()).not.toContainText("31");
+  await row.getByRole("button").click();
+  await component.getByRole("button", { name: "Show more episodes", exact: true }).click();
+  await expect(component.getByRole("combobox", { name: "Inspect observation: 1 point beyond 3σ, 35–35", exact: true })).toBeVisible();
+});
+
+test("rule groups keep Moving Range endpoints numbered from the second observation", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness ruleHits={[{ rule: "beyond3", start: 2, end: 2 }]}
+    movingRangeHits={[{ rule: "beyond3", start: 1, end: 1 }]} />);
+  const table = component.getByRole("table", { name: "Rule evidence", exact: true });
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.getByRole("row").filter({ hasText: "1 point beyond 3σ" }).getByRole("cell")).toHaveText(["3", "1"]);
+  const movingRange = table.getByRole("row").filter({ hasText: "Moving Range" });
+  await expect(movingRange.getByRole("cell")).toHaveText(["3", "1"]);
+  await movingRange.getByRole("button").click();
+  await component.getByRole("combobox").selectOption("1");
+  await expect(component.getByRole("table", { name: /Original rule window/ }).getByRole("rowheader")).toHaveText(["3"]);
+});
+
+test("switching rule groups cancels pending source inspection", async ({ mount, page }) => {
+  const component = await mount(<ControlChartHarness inspectionDelay={600} ruleHits={[
+    { rule: "run9", start: 0, end: 8 }, { rule: "trend6", start: 3, end: 8 },
+  ]} />);
+  const table = component.getByRole("table", { name: "Rule evidence", exact: true });
+  await table.getByRole("button", { name: /^9 points on one side/ }).click();
+  await component.getByRole("combobox").selectOption("8");
+  await table.getByRole("button", { name: /^6 points increasing or decreasing/ }).click();
+  await page.waitForTimeout(800);
+  await expect(component.getByText("lot-from-source", { exact: true })).toHaveCount(0);
+  await expect(component.getByRole("table", { name: /Original rule window/ })).toHaveCount(0);
+  await component.getByRole("combobox").selectOption("8");
+  await expect(component.getByText("lot-from-source", { exact: true })).toBeVisible();
+});
+
 test("NP presents validated subgroup totals and configuration before its chart", async ({ mount }) => {
   const component = await mount(<ControlChartHarness chartType="np" />);
   const summary = component.getByRole("region", { name: "Statistical summary", exact: true });
@@ -167,9 +238,17 @@ for (const chartType of ["p", "np", "c", "u", "run", "ewma", "cusum"] as const) 
   test(`${chartType} shares the signal summary without inventing normal-zone controls`, async ({ mount }) => {
     const component = await mount(<ControlChartHarness chartType={chartType} />);
     await expect(component.getByRole("button", { name: "Input configuration", exact: true })).toBeVisible();
-    await expect(component.getByRole("columnheader", { name: "Signals detected", exact: true })).toBeVisible();
+    await expect(component.getByRole("region", { name: "Signals and data", exact: true })).toBeVisible();
+    if (chartType === "run") {
+      await expect(component.getByRole("button", { name: "Rule evidence", exact: true })).toHaveAttribute("aria-expanded", "false");
+      await expect(component.getByRole("region", { name: "Statistical summary", exact: true })).toContainText("Signal tests were not evaluated");
+    } else {
+      await expect(component.getByRole("columnheader", { name: "Signals detected", exact: true })).toBeVisible();
+    }
     await expect(component.getByRole("button", { name: "Method and assumptions", exact: true })).toHaveAttribute("aria-expanded", "false");
     if (chartType === "ewma" || chartType === "cusum") {
+      await expect(component.getByRole("table", { name: "Rule evidence", exact: true }).getByRole("row"))
+        .toHaveCount(chartType === "cusum" ? 3 : 2);
       await component.getByRole("button", { name: new RegExp("Point beyond chart limits") }).first().click();
       await expect(component.getByRole("combobox", { name: /Inspect observation/ }).first()).toBeVisible();
     }
