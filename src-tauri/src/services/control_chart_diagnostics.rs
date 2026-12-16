@@ -16,32 +16,53 @@ pub(super) fn summary(
     let total: f64 = rows.iter().map(|r| r.value).sum();
     let exposure: f64 = rows.iter().map(|r| r.size).sum();
     let sample_size = if denominator || grouped {
-        let sizes = charts[0].points.iter().zip(rows).map(|(p, r)| {
-            if grouped { p.count as f64 } else { r.size }
-        }).collect::<Vec<_>>();
+        let sizes = charts[0]
+            .points
+            .iter()
+            .zip(rows)
+            .map(|(p, r)| if grouped { p.count as f64 } else { r.size })
+            .collect::<Vec<_>>();
         let minimum = sizes.iter().copied().fold(f64::INFINITY, f64::min);
         let maximum = sizes.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        Some(ControlChartSampleSize { minimum, maximum, constant: minimum == maximum })
+        Some(ControlChartSampleSize {
+            minimum,
+            maximum,
+            constant: minimum == maximum,
+        })
     } else {
         None
     };
     let mut validation = Vec::new();
     let mut add = |code: &str, status, observations: Vec<usize>| {
         validation.push(ControlChartValidation {
-            code: code.into(), status, affected_count: observations.len(),
+            code: code.into(),
+            status,
+            affected_count: observations.len(),
             observations: observations.into_iter().take(20).collect(),
         });
     };
     add("finiteData", Checked, vec![]);
     if binomial {
         add("binomialCounts", Checked, vec![]);
-        add(if chart_type == Np { "constantSampleSize" } else { "variableSampleSize" }, Checked, vec![]);
+        add(
+            if chart_type == Np {
+                "constantSampleSize"
+            } else {
+                "variableSampleSize"
+            },
+            Checked,
+            vec![],
+        );
         add("binomialAssumptions", RequiresReview, vec![]);
         let p = total / exposure;
-        let sparse = rows.iter().enumerate().filter_map(|(i, r)| {
-            (r.size * p < 5.0 || r.size * (1.0 - p) < 5.0).then_some(i + 1)
-        }).collect::<Vec<_>>();
-        if !sparse.is_empty() { add("sparseBinomial", RequiresReview, sparse); }
+        let sparse = rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| (r.size * p < 5.0 || r.size * (1.0 - p) < 5.0).then_some(i + 1))
+            .collect::<Vec<_>>();
+        if !sparse.is_empty() {
+            add("sparseBinomial", RequiresReview, sparse);
+        }
         if total > 9_007_199_254_740_991.0 || exposure > 9_007_199_254_740_991.0 {
             add("aggregatePrecision", RequiresReview, vec![]);
         }
@@ -50,12 +71,29 @@ pub(super) fn summary(
         add("measurementAssumptions", RequiresReview, vec![]);
     } else if matches!(chart_type, C | U) {
         add("poissonCounts", Checked, vec![]);
-        add(if chart_type == C { "equalOpportunity" } else { "poissonAssumptions" }, RequiresReview, vec![]);
+        add(
+            if chart_type == C {
+                "equalOpportunity"
+            } else {
+                "poissonAssumptions"
+            },
+            RequiresReview,
+            vec![],
+        );
     } else {
-        add(if matches!(chart_type, Ewma | Cusum) { "historicalBaseline" } else { "measurementAssumptions" }, RequiresReview, vec![]);
+        add(
+            if matches!(chart_type, Ewma | Cusum) {
+                "historicalBaseline"
+            } else {
+                "measurementAssumptions"
+            },
+            RequiresReview,
+            vec![],
+        );
     }
     ControlChartSummary {
-        subgroup_count: charts[0].points.len(), sample_size,
+        subgroup_count: charts[0].points.len(),
+        sample_size,
         total_inspected: binomial.then_some(exposure),
         total_defective: binomial.then_some(total),
         pooled_p: binomial.then_some(total / exposure),
@@ -68,7 +106,6 @@ pub(super) fn summary(
 pub(super) fn diagnostics(
     definition: &ControlChartDefinition,
     charts: &[ControlChartSeries],
-    rows: &[Observation],
 ) -> Vec<SpcDiagnostics> {
     use ControlChartType::*;
     use SpcRule::Beyond3;
@@ -103,18 +140,8 @@ pub(super) fn diagnostics(
             let mut warnings = Vec::new();
             let mut values = chart.points.iter().map(|p| p.value).collect::<Vec<_>>();
             let (center, scale, available) = if attribute {
-                for ((value, point), row) in values.iter_mut().zip(&chart.points).zip(rows) {
-                    let variance = match definition.chart_type {
-                        P => point.center * (1.0 - point.center) / row.size,
-                        Np => point.center * (1.0 - point.center / row.size),
-                        U => point.center / row.size,
-                        _ => point.center,
-                    };
-                    *value = if variance > 0.0 && variance.is_finite() {
-                        (point.value - point.center) / variance.sqrt()
-                    } else {
-                        f64::NAN
-                    };
+                for (value, point) in values.iter_mut().zip(&chart.points) {
+                    *value = point.standardized_value.unwrap_or(f64::NAN);
                 }
                 if rules.iter().any(|r| *r != Beyond3) {
                     warnings.push("attributeRuleQualification".into());
@@ -157,6 +184,34 @@ pub(super) fn diagnostics(
                 );
             }
             hits.sort_by_key(|h| (h.end, h.rule));
+            let criteria = rules
+                .iter()
+                .map(|&rule| {
+                    use SpcRule::*;
+                    let zone = match rule {
+                        Run8 | Run9 => Some(0.0),
+                        TwoOfThree2 => Some(2.0),
+                        FourOfFive1 | Within15 | Outside8 => Some(1.0),
+                        _ => None,
+                    };
+                    SpcRuleCriterion {
+                        rule,
+                        basis: if rule == Beyond3 {
+                            SpcEvaluationBasis::Plotted
+                        } else if attribute {
+                            SpcEvaluationBasis::Standardized
+                        } else if matches!(rule, Trend6 | Alternating14) {
+                            SpcEvaluationBasis::Ordered
+                        } else {
+                            SpcEvaluationBasis::Plotted
+                        },
+                        window_length: super::imr_rules::rule_window_length(rule),
+                        lower: zone.filter(|_| available).map(|zone| center - zone * scale),
+                        upper: zone.filter(|_| available).map(|zone| center + zone * scale),
+                        available: rule == Beyond3 || available,
+                    }
+                })
+                .collect();
             SpcDiagnostics {
                 code: chart.code.clone(),
                 rules: rules.to_vec(),
@@ -164,6 +219,7 @@ pub(super) fn diagnostics(
                 sigma,
                 hits,
                 warnings,
+                criteria,
             }
         })
         .collect()

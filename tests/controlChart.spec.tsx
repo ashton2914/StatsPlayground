@@ -35,6 +35,29 @@ test("no-signal evidence starts collapsed without hiding the summary or assumpti
   await expect(component.getByText("No rule signals detected.", { exact: true })).toBeVisible();
 });
 
+test("NP inspection discloses actual observation thresholds and original signal windows", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness chartType="np" />);
+  await component.getByRole("button", { name: /Number Nonconforming.*Point beyond chart limits/ }).click();
+  await component.getByRole("combobox", { name: /Inspect observation/ }).selectOption("3");
+  await expect(component.getByText("Observed value: 100", { exact: true })).toBeVisible();
+  await expect(component.getByText("Threshold: Strictly outside this point's limits [0, 5]", { exact: true })).toBeVisible();
+  await expect(component.getByRole("table", { name: /Original rule window/ })).toContainText("4");
+});
+
+for (const scenario of ["disabled", "unavailable", "too short"] as const) {
+  test(`${scenario} signal tests do not imply an evaluated no-signal result`, async ({ mount }) => {
+    const component = await mount(<ControlChartHarness chartType={scenario === "disabled" ? "run" : "np"} ruleHits={[]}
+      ruleCriteria={scenario === "disabled" ? [] : [{
+        rule: "trend6", basis: "standardized", windowLength: 6, lower: null, upper: null, available: scenario === "too short",
+      }]} />);
+    const summary = component.getByRole("region", { name: "Statistical summary", exact: true });
+    await expect(summary).toContainText("Signal tests were not evaluated");
+    await expect(summary).not.toContainText("No signals detected");
+    await component.getByRole("button", { name: "Rule evidence", exact: true }).click();
+    await expect(component.getByText("No rule signals detected.", { exact: true })).toHaveCount(0);
+  });
+}
+
 test("Edit Inputs excludes automatic inspection columns and preserves additional selections", async ({ mount }) => {
   const component = await mount(<ControlChartHarness mode="edit" chartType="xbarR" metadata={[
     { name: "Measurement", type: "continuous" }, { name: "Group", type: "nominal" },

@@ -481,6 +481,7 @@ fn point(
         beyond_limits: limits.is_some_and(|(lo, hi)| value < lo || value > hi),
         sample_size: None,
         source_count: None,
+        standardized_value: None,
     }
 }
 
@@ -752,6 +753,18 @@ pub(crate) fn compute(
                         )),
                     );
                     output.source_count = Some(r.value);
+                    let model_variance = match d.chart_type {
+                        P => center * (1.0 - center) / r.size,
+                        Np => center * (1.0 - center / r.size),
+                        U => center / r.size,
+                        _ => center,
+                    };
+                    if model_variance > 0.0 && model_variance.is_finite() {
+                        let standardized = (value - center) / model_variance.sqrt();
+                        if standardized.is_finite() {
+                            output.standardized_value = Some(standardized);
+                        }
+                    }
                     if d.chart_type != C {
                         output.sample_size = Some(r.size);
                     }
@@ -787,7 +800,7 @@ pub(crate) fn compute(
     }) {
         warnings.push("zeroVariation".into());
     }
-    let spc = spc_diagnostics::diagnostics(d, &charts, rows);
+    let spc = spc_diagnostics::diagnostics(d, &charts);
     let summary = spc_diagnostics::summary(d, &charts, rows);
     let imr = if d.chart_type == ControlChartType::Imr {
         let average_mr = charts[1].points[0].center;

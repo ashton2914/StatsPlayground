@@ -206,6 +206,7 @@
       "totalDefects": "缺陷總數", "totalOpportunity": "總機會量",
       "signalStatus": "偵測到訊號：{{points}} 個圖表終點；{{hits}} 個規則視窗。",
       "noSignals": "未偵測到訊號", "noRules": "未選取補充規則",
+      "noEvaluation": "未執行訊號檢驗：未啟用檢驗、觀測不足或變異不可用。",
       "binomialResponse": "不合格品數欄", "defectsResponse": "缺陷計數欄",
       "validation": "驗證與適用性", "checked": "已驗證", "requiresReview": "需要審查",
       "affected": "{{count}} 個受影響子組；觀測序號：{{observations}}。",
@@ -229,7 +230,9 @@
       "ordered": "有序數值", "threshold": "門檻", "actual": "觀測值",
       "pointLimits": "嚴格超出該點管制界限", "zone": "區域邊界",
       "window": "每個原始視窗含 {{count}} 個觀測", "sourceLabel": "來源標籤",
-      "latestLimit": "最後一個圖示觀測處", "criteriaUnavailable": "詳細判準不可用；請重新執行分析。"
+      "latestLimit": "最後一個圖示觀測處", "criteriaUnavailable": "詳細判準不可用；請重新執行分析。",
+      "originalWindow": "原始規則視窗", "sourceRows": "來源列 ID（前3個）",
+      "defectiveCount": "不合格品數", "defectCount": "缺陷數"
     },
     "spc": {
       "settings": "管制圖工程設定",

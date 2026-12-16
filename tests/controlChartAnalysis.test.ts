@@ -13,6 +13,26 @@ import type { DatasetMeta } from "@/types/data";
 import { createImrSettings, isValidImrSettings, SPC_PRESETS, eligibleSpcRules, spcPresets, withControlChartType } from "@/types/controlChart";
 import { formatControlChartNumber, createImrEvidence, createControlChartEvidence, groupImrRuleEvidence } from "@/components/analysis/renderers/controlChartDisplay";
 
+const edgeLabels = { value: "Count", center: "Center line", lower: "Lower control limit", upper: "Upper control limit",
+  signal: "Signal", edgeCenter: "CL", edgeLower: "LCL", edgeUpper: "UCL" };
+const edgeOption = controlChartOption({ code: "np", points: [
+  {label:"<lot&1>",rowIds:["7"],value:4,center:2,lower:0,upper:3,count:1,beyondLimits:true,sampleSize:100,sourceCount:4},
+  {label:"lot2",rowIds:["8"],value:2,center:2,lower:0,upper:4,count:1,beyondLimits:false,sampleSize:200,sourceCount:2},
+] }, edgeLabels);
+assert.ok(Array.isArray(edgeOption.series));
+const upperLine = edgeOption.series.find((series) => series.name === edgeLabels.upper);
+assert.ok(upperLine && "endLabel" in upperLine && upperLine.endLabel?.show,
+  "limit lines must identify their right-edge values");
+assert.ok(upperLine.endLabel && typeof upperLine.endLabel.formatter === "function");
+assert.equal(Reflect.apply(upperLine.endLabel.formatter, undefined, [{ value: 4 }]), "UCL = 4");
+assert.ok(edgeOption.tooltip && !Array.isArray(edgeOption.tooltip) && typeof edgeOption.tooltip.formatter === "function");
+const hover: unknown = Reflect.apply(edgeOption.tooltip.formatter, undefined, [{ dataIndex: 0 }, "", () => {}]);
+assert.equal(typeof hover, "string");
+assert.match(String(hover), /&lt;lot&amp;1&gt;/, "source labels must be escaped in HTML tooltips");
+assert.match(String(hover), /100/);
+assert.match(String(hover), /Upper control limit: 3/);
+assert.match(String(hover), /Signal/);
+
 const episodeHits = [
   { rule: "run9", start: 9, end: 17 },
   { rule: "beyond3", start: 34, end: 34 },
@@ -128,6 +148,22 @@ assert.equal(sharedEvidence.series[0].hits.length, 30);
 assert.equal(sharedEvidence.series[0].truncated, true);
 assert.equal(sharedEvidence.context.units, "mm");
 assert.equal("rowIds" in sharedEvidence.series[0].hits[0], false, "evidence must not expand an unbounded subgroup");
+const attributeEvidenceResponse: ControlChartResponse = {
+  ...response(req), chartType: "p",
+  summary: { subgroupCount: 2, sampleSize: { minimum: 10, maximum: 30, constant: false },
+    totalInspected: 40, totalDefective: 4, pooledP: 0.1, totalDefects: null, totalOpportunity: null, validation: [] },
+  charts: [{ code: "p", points: [{ label: "lot", rowIds: ["7"], value: 0, center: 0.1,
+    lower: 0, upper: 0.38460498941515414, sampleSize: 10, sourceCount: 0,
+    standardizedValue: -1.0540925533894598, count: 1, beyondLimits: false }] }],
+  spc: [{ code: "p", rules: ["trend6"], sigma: null, flaggedPoints: 1, warnings: [],
+    criteria: [{ rule: "trend6", basis: "standardized", windowLength: 6, lower: null, upper: null, available: true }],
+    hits: [{ rule: "trend6", start: 0, end: 0 }] }],
+};
+const attributeEvidence = createControlChartEvidence(attributeEvidenceResponse, sharedXbar);
+assert.deepEqual(attributeEvidence.statisticalSummary, attributeEvidenceResponse.summary);
+assert.deepEqual(attributeEvidence.series[0].criteria, attributeEvidenceResponse.spc?.[0].criteria);
+assert.equal(attributeEvidence.series[0].points?.[0].sampleSize, 10);
+assert.equal(attributeEvidence.series[0].hits[0].endPoint?.standardizedValue, -1.0540925533894598);
 const largeLabelResponse: ControlChartResponse = {
   ...response(req), chartType: "xbarR",
   charts: [{ code: "xbar", points: Array.from({ length: 20 }, () => ({

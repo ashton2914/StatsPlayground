@@ -206,6 +206,7 @@
       "totalDefects": "Total defects", "totalOpportunity": "Total opportunity",
       "signalStatus": "Signals detected: {{points}} flagged panel endpoints; {{hits}} rule windows.",
       "noSignals": "No signals detected", "noRules": "No supplementary rules selected",
+      "noEvaluation": "Signal tests were not evaluated: none enabled, insufficient observations or unavailable variation.",
       "binomialResponse": "Defective units column", "defectsResponse": "Defect count column",
       "validation": "Validation and applicability", "checked": "Checked", "requiresReview": "Requires review",
       "affected": "{{count}} affected subgroups; observations: {{observations}}.",
@@ -229,7 +230,9 @@
       "ordered": "Ordered values", "threshold": "Threshold", "actual": "Observed value",
       "pointLimits": "Strictly outside this point's limits", "zone": "Zone boundaries",
       "window": "{{count}} observations per original window", "sourceLabel": "Source label",
-      "latestLimit": "At last plotted observation", "criteriaUnavailable": "Detailed criteria unavailable; rerun this study."
+      "latestLimit": "At last plotted observation", "criteriaUnavailable": "Detailed criteria unavailable; rerun this study.",
+      "originalWindow": "Original rule window", "sourceRows": "Source row IDs (first 3)",
+      "defectiveCount": "Defective units", "defectCount": "Defect count"
     },
     "spc": {
       "settings": "Chart engineering settings",

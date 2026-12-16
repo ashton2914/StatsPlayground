@@ -7,18 +7,19 @@ import { createControlChartDocument } from "../src/components/analysis/adapters/
 import i18n from "../src/i18n";
 import { dataService } from "../src/services/dataService";
 import { controlChartService } from "../src/services/controlChartService";
-import { createControlChartDefinition, createImrSettings, type ControlChartDefinition, type ControlChartResponse, type ControlChartType, type ImrRuleHit, type ImrSettings } from "../src/types/controlChart";
+import { createControlChartDefinition, createImrSettings, type ControlChartDefinition, type ControlChartResponse, type ControlChartType, type ImrRuleHit, type ImrSettings, type SpcRuleCriterion } from "../src/types/controlChart";
 import type { DatasetMeta } from "../src/types/data";
 import "../src/index.css";
 import "../src/App.css";
 
 const dataset: DatasetMeta={id:"spc-fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:4,generation:0,createdAt:"now",updatedAt:"now"};
 
-export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,inspectionFailOnce=false,zoomProbe=false,ruleHits,subgroupRows=2,metadata,attributeSampleSizes}: {
+export function ControlChartHarness({mode="view",locale="en",dark=false,fail=false,chartType="imr",initialChartType,generation=0,inspectionDelay=0,inspectionFailOnce=false,zoomProbe=false,ruleHits,subgroupRows=2,metadata,attributeSampleSizes,ruleCriteria}: {
   mode?:"view"|"dialog"|"edit";locale?:string;dark?:boolean;fail?:boolean;chartType?:ControlChartType;initialChartType?:ControlChartType;
   generation?:number;inspectionDelay?:number;inspectionFailOnce?:boolean;zoomProbe?:boolean;ruleHits?:ImrRuleHit[];subgroupRows?:number;
   metadata?:ImrSettings["metadata"];
   attributeSampleSizes?:number[];
+  ruleCriteria?:SpcRuleCriterion[];
 }) {
   const [ready,setReady]=useState(false);
   const [submitted,setSubmitted]=useState("");
@@ -52,6 +53,7 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
   },[locale,dark,inspectionDelay,inspectionFailOnce,subgroupRows]);
   const definition:ControlChartDefinition={...createControlChartDefinition({name:"Measurement",type:"continuous"}),chartType,
     sampleSize:["p","np"].includes(chartType)?100:1,
+    sampleSizeColumn:attributeSampleSizes?{name:"Inspected",type:"continuous"}:null,
     subgroup: ["xbarR","xbarS"].includes(chartType)?{name:"Group",type:"nominal" as const}:null,
     memory: chartType === "ewma" ? {method:"ewma" as const,targetMean:50,sigma:2.0539,lambda:0.3,limitMultiplier:3}
       : chartType === "cusum" ? {method:"cusum" as const,targetMean:325,sigma:0.635,referenceValue:0.5,decisionInterval:6.6077} : undefined};
@@ -127,7 +129,7 @@ export function ControlChartHarness({mode="view",locale="en",dark=false,fail=fal
       const code=definition.chartType==="imr"?"individuals":definition.chartType;
       return {...identity,summary,chartType:definition.chartType,observations:points.length,
         ...(definition.chartType==="imr"?{imr:{mean:2,averageMr:1,sigma:1/1.128,flaggedPoints:new Set(hits.map((hit)=>hit.end)).size,movingRangeSignals:1,specificationExceedances:0,
-          hits}}:{spc:[{code,rules:definition.chartType==="run"?[]:["beyond3"],sigma:null,
+          hits}}:{spc:[{code,rules:ruleCriteria?.map((criterion)=>criterion.rule)??(definition.chartType==="run"?[]:["beyond3"]),criteria:ruleCriteria,sigma:null,
             flaggedPoints:definition.chartType==="run"?0:new Set(hits.map((hit)=>hit.end)).size,hits:definition.chartType==="run"?[]:hits,warnings:[]}]}),charts:[
         {code,points:binomial?points.map((point,index)=>({...point,sampleSize:sizes[index],sourceCount:values[index],
           upper:definition.chartType==="p"?0.3+index*0.01:5})):points},

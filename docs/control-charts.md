@@ -53,6 +53,32 @@ specification limits; short baselines require review.
 
 ## Shared chart-aware signal rules
 
+Results start with a compact statistical summary and signal status, followed by
+input configuration and visible validation/applicability findings. P/NP show
+subgroup count, inspected and defective-unit totals, pooled p, sample-size
+constant/range, and fixed or varying limits. Other families show only applicable
+statistics. Numerical checks are distinguished from assumptions requiring review:
+independent trials, consistent classification and a common probability cannot be
+established from the count columns alone. The `n*p < 5` or `n*(1-p) < 5` screen
+identifies sparse binomial approximations for review; it is not an applicability
+test or proof of stability. NP rejects varying n; P supports it.
+
+Charts label their right-edge center and limits (CUSUM uses its decision interval
+h). These are endpoint values when limits vary, not universal thresholds.
+Hover shows the actual ordered observation, source label, value, point-specific
+limits and applicable n/opportunity/count. Signal evidence starts collapsed when
+empty. Expanded rules disclose the detector's plotted, ordered or standardized
+evaluation basis and applicable numeric zones. Selecting a flagged endpoint shows
+the actual point limits and each original rule window, retaining ordered values,
+standardized values where applicable and bounded source-row references. Merged
+episodes never replace original windows. Copied evidence includes the same
+summary, criteria and point-specific endpoint values within its existing bounds.
+No enabled/evaluable tests is reported as not evaluated, never as a successful
+no-signal check.
+
+AI-assisted interpretation and report export enhancements are deferred; there
+is no automatic root-cause conclusion, AI transmission or UAT sign-off.
+
 All Control Charts share the I–MR-style Edit Inputs and results workflow:
 engineering context, readable statistics/limits, signal counts, chart markers,
 collapsed per-rule episodes, source investigation and bounded interpretation

@@ -111,6 +111,26 @@ pub struct SpcDiagnostics {
     pub flagged_points: usize,
     pub sigma: Option<f64>,
     pub warnings: Vec<String>,
+    pub criteria: Vec<SpcRuleCriterion>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SpcEvaluationBasis {
+    Plotted,
+    Standardized,
+    Ordered,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpcRuleCriterion {
+    pub rule: SpcRule,
+    pub basis: SpcEvaluationBasis,
+    pub window_length: usize,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
+    pub available: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -182,6 +202,8 @@ pub struct ControlChartPoint {
     pub sample_size: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_count: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standardized_value: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]

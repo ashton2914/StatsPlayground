@@ -937,7 +937,10 @@ fn control_chart_summary_uses_pooled_counts_and_actual_subgroup_sizes() {
     assert_eq!(output["charts"][0]["points"][1]["sampleSize"], 30.0);
     assert_eq!(output["charts"][0]["points"][1]["sourceCount"], 3.0);
     r.definition.chart_type = ControlChartType::Np;
-    assert!(compute(&r, &data).unwrap_err().to_string().contains("constant"));
+    assert!(compute(&r, &data)
+        .unwrap_err()
+        .to_string()
+        .contains("constant"));
     data[1].size = 10.0;
     let np = serde_json::to_value(compute(&r, &data).unwrap()).unwrap();
     assert_eq!(np["summary"]["totalInspected"], 20.0);
@@ -946,7 +949,9 @@ fn control_chart_summary_uses_pooled_counts_and_actual_subgroup_sizes() {
     let mut grouped = request(ControlChartType::XbarR);
     grouped.definition.subgroup = Some(field("Group"));
     let mut data = rows(&[1.0, 2.0, 3.0, 4.0]);
-    for (i, row) in data.iter_mut().enumerate() { row.subgroup = Some((i / 2).to_string()); }
+    for (i, row) in data.iter_mut().enumerate() {
+        row.subgroup = Some((i / 2).to_string());
+    }
     let summary = serde_json::to_value(compute(&grouped, &data).unwrap()).unwrap();
     assert_eq!(summary["summary"]["subgroupCount"], 2);
     assert_eq!(summary["summary"]["sampleSize"]["minimum"], 2.0);
@@ -958,18 +963,68 @@ fn control_chart_validation_distinguishes_numeric_checks_from_binomial_assumptio
     let r = request(ControlChartType::Np);
     for counts in [[0.0, 0.0], [10.0, 10.0], [1.0, 2.0]] {
         let mut data = rows(&counts);
-        for row in &mut data { row.size = 10.0; }
+        for row in &mut data {
+            row.size = 10.0;
+        }
         let output = serde_json::to_value(compute(&r, &data).unwrap()).unwrap();
         let findings = output["summary"]["validation"].as_array().unwrap();
-        assert!(findings.iter().any(|f| f["code"] == "constantSampleSize" && f["status"] == "checked"));
-        assert!(findings.iter().any(|f| f["code"] == "binomialAssumptions" && f["status"] == "requiresReview"));
-        let sparse = findings.iter().find(|f| f["code"] == "sparseBinomial").unwrap();
+        assert!(findings
+            .iter()
+            .any(|f| f["code"] == "constantSampleSize" && f["status"] == "checked"));
+        assert!(findings
+            .iter()
+            .any(|f| f["code"] == "binomialAssumptions" && f["status"] == "requiresReview"));
+        let sparse = findings
+            .iter()
+            .find(|f| f["code"] == "sparseBinomial")
+            .unwrap();
         assert_eq!(sparse["affectedCount"], 2);
         assert_eq!(sparse["observations"], serde_json::json!([1, 2]));
     }
-    for (count, size) in [(0.5, 10.0), (-1.0, 10.0), (11.0, 10.0), (1.0, 2.5), (1.0, 0.0)] {
+
+    for (count, size) in [
+        (0.5, 10.0),
+        (-1.0, 10.0),
+        (11.0, 10.0),
+        (1.0, 2.5),
+        (1.0, 0.0),
+    ] {
         let mut data = rows(&[count, 1.0]);
-        for row in &mut data { row.size = size; }
+        for row in &mut data {
+            row.size = size;
+        }
         assert!(compute(&r, &data).is_err());
     }
+}
+
+#[test]
+fn control_chart_rule_criteria_use_actual_unclipped_evaluation_scale() {
+    let mut r = request(ControlChartType::P);
+    r.definition.spc = Some(ImrSettings {
+        rules: vec![SpcRule::Beyond3, SpcRule::Trend6],
+        ..Default::default()
+    });
+    let mut data = rows(&[0.0, 4.0]);
+    data[0].size = 10.0;
+    data[1].size = 30.0;
+    let output = serde_json::to_value(compute(&r, &data).unwrap()).unwrap();
+    assert_eq!(output["spc"][0]["criteria"][0]["rule"], "beyond3");
+    assert_eq!(output["spc"][0]["criteria"][0]["basis"], "plotted");
+    assert_eq!(output["spc"][0]["criteria"][1]["basis"], "standardized");
+    assert_eq!(output["spc"][0]["criteria"][1]["windowLength"], 6);
+    near(
+        output["charts"][0]["points"][0]["standardizedValue"]
+            .as_f64()
+            .unwrap(),
+        -1.0540925533894598,
+    );
+    assert_eq!(output["charts"][0]["points"][0]["lower"], 0.0);
+    r.definition.chart_type = ControlChartType::Imr;
+    let output = serde_json::to_value(compute(&r, &rows(&[1.0, 2.0, 3.0])).unwrap()).unwrap();
+    assert_eq!(output["spc"][0]["criteria"][1]["basis"], "ordered");
+    assert_eq!(output["spc"][1]["criteria"][0]["basis"], "plotted");
+    r.definition.chart_type = ControlChartType::P;
+    let output = serde_json::to_value(compute(&r, &rows(&[0.0, 0.0])).unwrap()).unwrap();
+    assert_eq!(output["spc"][0]["criteria"][1]["available"], false);
+    assert!(output["charts"][0]["points"][0]["standardizedValue"].is_null());
 }

@@ -100,7 +100,7 @@ export interface ControlChartRequest {
 export interface ControlChartPoint {
   label: string; rowIds: string[]; value: number; center: number;
   lower: number | null; upper: number | null; count: number; beyondLimits: boolean;
-  sampleSize?: number; sourceCount?: number;
+  sampleSize?: number; sourceCount?: number; standardizedValue?: number;
 }
 export interface ControlChartSummary {
   subgroupCount: number;
@@ -118,6 +118,11 @@ export interface ImrDiagnostics {
 export interface SpcDiagnostics {
   code: string; rules: SpcRule[]; hits: ImrRuleHit[]; flaggedPoints: number;
   sigma: number | null; warnings: string[];
+  criteria?: SpcRuleCriterion[];
+}
+export interface SpcRuleCriterion {
+  rule: SpcRule; basis: "plotted" | "standardized" | "ordered";
+  windowLength: number; lower: number | null; upper: number | null; available: boolean;
 }
 export interface ControlChartSelection { code: string; index: number; offset: number }
 export interface ControlChartInspection {

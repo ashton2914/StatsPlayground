@@ -206,6 +206,7 @@
       "totalDefects": "缺陷总数", "totalOpportunity": "总机会量",
       "signalStatus": "检测到信号：{{points}} 个图表终点；{{hits}} 个规则窗口。",
       "noSignals": "未检测到信号", "noRules": "未选择补充规则",
+      "noEvaluation": "未执行信号检验：未启用检验、观测不足或变异不可用。",
       "binomialResponse": "不合格品数列", "defectsResponse": "缺陷计数列",
       "validation": "校验与适用性", "checked": "已校验", "requiresReview": "需要审核",
       "affected": "{{count}} 个受影响子组；观测序号：{{observations}}。",
@@ -229,7 +230,9 @@
       "ordered": "有序数值", "threshold": "阈值", "actual": "观测值",
       "pointLimits": "严格超出该点控制限", "zone": "区域边界",
       "window": "每个原始窗口含 {{count}} 个观测", "sourceLabel": "源标签",
-      "latestLimit": "最后一个图示观测处", "criteriaUnavailable": "详细判据不可用；请重新运行分析。"
+      "latestLimit": "最后一个图示观测处", "criteriaUnavailable": "详细判据不可用；请重新运行分析。",
+      "originalWindow": "原始规则窗口", "sourceRows": "源行 ID（前3个）",
+      "defectiveCount": "不合格品数", "defectCount": "缺陷数"
     },
     "spc": {
       "settings": "控制图工程设置",

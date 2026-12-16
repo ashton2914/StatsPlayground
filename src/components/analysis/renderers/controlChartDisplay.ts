@@ -1,4 +1,4 @@
-import { SPC_RULES, controlChartSettings, type ControlChartDefinition, type ControlChartResponse, type ImrRuleHit } from "@/types/controlChart";
+import { SPC_RULES, controlChartSettings, type ControlChartDefinition, type ControlChartPoint, type ControlChartResponse, type ImrRuleHit } from "@/types/controlChart";
 
 export function formatControlChartNumber(value: number | null, locale: string): string {
   return value == null ? "\u2014" : new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }).format(value);
@@ -43,6 +43,10 @@ function sizeCheckedEvidence<T>(evidence: T): T {
   return evidence;
 }
 
+function pointEvidence({ value, center, lower, upper, count, sampleSize, sourceCount, standardizedValue }: ControlChartPoint) {
+  return { value, center, lower, upper, count, sampleSize, sourceCount, standardizedValue };
+}
+
 export function createImrEvidence(result: ControlChartResponse, definition: ControlChartDefinition) {
   if (result.chartType !== "imr" || !result.imr) throw new Error("Current I-MR diagnostics are required");
   const { hits, ...summary } = result.imr;
@@ -56,7 +60,9 @@ export function createImrEvidence(result: ControlChartResponse, definition: Cont
       units: settings?.units ? text.value(settings.units) : null, source: settings?.source ? text.value(settings.source) : null,
       order: text.value(definition.order?.name ?? "natural source-row order") },
     rules: settings?.rules ?? ["beyond3"], observations: result.observations,
-    summary, warnings: result.warnings, lsl: settings?.lsl ?? null, usl: settings?.usl ?? null,
+    summary, statisticalSummary: result.summary,
+    criteria: result.spc?.map(({ code, criteria }) => ({ chart: code, criteria })),
+    warnings: result.warnings, lsl: settings?.lsl ?? null, usl: settings?.usl ?? null,
     limits: result.charts.map((c) => ({ chart: c.code, center: c.points[0]?.center,
       lower: c.points[0]?.lower, upper: c.points[0]?.upper })),
     ruleHitCount: hits.length, ruleHitsTruncated: hits.length > 30,
@@ -82,19 +88,21 @@ export function createControlChartEvidence(result: ControlChartResponse, definit
       units: settings?.units ? text.value(settings.units) : null, source: settings?.source ? text.value(settings.source) : null,
       order: text.value(definition.order?.name ?? "natural source-row order"),
       subgroup: definition.subgroup ? text.value(definition.subgroup.name) : null },
-    observations: result.observations, warnings: result.warnings,
+    observations: result.observations, statisticalSummary: result.summary, warnings: result.warnings,
     series: result.spc.map((diagnostic) => {
       const chart = result.charts.find((c) => c.code === diagnostic.code);
-      return { chart: diagnostic.code, rules: diagnostic.rules, sigma: diagnostic.sigma,
+      return { chart: diagnostic.code, rules: diagnostic.rules, sigma: diagnostic.sigma, criteria: diagnostic.criteria,
         flaggedPoints: diagnostic.flaggedPoints, warnings: diagnostic.warnings,
         ruleHitCount: diagnostic.hits.length, truncated: diagnostic.hits.length > 30,
         hits: diagnostic.hits.slice(0, 30).map((hit) => ({ ...hit,
-          observationStart: hit.start + 1, observationEnd: hit.end + 1,
+          observationStart: hit.start + (diagnostic.code === "movingRange" ? 2 : 1),
+          observationEnd: hit.end + (diagnostic.code === "movingRange" ? 2 : 1),
           endLabel: chart?.points[hit.end] ? text.value(chart.points[hit.end].label, 64) : undefined,
+          endPoint: chart?.points[hit.end] ? pointEvidence(chart.points[hit.end]) : undefined,
           sourceRowCount: chart?.points[hit.end]?.rowIds.length })),
         pointSamplesTruncated: (chart?.points.length ?? 0) > 10,
-        points: chart?.points.slice(0, 10).map(({ label, value, center, lower, upper, count }) =>
-          ({ label: text.value(label, 64), value, center, lower, upper, count })),
+        points: chart?.points.slice(0, 10).map((point) =>
+          ({ label: text.value(point.label, 64), ...pointEvidence(point) })),
       };
     }),
     textTruncated: text.truncated,

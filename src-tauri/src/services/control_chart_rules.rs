@@ -1,5 +1,19 @@
 use crate::models::control_chart::{ImrRuleHit, SpcRule};
 
+pub(super) fn rule_window_length(rule: SpcRule) -> usize {
+    use SpcRule::*;
+    match rule {
+        Beyond3 => 1,
+        Run9 => 9,
+        Run8 | Outside8 => 8,
+        Trend6 => 6,
+        Alternating14 => 14,
+        TwoOfThree2 => 3,
+        FourOfFive1 => 5,
+        Within15 => 15,
+    }
+}
+
 pub(super) fn evaluate_imr_rules(
     values: &[f64],
     center: f64,
@@ -12,16 +26,7 @@ pub(super) fn evaluate_imr_rules(
         return hits;
     }
     for &rule in rules {
-        let length = match rule {
-            Beyond3 => 1,
-            Run9 => 9,
-            Run8 | Outside8 => 8,
-            Trend6 => 6,
-            Alternating14 => 14,
-            TwoOfThree2 => 3,
-            FourOfFive1 => 5,
-            Within15 => 15,
-        };
+        let length = rule_window_length(rule);
         for (start, window) in values.windows(length).enumerate() {
             let zone_count = |direction: f64, threshold: f64| {
                 window

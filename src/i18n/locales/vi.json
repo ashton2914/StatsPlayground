@@ -206,6 +206,7 @@
       "totalDefects": "Tổng số khuyết tật", "totalOpportunity": "Tổng cơ hội",
       "signalStatus": "Phát hiện tín hiệu: {{points}} điểm cuối trên các biểu đồ; {{hits}} cửa sổ quy tắc.",
       "noSignals": "Không phát hiện tín hiệu", "noRules": "Chưa chọn quy tắc bổ sung",
+      "noEvaluation": "Chưa đánh giá kiểm định tín hiệu: chưa bật, thiếu quan sát hoặc không có biến thiên phù hợp.",
       "binomialResponse": "Cột số đơn vị không phù hợp", "defectsResponse": "Cột số khuyết tật",
       "validation": "Kiểm tra và tính phù hợp", "checked": "Đã kiểm tra", "requiresReview": "Cần xem xét",
       "affected": "{{count}} nhóm con bị ảnh hưởng; quan sát: {{observations}}.",
@@ -229,7 +230,9 @@
       "ordered": "Giá trị theo thứ tự", "threshold": "Ngưỡng", "actual": "Giá trị quan sát",
       "pointLimits": "Nằm ngoài giới hạn riêng của điểm", "zone": "Ranh giới vùng",
       "window": "{{count}} quan sát trong mỗi cửa sổ gốc", "sourceLabel": "Nhãn nguồn",
-      "latestLimit": "Tại quan sát cuối trên biểu đồ", "criteriaUnavailable": "Chưa có tiêu chí chi tiết; hãy chạy lại phân tích."
+      "latestLimit": "Tại quan sát cuối trên biểu đồ", "criteriaUnavailable": "Chưa có tiêu chí chi tiết; hãy chạy lại phân tích.",
+      "originalWindow": "Cửa sổ quy tắc gốc", "sourceRows": "ID dòng nguồn (3 dòng đầu)",
+      "defectiveCount": "Đơn vị không phù hợp", "defectCount": "Số khuyết tật"
     },
     "spc": {
       "settings": "Thiết lập kỹ thuật biểu đồ",
