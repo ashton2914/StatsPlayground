@@ -199,6 +199,38 @@
     "readOnly": "此项目为只读。"
   },
   "controlChart": {
+    "p0": {
+      "statisticalSummary": "统计摘要", "inputConfiguration": "输入配置",
+      "subgroups": "子组数", "subgroupSize": "子组样本量 n", "opportunity": "检验机会量",
+      "totalInspected": "检验总数", "totalDefective": "不合格品总数", "pooledP": "合并不合格率 p̄",
+      "totalDefects": "缺陷总数", "totalOpportunity": "总机会量",
+      "signalStatus": "检测到信号：{{points}} 个图表终点；{{hits}} 个规则窗口。",
+      "noSignals": "未检测到信号", "noRules": "未选择补充规则",
+      "binomialResponse": "不合格品数列", "defectsResponse": "缺陷计数列",
+      "validation": "校验与适用性", "checked": "已校验", "requiresReview": "需要审核",
+      "affected": "{{count}} 个受影响子组；观测序号：{{observations}}。",
+      "moreAffected": "仅列出前20个受影响观测。",
+      "checks": {
+        "finiteData": "必需的源数据均为有限值；未静默排除任何行。",
+        "binomialCounts": "检验样本量为正整数；不合格品数为 0…n 内的整数。",
+        "constantSampleSize": "已确认 NP 图的样本量 n 恒定。",
+        "variableSampleSize": "P 图允许 n 变化；各子组使用其检验样本量计算控制限。",
+        "binomialAssumptions": "单位间独立性及共同不合格概率需工程审核。计数须为不合格品数，而非缺陷数。三西格玛控制限采用正态近似，并非精确二项分位数。",
+        "sparseBinomial": "预期不合格或合格数量小于5。此筛查提示正态近似控制限可能不可靠，并非适用性检验。",
+        "aggregatePrecision": "汇总计数超出精确整数范围；显示的总数及估计值可能经舍入。",
+        "balancedSubgroups": "已校验子组连续、等样本量及方法特定的样本量要求。",
+        "measurementAssumptions": "独立性、抽样代表性及方法特定的分布假设需工程审核。",
+        "poissonCounts": "已校验缺陷数为非负整数；U 图机会量为有限正值。",
+        "equalOpportunity": "相等检验机会及泊松假设需工程确认；仅凭计数列无法确认机会相等。",
+        "poissonAssumptions": "事件独立性及单位机会量的可比泊松发生率需工程审核。",
+        "historicalBaseline": "请确认所提供历史基准具有代表性，且独立于监控观测。"
+      },
+      "basis": "评估尺度", "plotted": "图示数值", "standardized": "方差标准化值（z）",
+      "ordered": "有序数值", "threshold": "阈值", "actual": "观测值",
+      "pointLimits": "严格超出该点控制限", "zone": "区域边界",
+      "window": "每个原始窗口含 {{count}} 个观测", "sourceLabel": "源标签",
+      "latestLimit": "最后一个图示观测处", "criteriaUnavailable": "详细判据不可用；请重新运行分析。"
+    },
     "spc": {
       "settings": "控制图工程设置",
       "inspectionColumns": "附加检查列（可选，最多6列）",

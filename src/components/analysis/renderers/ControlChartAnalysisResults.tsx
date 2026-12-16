@@ -78,6 +78,14 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
     return { result: evidenceResult, limits: { ...limits, [key]: (limits[key] ?? 30) + 30 } };
   });
   const settings = controlChartSettings(item.definition);
+  const binomial = result?.chartType === "p" || result?.chartType === "np";
+  const summary = result?.summary;
+  const flagged = result?.spc?.reduce((sum, series) => sum + series.flaggedPoints, 0)
+    ?? (imr ? imr.flaggedPoints + imr.movingRangeSignals : 0);
+  const hitCount = result?.spc?.reduce((sum, series) => sum + series.hits.length, 0)
+    ?? (imr ? imr.hits.length + imr.movingRangeSignals : 0);
+  const sizeText = summary?.sampleSize ? summary.sampleSize.constant ? f(summary.sampleSize.minimum)
+    : `${f(summary.sampleSize.minimum)}–${f(summary.sampleSize.maximum)}` : null;
   const measurement = settings?.measurement || item.definition.response.name;
   const yLabel = `${measurement}${settings?.units ? ` (${settings.units})` : ""}`;
   const charts = useMemo(() => result?.charts.map((chart, chartIndex) => {
@@ -104,16 +112,18 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
       : state.status === "error" ? <AnalysisText role="alert">{state.error}</AnalysisText>
       : state.status !== "success" || state.analysisKind !== "controlChart" ? <AnalysisText role="status">{t("controlChart.running")}</AnalysisText>
       : <AnalysisStack data-control-chart-report>
-        {state.result.warnings.filter((code) => !METHOD_WARNING_CODES.has(code)).map((code) =>
-          <AnalysisText key={code} role="status">{warningText(code)}</AnalysisText>)}
-        {result?.spc?.flatMap((series) => series.warnings.map((code) =>
-          <AnalysisText key={`${series.code}:${code}`} role="status">{t(`controlChart.series.${series.code}`)}: {t(`controlChart.spc.${code}`)}</AnalysisText>))}
-        {enhanced && <>
-          <AnalysisFrame title={t("controlChart.imr.context")}>
-            <AnalysisText>{t("controlChart.imr.measurement")}: {measurement} · {t("controlChart.imr.units")}: {settings?.units || t("controlChart.imr.unavailable")}</AnalysisText>
-            <AnalysisText>{t("controlChart.imr.source")}: {settings?.source || dataset.name} · {t("controlChart.order")}: {item.definition.order?.name || t("controlChart.rowOrder")}</AnalysisText>
-            {imr && <AnalysisText>{t("controlChart.imr.specPolicy")}</AnalysisText>}
-          </AnalysisFrame>
+        <AnalysisFrame title={t("controlChart.p0.statisticalSummary")} aria-label={t("controlChart.p0.statisticalSummary")}>
+          <AnalysisText>{t(flagged ? "controlChart.p0.signalStatus" : "controlChart.p0.noSignals", { points: flagged, hits: hitCount })}</AnalysisText>
+          <AnalysisTable title={t("controlChart.p0.statisticalSummary")} framed={false} columns={[
+            { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
+          ]} rows={[
+            { key: "observations", cells: [t("msa.observations"), f(state.result.observations)] },
+            ...(summary ? [{ key: "subgroups", cells: [t(["imr", "run", "ewma", "cusum"].includes(state.result.chartType)
+              ? "controlChart.points" : "controlChart.p0.subgroups"), f(summary.subgroupCount)] }] : []),
+            ...(sizeText ? [{ key: "n", cells: [t(state.result.chartType === "u" ? "controlChart.p0.opportunity" : "controlChart.p0.subgroupSize"), sizeText] }] : []),
+            ...(["totalInspected", "totalDefective", "pooledP", "totalDefects", "totalOpportunity"] as const)
+              .flatMap((key) => summary?.[key] != null ? [{ key, cells: [t(`controlChart.p0.${key}`), f(summary[key])] }] : []),
+          ]} />
           <AnalysisTable title={t("controlChart.summary")} columns={[
             { key: "chart", label: t("controlChart.chartType"), rowHeader: true },
             { key: "center", label: t(imr ? "controlChart.imr.summaryCenter" : "controlChart.center"), numeric: true },
@@ -126,6 +136,37 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
               ? t("controlChart.spc.varying") : f(c.points[0]?.[key] ?? null))] }))} />
           {imr && <AnalysisText>{t("controlChart.imr.counts", { points: imr.flaggedPoints, hits: imr.hits.length, mr: imr.movingRangeSignals, specs: imr.specificationExceedances })}</AnalysisText>}
           <AnalysisText>{t(imr ? "controlChart.imr.rulePolicy" : "controlChart.spc.seriesPolicy")}</AnalysisText>
+        </AnalysisFrame>
+        {state.result.warnings.filter((code) => !METHOD_WARNING_CODES.has(code)).map((code) =>
+          <AnalysisText key={code} role="status">{warningText(code)}</AnalysisText>)}
+        {result?.spc?.flatMap((series) => series.warnings.map((code) =>
+          <AnalysisText key={`${series.code}:${code}`} role="status">{t(`controlChart.series.${series.code}`)}: {t(`controlChart.spc.${code}`)}</AnalysisText>))}
+        {enhanced && <>
+          <AnalysisFrame title={t("controlChart.p0.inputConfiguration")} aria-label={t("controlChart.p0.inputConfiguration")}>
+            <AnalysisText>{t(binomial ? "controlChart.p0.binomialResponse" : ["c", "u"].includes(state.result.chartType)
+              ? "controlChart.p0.defectsResponse" : "controlChart.response")}: {item.definition.response.name}</AnalysisText>
+            {item.definition.subgroup && <AnalysisText>{t("controlChart.subgroup")}: {item.definition.subgroup.name}</AnalysisText>}
+            {["p", "np", "u"].includes(state.result.chartType) && <AnalysisText>
+              {t(state.result.chartType === "u" ? "controlChart.p0.opportunity" : "controlChart.p0.subgroupSize")}:{" "}
+              {item.definition.sampleSizeColumn ? `${item.definition.sampleSizeColumn.name}${sizeText ? ` (${sizeText})` : ""}`
+                : `${f(item.definition.sampleSize)} (${t("controlChart.useConstant")})`}
+            </AnalysisText>}
+            <AnalysisText>{t("controlChart.imr.measurement")}: {measurement} · {t("controlChart.imr.units")}: {settings?.units || t("controlChart.imr.unavailable")}</AnalysisText>
+            <AnalysisText>{t("controlChart.imr.source")}: {settings?.source || dataset.name} · {t("controlChart.order")}: {item.definition.order?.name || t("controlChart.rowOrder")}</AnalysisText>
+            {(result?.spc ?? [{ code: "individuals", rules: settings?.rules ?? ["beyond3"] }]).map((series) =>
+              <AnalysisText key={series.code}>{t(`controlChart.series.${series.code}`)} · {t("controlChart.imr.preset")}:{" "}
+                {series.rules.length ? series.rules.map((rule) => ruleLabel(rule, series.code)).join("; ") : t("controlChart.p0.noRules")}</AnalysisText>)}
+            {imr && <AnalysisText>{t("controlChart.imr.specPolicy")}</AnalysisText>}
+          </AnalysisFrame>
+          {summary && <AnalysisFrame title={t("controlChart.p0.validation")} aria-label={t("controlChart.p0.validation")}>
+            {summary.validation.map((finding) => <AnalysisText key={finding.code}>
+              {t(`controlChart.p0.${finding.status}`)}: {t(`controlChart.p0.checks.${finding.code}`)}
+              {!!finding.affectedCount && ` ${t("controlChart.p0.affected", {
+                count: finding.affectedCount, observations: finding.observations.join(", "),
+              })}`}
+              {finding.affectedCount > finding.observations.length ? ` ${t("controlChart.p0.moreAffected")}` : ""}
+            </AnalysisText>)}
+          </AnalysisFrame>}
         </>}
         {charts.map(({ chart, title, option }) => {
           return <AnalysisGraph key={chart.code} title={title} graphRole={chart.code} strategy={{ mode: "custom", render: () => <MsaChart
@@ -135,7 +176,8 @@ export function ControlChartAnalysisResults({ item, dataset, runtime, canEditInp
         })}
         {enhanced && <AnalysisFrame title={t("controlChart.imr.investigation")}>
           <AnalysisText>{t("controlChart.imr.inspectHint")}</AnalysisText>
-          <AnalysisFrame title={t("controlChart.imr.ruleEvidence")}>
+          <AnalysisFrame key={`${state.result.datasetId}:${state.result.generation}:${state.result.configRevision}:${state.result.requestFingerprint}`}
+            title={t("controlChart.imr.ruleEvidence")} defaultExpanded={ruleGroups.length > 0}>
             <AnalysisText>{t("controlChart.imr.episodePolicy")}</AnalysisText>
             {!ruleGroups.length && <AnalysisText>{t("controlChart.imr.noRuleEvidence")}</AnalysisText>}
             {ruleGroups.map((group) => {

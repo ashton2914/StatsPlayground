@@ -199,6 +199,38 @@
     "readOnly": "此專案為唯讀。"
   },
   "controlChart": {
+    "p0": {
+      "statisticalSummary": "統計摘要", "inputConfiguration": "輸入設定",
+      "subgroups": "子組數", "subgroupSize": "子組樣本數 n", "opportunity": "檢驗機會量",
+      "totalInspected": "檢驗總數", "totalDefective": "不合格品總數", "pooledP": "合併不合格率 p̄",
+      "totalDefects": "缺陷總數", "totalOpportunity": "總機會量",
+      "signalStatus": "偵測到訊號：{{points}} 個圖表終點；{{hits}} 個規則視窗。",
+      "noSignals": "未偵測到訊號", "noRules": "未選取補充規則",
+      "binomialResponse": "不合格品數欄", "defectsResponse": "缺陷計數欄",
+      "validation": "驗證與適用性", "checked": "已驗證", "requiresReview": "需要審查",
+      "affected": "{{count}} 個受影響子組；觀測序號：{{observations}}。",
+      "moreAffected": "僅列出前20個受影響觀測。",
+      "checks": {
+        "finiteData": "必要的來源資料均為有限值；未靜默排除任何列。",
+        "binomialCounts": "檢驗樣本數為正整數；不合格品數為 0…n 內的整數。",
+        "constantSampleSize": "已確認 NP 圖的樣本數 n 固定。",
+        "variableSampleSize": "P 圖允許 n 變動；各子組依其檢驗樣本數計算管制界限。",
+        "binomialAssumptions": "單位間獨立性及共同不合格機率需工程審查。計數須為不合格品數，而非缺陷數。三標準差界限採常態近似，並非精確二項分位數。",
+        "sparseBinomial": "預期不合格或合格數量小於5。此篩查提示常態近似界限可能不可靠，並非適用性檢定。",
+        "aggregatePrecision": "彙總計數超出精確整數範圍；顯示的總數及估計值可能經四捨五入。",
+        "balancedSubgroups": "已驗證子組連續、等樣本數及方法特定的樣本數要求。",
+        "measurementAssumptions": "獨立性、抽樣代表性及方法特定的分布假設需工程審查。",
+        "poissonCounts": "已驗證缺陷數為非負整數；U 圖機會量為有限正值。",
+        "equalOpportunity": "相等檢驗機會及卜瓦松假設需工程確認；僅憑計數欄無法確認機會相等。",
+        "poissonAssumptions": "事件獨立性及單位機會量的可比卜瓦松發生率需工程審查。",
+        "historicalBaseline": "請確認所提供歷史基準具代表性，且獨立於監控觀測。"
+      },
+      "basis": "評估尺度", "plotted": "圖示數值", "standardized": "變異數標準化值（z）",
+      "ordered": "有序數值", "threshold": "門檻", "actual": "觀測值",
+      "pointLimits": "嚴格超出該點管制界限", "zone": "區域邊界",
+      "window": "每個原始視窗含 {{count}} 個觀測", "sourceLabel": "來源標籤",
+      "latestLimit": "最後一個圖示觀測處", "criteriaUnavailable": "詳細判準不可用；請重新執行分析。"
+    },
     "spc": {
       "settings": "管制圖工程設定",
       "inspectionColumns": "附加檢查欄（選填，最多6欄）",

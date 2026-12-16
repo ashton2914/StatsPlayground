@@ -199,6 +199,38 @@
     "readOnly": "This project is read-only."
   },
   "controlChart": {
+    "p0": {
+      "statisticalSummary": "Statistical summary", "inputConfiguration": "Input configuration",
+      "subgroups": "Subgroup count", "subgroupSize": "Subgroup size n", "opportunity": "Inspection opportunity",
+      "totalInspected": "Total inspected", "totalDefective": "Total defective", "pooledP": "Pooled p̄",
+      "totalDefects": "Total defects", "totalOpportunity": "Total opportunity",
+      "signalStatus": "Signals detected: {{points}} flagged panel endpoints; {{hits}} rule windows.",
+      "noSignals": "No signals detected", "noRules": "No supplementary rules selected",
+      "binomialResponse": "Defective units column", "defectsResponse": "Defect count column",
+      "validation": "Validation and applicability", "checked": "Checked", "requiresReview": "Requires review",
+      "affected": "{{count}} affected subgroups; observations: {{observations}}.",
+      "moreAffected": "Only the first 20 affected observations are listed.",
+      "checks": {
+        "finiteData": "Required source values are finite; no rows were silently excluded.",
+        "binomialCounts": "Positive integer inspected sizes; counts are integers within 0…n.",
+        "constantSampleSize": "Constant n verified for NP.",
+        "variableSampleSize": "Variable n is allowed for P; limits use each subgroup's inspected size.",
+        "binomialAssumptions": "Independent units and a common nonconforming probability require engineering review. Counts must represent defective units, not defects. Three-sigma limits use a normal approximation, not exact binomial quantiles.",
+        "sparseBinomial": "Expected defective or nondefective counts are below 5. This screening heuristic warns that normal-approximation limits may be unreliable; it is not an applicability test.",
+        "aggregatePrecision": "Aggregated counts exceed the exact-integer range; displayed totals and estimates may be rounded.",
+        "balancedSubgroups": "Contiguous, equal-sized subgroups and method-specific size requirements verified.",
+        "measurementAssumptions": "Independence, representative sampling and method-specific distribution assumptions require engineering review.",
+        "poissonCounts": "Nonnegative integer defect counts verified; U opportunity is finite and positive.",
+        "equalOpportunity": "Equal inspection opportunity and Poisson assumptions require engineering confirmation; equal opportunity is not established by the count column.",
+        "poissonAssumptions": "Independent events and a comparable Poisson rate per opportunity require engineering review.",
+        "historicalBaseline": "Confirm the supplied historical baseline is representative and independent of monitored observations."
+      },
+      "basis": "Evaluation basis", "plotted": "Plotted values", "standardized": "Variance-standardized values (z)",
+      "ordered": "Ordered values", "threshold": "Threshold", "actual": "Observed value",
+      "pointLimits": "Strictly outside this point's limits", "zone": "Zone boundaries",
+      "window": "{{count}} observations per original window", "sourceLabel": "Source label",
+      "latestLimit": "At last plotted observation", "criteriaUnavailable": "Detailed criteria unavailable; rerun this study."
+    },
     "spc": {
       "settings": "Chart engineering settings",
       "inspectionColumns": "Additional inspection columns (optional, up to 6)",

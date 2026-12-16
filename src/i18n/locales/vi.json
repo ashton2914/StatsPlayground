@@ -199,6 +199,38 @@
     "readOnly": "Dự án này chỉ đọc."
   },
   "controlChart": {
+    "p0": {
+      "statisticalSummary": "Tóm tắt thống kê", "inputConfiguration": "Cấu hình đầu vào",
+      "subgroups": "Số nhóm con", "subgroupSize": "Cỡ mẫu nhóm con n", "opportunity": "Cơ hội kiểm tra",
+      "totalInspected": "Tổng số kiểm tra", "totalDefective": "Tổng đơn vị không phù hợp", "pooledP": "Tỷ lệ gộp p̄",
+      "totalDefects": "Tổng số khuyết tật", "totalOpportunity": "Tổng cơ hội",
+      "signalStatus": "Phát hiện tín hiệu: {{points}} điểm cuối trên các biểu đồ; {{hits}} cửa sổ quy tắc.",
+      "noSignals": "Không phát hiện tín hiệu", "noRules": "Chưa chọn quy tắc bổ sung",
+      "binomialResponse": "Cột số đơn vị không phù hợp", "defectsResponse": "Cột số khuyết tật",
+      "validation": "Kiểm tra và tính phù hợp", "checked": "Đã kiểm tra", "requiresReview": "Cần xem xét",
+      "affected": "{{count}} nhóm con bị ảnh hưởng; quan sát: {{observations}}.",
+      "moreAffected": "Chỉ liệt kê 20 quan sát bị ảnh hưởng đầu tiên.",
+      "checks": {
+        "finiteData": "Giá trị nguồn bắt buộc đều hữu hạn; không âm thầm loại bỏ dòng.",
+        "binomialCounts": "Cỡ mẫu kiểm tra là số nguyên dương; số đơn vị không phù hợp là số nguyên trong 0…n.",
+        "constantSampleSize": "Đã xác nhận n cố định cho NP.",
+        "variableSampleSize": "P cho phép n thay đổi; giới hạn dùng cỡ mẫu kiểm tra của từng nhóm.",
+        "binomialAssumptions": "Tính độc lập và xác suất không phù hợp chung cần kỹ sư xem xét. Phải đếm đơn vị không phù hợp, không phải khuyết tật. Giới hạn ba sigma dùng xấp xỉ chuẩn, không phải phân vị nhị thức chính xác.",
+        "sparseBinomial": "Số đơn vị phù hợp hoặc không phù hợp kỳ vọng dưới 5. Sàng lọc này cảnh báo giới hạn xấp xỉ chuẩn có thể không đáng tin; đây không phải kiểm định tính phù hợp.",
+        "aggregatePrecision": "Tổng số vượt phạm vi số nguyên chính xác; tổng và ước lượng có thể bị làm tròn.",
+        "balancedSubgroups": "Đã kiểm tra nhóm liên tiếp, cỡ mẫu bằng nhau và yêu cầu cỡ mẫu của phương pháp.",
+        "measurementAssumptions": "Tính độc lập, tính đại diện và giả định phân phối của phương pháp cần kỹ sư xem xét.",
+        "poissonCounts": "Đã kiểm tra số khuyết tật nguyên không âm; cơ hội U hữu hạn và dương.",
+        "equalOpportunity": "Cơ hội kiểm tra bằng nhau và giả định Poisson cần xác nhận; cột số đếm không chứng minh cơ hội bằng nhau.",
+        "poissonAssumptions": "Sự kiện độc lập và tỷ lệ Poisson tương đương trên mỗi cơ hội cần kỹ sư xem xét.",
+        "historicalBaseline": "Xác nhận đường cơ sở lịch sử đại diện và độc lập với các quan sát đang giám sát."
+      },
+      "basis": "Thang đánh giá", "plotted": "Giá trị trên biểu đồ", "standardized": "Giá trị chuẩn hóa phương sai (z)",
+      "ordered": "Giá trị theo thứ tự", "threshold": "Ngưỡng", "actual": "Giá trị quan sát",
+      "pointLimits": "Nằm ngoài giới hạn riêng của điểm", "zone": "Ranh giới vùng",
+      "window": "{{count}} quan sát trong mỗi cửa sổ gốc", "sourceLabel": "Nhãn nguồn",
+      "latestLimit": "Tại quan sát cuối trên biểu đồ", "criteriaUnavailable": "Chưa có tiêu chí chi tiết; hãy chạy lại phân tích."
+    },
     "spc": {
       "settings": "Thiết lập kỹ thuật biểu đồ",
       "inspectionColumns": "Cột kiểm tra bổ sung (tùy chọn, tối đa 6)",

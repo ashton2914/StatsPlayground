@@ -1,6 +1,40 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { ControlChartHarness } from "./ControlChartHarness";
 
+test("NP presents validated subgroup totals and configuration before its chart", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness chartType="np" />);
+  const summary = component.getByRole("region", { name: "Statistical summary", exact: true });
+  await expect(summary).toContainText("Total inspected");
+  await expect(summary).toContainText("400");
+  await expect(summary).toContainText("Total defective");
+  await expect(summary).toContainText("106");
+  await expect(summary).toContainText("0.265");
+  await expect(component.getByRole("region", { name: "Input configuration", exact: true })).toContainText("100");
+  await expect(component.getByText(/Positive integer inspected sizes; counts are integers within 0…n/)).toBeVisible();
+  await expect(component.getByText(/Independent units and a common nonconforming probability require engineering review/)).toBeVisible();
+  expect(await summary.evaluate((node) => !!(node.compareDocumentPosition(
+    document.querySelector(".analysis-msa-chart")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+});
+
+test("P shows variable inspected sizes without treating first-point limits as universal", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness chartType="p" attributeSampleSizes={[100, 200, 300, 400]} />);
+  const summary = component.getByRole("region", { name: "Statistical summary", exact: true });
+  await expect(summary).toContainText("1,000");
+  await expect(summary).toContainText("0.106");
+  await expect(summary).toContainText("100–400");
+  await expect(summary).toContainText("Varies by point");
+  await expect(component.getByText(/Variable n is allowed for P/)).toBeVisible();
+});
+
+test("no-signal evidence starts collapsed without hiding the summary or assumptions needing review", async ({ mount }) => {
+  const component = await mount(<ControlChartHarness chartType="np" ruleHits={[]} />);
+  await expect(component.getByRole("button", { name: "Rule evidence", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(component.getByRole("region", { name: "Statistical summary", exact: true })).toContainText("No signals detected");
+  await expect(component.getByText(/Independent units and a common nonconforming probability require engineering review/)).toBeVisible();
+  await component.getByRole("button", { name: "Rule evidence", exact: true }).click();
+  await expect(component.getByText("No rule signals detected.", { exact: true })).toBeVisible();
+});
+
 test("Edit Inputs excludes automatic inspection columns and preserves additional selections", async ({ mount }) => {
   const component = await mount(<ControlChartHarness mode="edit" chartType="xbarR" metadata={[
     { name: "Measurement", type: "continuous" }, { name: "Group", type: "nominal" },
@@ -85,7 +119,7 @@ test("Xbar rules are opt-in and chart changes explain restricted eligibility", a
 
 test("Xbar signal episodes inspect bounded subgroup pages and retain collapsed methods", async ({ mount }) => {
   const component = await mount(<ControlChartHarness chartType="xbarS" subgroupRows={30} />);
-  await expect(component.getByRole("button", { name: "Engineering context", exact: true })).toBeVisible();
+  await expect(component.getByRole("button", { name: "Input configuration", exact: true })).toBeVisible();
   await expect(component.getByRole("columnheader", { name: "Signals detected", exact: true })).toBeVisible();
   await component.getByRole("button", { name: /X-bar.*1 point beyond 3σ/ }).click();
   await component.getByRole("combobox", { name: /Inspect observation/ }).selectOption("3");
@@ -109,7 +143,7 @@ test("Xbar delayed subgroup metadata is hidden after generation changes", async 
 for (const chartType of ["p", "np", "c", "u", "run", "ewma", "cusum"] as const) {
   test(`${chartType} shares the signal summary without inventing normal-zone controls`, async ({ mount }) => {
     const component = await mount(<ControlChartHarness chartType={chartType} />);
-    await expect(component.getByRole("button", { name: "Engineering context", exact: true })).toBeVisible();
+    await expect(component.getByRole("button", { name: "Input configuration", exact: true })).toBeVisible();
     await expect(component.getByRole("columnheader", { name: "Signals detected", exact: true })).toBeVisible();
     await expect(component.getByRole("button", { name: "Method and assumptions", exact: true })).toHaveAttribute("aria-expanded", "false");
     if (chartType === "ewma" || chartType === "cusum") {
