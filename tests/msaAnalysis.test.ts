@@ -49,6 +49,12 @@ const patch=patchMsaDocument(document,{sourceDatasetId:"data-1",definition:curre
 assert.equal(patch.configRevision,2);
 const roundtrip=JSON.parse(JSON.stringify(document));
 assert.deepEqual(roundtrip,document);assert.equal("result" in roundtrip,false);
+const criteriaDefinition = structuredClone(definition);
+criteriaDefinition.settings.typeICriteria = {conditionalMinimum:0.8,passMinimum:1.5};
+const criteriaDocument = createMsaDocument(document.id,document.name,{sourceDatasetId:"data-1",definition:criteriaDefinition},"later");
+assert.notEqual(analysisExecutors.msa.fingerprint(criteriaDocument),analysisExecutors.msa.fingerprint(document));
+assert.deepEqual(toMsaEditor(JSON.parse(JSON.stringify(criteriaDocument))).definition.settings.typeICriteria,criteriaDefinition.settings.typeICriteria);
+assert.equal(withMsaMethod(criteriaDefinition,"grr").settings.typeICriteria,undefined);
 const updated=analysisUpdateValidators.msa.buildNext(document,{analysisId:document.id,analysisKind:"msa",expectedConfigRevision:1,draft:{definition:current.definition}},"now");
 assert.equal(updated.configRevision,2);
 const created=await analysisCreateAdapters.msa.create(analysisCommandFixtures.msa.create,{

@@ -11043,6 +11043,24 @@ mod tests {
                 "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
             });
             validate_analysis_value(&analysis,"MSA fixture").unwrap();
+            let mut type_i = analysis.clone();
+            type_i["id"] = json!("type-i");
+            type_i["name"] = json!("Type I");
+            type_i["definition"]["study"] = json!("typeI");
+            type_i["definition"]["roles"] = json!({"response":{"name":"Measurement","type":"continuous"}});
+            type_i["definition"]["settings"]["method"] = json!("typeI");
+            type_i["definition"]["settings"]["calculationMode"] = json!("jmpMethodV1");
+            type_i["definition"]["settings"]["estimator"] = json!("reml");
+            type_i["definition"]["settings"]["referenceValue"] = json!(10.0);
+            validate_analysis_value(&type_i,"Type I absent criteria").unwrap();
+            type_i["definition"]["settings"]["typeICriteria"] = json!({"conditionalMinimum":0.8,"passMinimum":1.5});
+            validate_analysis_value(&type_i,"Type I selected criteria").unwrap();
+            let mut invalid_type_i = type_i.clone();
+            invalid_type_i["definition"]["settings"]["typeICriteria"]["passMinimum"] = json!(0.5);
+            assert!(validate_analysis_value(&invalid_type_i,"Reversed Type I criteria").is_err());
+            invalid_type_i = type_i.clone();
+            invalid_type_i["definition"]["settings"]["typeICriteria"]["cachedAssessment"] = json!("pass");
+            assert!(validate_analysis_value(&invalid_type_i,"No persisted Type I result").is_err());
             let mut display_options = analysis.clone();
             display_options["presentation"]["charts"]["emp"] = json!({
                 "aiagLabels": true, "discriminationRatio": true
@@ -11093,7 +11111,7 @@ mod tests {
             validate_analysis_value(&emp,"EMP fixture").unwrap();
             let bundle=super::build_bundle_with_workflows(
                 "MSA".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),
-                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone(),emp.clone()],
+                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone(),emp.clone(),type_i.clone()],
                 Vec::new(),Vec::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
                 &HashMap::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
                 Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new()
@@ -11101,7 +11119,7 @@ mod tests {
             let path=std::path::PathBuf::from(format!("msa-archive-{}.spprj",uuid::Uuid::new_v4()));
             write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
             let reopened=read_project_file(path.to_str().unwrap()).unwrap();
-            assert_eq!(reopened.analyses,vec![analysis.clone(),emp]);
+            assert_eq!(reopened.analyses,vec![analysis.clone(),emp,type_i]);
             let mut legacy = analysis.clone();
             legacy["presentation"].as_object_mut().unwrap().remove("charts");
             legacy["presentation"].as_object_mut().unwrap().remove("launcher");

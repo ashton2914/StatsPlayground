@@ -37,6 +37,7 @@ fn request(study: MsaStudy, model: MsaModel) -> MsaRequest {
                 order: None,
             },
             settings: MsaSettings {
+                type_i_criteria: None,
                 emp_reports: None,
                 method: None,
                 model,
@@ -1370,6 +1371,121 @@ fn crossed() -> Vec<MsaRow> {
     }
     rows
 }
+#[test]
+fn msa_type_i_assessment_boundaries_and_missing_tolerance() {
+    let rows = [row(9.0, "", "", 1), row(10.0, "", "", 2), row(11.0, "", "", 3)];
+    for (index, expected) in [(1.33, "pass"), (1.32, "conditional"), (1.0, "conditional"), (0.99, "fail")] {
+        let mut req = request(MsaStudy::TypeI, MsaModel::Main);
+        req.definition.settings.tolerance = Some(index * 30.0);
+        let out = compute(&req, &rows).unwrap();
+        let json = serde_json::to_value(&out).unwrap();
+        assert_eq!(json["typeI"]["status"], expected);
+        assert_eq!(json["typeI"]["criteria"]["passMinimum"], 1.33);
+        near(value(&out, "endpointChange"), 2.0, 1e-12);
+        let hysteresis = out.metrics.iter().find(|m| m.code == "hysteresis").unwrap();
+        assert_eq!(hysteresis.value, None);
+        assert_eq!(hysteresis.unavailable_reason.as_deref(), Some("directionalDataRequired"));
+    }
+    let mut req = request(MsaStudy::TypeI, MsaModel::Main);
+    req.definition.settings.tolerance = None;
+    let json = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    assert_eq!(json["typeI"]["status"], "notAssessed");
+    assert_eq!(json["typeI"]["reason"], "toleranceRequired");
+    let constant = [row(10.0, "", "", 1), row(10.0, "", "", 2), row(10.0, "", "", 3)];
+    req.definition.settings.tolerance = Some(30.0);
+    let json = serde_json::to_value(compute(&req, &constant).unwrap()).unwrap();
+    assert_eq!(json["typeI"]["reason"], "zeroVariation");
+    assert_eq!(json["typeI"]["status"], "notAssessed");
+    assert_eq!(json["typeI"]["distributionReason"], "zeroVariation");
+}
+
+#[test]
+fn msa_type_i_custom_criteria_validate_and_roundtrip() {
+    let req = request(MsaStudy::TypeI, MsaModel::Main);
+    let mut json = serde_json::to_value(&req.definition).unwrap();
+    json["settings"]["typeICriteria"] = serde_json::json!({"conditionalMinimum":0.8,"passMinimum":1.0});
+    let definition: MsaDefinition = serde_json::from_value(json.clone()).unwrap();
+    assert!(validate_definition(&definition).is_ok());
+    assert_eq!(serde_json::to_value(definition).unwrap()["settings"]["typeICriteria"]["passMinimum"], 1.0);
+    for (conditional, pass) in [(0.0,1.0), (1.5,1.0), (-1.0,1.0)] {
+        json["settings"]["typeICriteria"] = serde_json::json!({"conditionalMinimum":conditional,"passMinimum":pass});
+        let definition: MsaDefinition = serde_json::from_value(json.clone()).unwrap();
+        assert!(validate_definition(&definition).is_err());
+    }
+}
+
+#[test]
+fn msa_type_i_trend_is_not_endpoint_change_and_qq_uses_blom_positions() {
+    let req = request(MsaStudy::TypeI, MsaModel::Main);
+    let rows = [0.0, 0.0, 10.0, 10.0, 0.0].iter().enumerate()
+        .map(|(i,y)| row(*y, "", "", i+1)).collect::<Vec<_>>();
+    let out = compute(&req, &rows).unwrap();
+    near(value(&out, "endpointChange"), 0.0, 1e-12);
+    let json = serde_json::to_value(out).unwrap();
+    near(json["typeI"]["trendSlope"].as_f64().unwrap(), 1.0, 1e-12);
+    let margin = 3.182446305284263 * (11.0f64 / 3.0).sqrt();
+    near(json["typeI"]["trendLower"].as_f64().unwrap(), 1.0-margin, 1e-9);
+    near(json["typeI"]["trendUpper"].as_f64().unwrap(), 1.0+margin, 1e-9);
+    let qq = json["typeI"]["qq"].as_array().unwrap();
+    assert_eq!(qq.len(), 5);
+    near(qq[0]["quantile"].as_f64().unwrap(), -1.1797611176118612, 1e-9);
+    assert_eq!(qq[0]["value"], 0.0);
+    assert_eq!(qq[4]["value"], 10.0);
+    let linear = [row(8.0, "", "", 1), row(10.0, "", "", 2), row(12.0, "", "", 3)];
+    let json = serde_json::to_value(compute(&req, &linear).unwrap()).unwrap();
+    near(json["typeI"]["trendSlope"].as_f64().unwrap(), 2.0, 1e-12);
+    assert_eq!(json["typeI"]["trendReason"], "zeroResidualVariation");
+    assert!(json["typeI"]["trendLower"].is_null());
+}
+
+#[test]
+fn msa_type_i_diagnostics_are_invariant_to_large_origin() {
+    let mut req = request(MsaStudy::TypeI,MsaModel::Main);
+    for origin in [0.0,1e16] {
+        req.definition.settings.reference_value = Some(origin);
+        let rows = [0.0,2.0,4.0,6.0].iter().enumerate()
+            .map(|(i,y)|row(origin+y,"","",i+1)).collect::<Vec<_>>();
+        let report = compute(&req,&rows).unwrap().type_i.unwrap();
+        near(report.skewness.unwrap(),0.0,1e-12);
+        near(report.excess_kurtosis.unwrap(),-1.36,1e-12);
+        near(report.trend_slope.unwrap(),2.0,1e-12);
+        assert_eq!(report.trend_reason.as_deref(),Some("zeroResidualVariation"));
+        assert_eq!(report.trend_lower,None);
+        assert!(report.recommendations.iter().any(|v|v == "reviewSequence"));
+    }
+}
+
+#[test]
+fn msa_type_i_edge_cases_and_selected_criteria() {
+    let mut req = request(MsaStudy::TypeI, MsaModel::Main);
+    let rows = [row(9.0, "", "", 1), row(10.0, "", "", 2), row(11.0, "", "", 3)];
+    req.definition.settings.type_i_criteria = Some(MsaTypeICriteria { conditional_minimum:0.8,pass_minimum:1.0 });
+    let report = compute(&req,&rows).unwrap().type_i.unwrap();
+    assert_eq!(report.status, "pass");
+    req.definition.settings.reference_value = Some(20.0);
+    let report = compute(&req,&rows).unwrap().type_i.unwrap();
+    assert!(report.cgk.unwrap() < 0.0);
+    assert_eq!(report.status, "fail");
+    assert!(report.recommendations.iter().any(|v| v == "reviewBias"));
+    assert!(compute(&req,&rows[..2]).is_err(), "Existing minimum of three retained rows is preserved");
+    for (conditional,pass) in [(f64::NAN,1.33),(1.0,f64::INFINITY)] {
+        req.definition.settings.type_i_criteria = Some(MsaTypeICriteria { conditional_minimum:conditional,pass_minimum:pass });
+        assert!(validate_definition(&req.definition).is_err());
+    }
+    req.definition.settings.type_i_criteria = None;
+    req.definition.settings.reference_value = Some(0.0);
+    let huge = [-1e150,0.0,1e150].iter().enumerate().map(|(i,y)|row(*y,"","",i+1)).collect::<Vec<_>>();
+    let report = compute(&req,&huge).unwrap().type_i.unwrap();
+    assert!(report.trend_slope.unwrap().is_finite());
+    near(report.skewness.unwrap(),0.0,1e-12);
+    near(report.excess_kurtosis.unwrap(),-1.5,1e-12);
+    req.definition.settings.sigma_multiplier = 1e-300;
+    let tiny = [-1e-100,0.0,1e-100].iter().enumerate().map(|(i,y)|row(*y,"","",i+1)).collect::<Vec<_>>();
+    let report = compute(&req,&tiny).unwrap().type_i.unwrap();
+    assert_eq!(report.status,"notAssessed");
+    assert_eq!(report.reason.as_deref(),Some("numericalUnavailable"));
+}
+
 #[test]
 fn msa_type_i_public_formula_known_answer_and_zero_variation() {
     let req = request(MsaStudy::TypeI, MsaModel::Main);

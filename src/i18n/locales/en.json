@@ -371,6 +371,40 @@
     }
   },
   "msa": {
+    "typeI": {
+      "assessment":"Capability assessment","pass":"Pass","conditional":"Conditional","fail":"Fail","notAssessed":"Not assessed",
+      "conditionalMinimum":"Conditional minimum (Cg and Cgk)","passMinimum":"Pass minimum (Cg and Cgk)",
+      "tolerance":"Tolerance (USL − LSL)","criteriaHint":"Configurable application defaults, not a universal standard. Tolerance is the full USL−LSL width; tolerance portion is a fraction of that width.",
+      "invalidCriteria":"Conditional minimum must be positive and finite. Pass minimum must be finite and at least the Conditional minimum.",
+      "selectedCriteria":"Both indices: Pass ≥ {{pass}}; Conditional ≥ {{conditional}} and below Pass; otherwise Fail.",
+      "capabilityScope":"Assessment against selected capability criteria only—not measurement-system certification. Sequence and distribution evidence require separate review.",
+      "capabilityDifference":"Cg measures repeatability; Cgk also penalizes absolute bias. Cgk can therefore be lower, or negative, even when Cg is acceptable.",
+      "findings":"Key findings","reference":"Reference","mean":"Observed mean","bias":"Bias (mean − reference)",
+      "endpointChange":"Endpoint change (last−first)","trendSlope":"Linear trend per observation","trendCI":"Trend {{confidence}}% confidence interval",
+      "hysteresis":"Hysteresis","hysteresisUnavailable":"N/A — paired approach-direction data required",
+      "sequence":"Measurement sequence","observation":"Retained observation order","measurement":"Measurement",
+      "sequenceScope":"Descriptive sequence in retained source-row order, not necessarily time. Endpoint change is not a trend estimate; a linear trend or its absence does not establish stability.",
+      "diagnostics":"Distribution diagnostics","qq":"Normal Q–Q plot","quantile":"Theoretical normal quantile","normalReference":"Mean + standard deviation × quantile",
+      "skewness":"Descriptive skewness","excessKurtosis":"Descriptive excess kurtosis",
+      "distributionScope":"Normal Q–Q plot uses Blom positions (i−0.375)/(n+0.25). Moments are descriptive, uncorrected population-moment ratios. No formal normality test or proof of normality; small samples and dependence limit interpretation.",
+      "nextSteps":"Recommended next steps","actionScope":"Investigation suggestions—not confirmed causes. Use repeated measurements of one reference part under a defined protocol.",
+      "reportUnavailable":"Type I diagnostics unavailable; rerun the study with the current backend.",
+      "reasons":{
+        "toleranceRequired":"Full tolerance (USL−LSL) is required to assess Cg and Cgk.",
+        "zeroVariation":"Zero observed variation: capability indices and distribution shape are undefined; review measurement resolution.",
+        "numericalUnavailable":"A numerical diagnostic is unavailable; inspect data scale before relying on it.",
+        "zeroResidualVariation":"Sequence has zero or numerically negligible residual variation about a straight line; a residual-based trend confidence interval is unavailable.",
+        "insufficientObservations":"Too few retained observations for this diagnostic."
+      },
+      "actions":{
+        "provideTolerance":"Enter the approved full tolerance before assessing capability.",
+        "reviewResolution":"Review gauge resolution and repeat the study; constant readings cannot establish capability.",
+        "reviewRepeatability":"Cg is below the selected Pass threshold: investigate repeatability, fixture, method and environmental variation.",
+        "reviewBias":"Bias reduces Cgk: verify the reference value, calibration and measurement procedure.",
+        "reviewSequence":"Review the sequence and measurement order for trends or changing conditions before relying on capability indices.",
+        "confirmProtocol":"Retain the selected criteria and verify the repeated-reference protocol; a capability Pass alone does not approve the measurement system."
+      }
+    },
     "qualityAndProcess":"Quality Engineering",
     "variabilityGaugeTitle":"Variability / Attribute Gauge Study",
     "variableGauge":"Variability Gauge Study",

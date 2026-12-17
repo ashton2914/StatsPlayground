@@ -1,6 +1,67 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("Type I assessment separates capability, endpoint change, trend and unavailable hysteresis", async ({mount})=>{
+  const component = await mount(<MsaViewHarness />);
+  const assessment = component.getByRole("region",{name:"Capability assessment",exact:true});
+  await expect(assessment).toContainText("Fail");
+  await expect(assessment).toContainText("1.33");
+  await expect(component.locator("[data-msa-report] > section").first()).toHaveAttribute("aria-label","Capability assessment");
+  await expect(component.getByText("N/A — paired approach-direction data required", {exact:true})).toBeVisible();
+  await expect(component.getByRole("rowheader",{name:"Endpoint change (last−first)",exact:true})).toBeVisible();
+  await expect(component.getByRole("rowheader",{name:"Linear trend per observation",exact:true})).toBeVisible();
+  await expect(component.getByRole("img",{name:"Measurement sequence",exact:true})).toBeVisible();
+  await expect(component.getByText(/Cg measures repeatability; Cgk also penalizes absolute bias/)).toBeVisible();
+  await expect(component.getByRole("button",{name:"Distribution diagnostics",exact:true})).toHaveAttribute("aria-expanded","false");
+  await component.getByRole("button",{name:"Distribution diagnostics",exact:true}).click();
+  await expect(component.getByRole("img",{name:"Normal Q–Q plot",exact:true})).toBeVisible();
+});
+
+test("Type I missing tolerance cannot imply capability acceptance", async ({mount})=>{
+  const component = await mount(<MsaViewHarness missingTolerance />);
+  const assessment = component.getByRole("region",{name:"Capability assessment",exact:true});
+  await expect(assessment).toContainText("Not assessed");
+  await expect(assessment).toContainText("Full tolerance");
+});
+
+test("Type I boundary indices do not round into the displayed Pass region",async({mount})=>{
+  const component = await mount(<MsaViewHarness boundaryIndices />);
+  const assessment = component.getByRole("region",{name:"Capability assessment",exact:true});
+  await expect(assessment).toContainText("Conditional");
+  await expect(assessment.getByRole("rowheader",{name:"Cg",exact:true}).locator("..")).toContainText("1.3299999");
+});
+
+test("Type I inputs expose tolerance and validate persisted acceptance criteria", async ({mount})=>{
+  const component = await mount(<MsaGaugeDialogHarness legacy={false} method="typeI" />);
+  await expect(component.getByRole("spinbutton",{name:"Tolerance (USL − LSL)",exact:true})).toBeVisible();
+  const pass = component.getByRole("spinbutton",{name:"Pass minimum (Cg and Cgk)",exact:true});
+  await expect(pass).toHaveValue("1.33");
+  await component.getByRole("spinbutton",{name:"Reference value",exact:true}).fill("10");
+  await pass.fill("0.5");
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  await expect(component.getByRole("alert")).toContainText("Pass minimum");
+  await pass.fill("1.5");
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  await expect(component.getByLabel("Submitted MSA")).toContainText('"passMinimum":1.5');
+  const {typeICriteria} = JSON.parse(await component.getByLabel("Submitted MSA").innerText());
+  await component.unmount();
+  const edited = await mount(<MsaGaugeDialogHarness legacy={false} method="typeI" typeICriteria={typeICriteria} />);
+  await expect(edited.getByRole("spinbutton",{name:"Pass minimum (Cg and Cgk)",exact:true})).toHaveValue("1.5");
+  await edited.getByRole("combobox",{name:"MSA Method",exact:true}).selectOption("grr");
+  await edited.getByRole("button",{name:"Apply",exact:true}).click();
+  expect(JSON.parse(await edited.getByLabel("Submitted MSA").innerText()).typeICriteria).toBeUndefined();
+});
+
+test("Type I Chinese dark narrow diagnostics retain readable tables and charts",async({mount,page})=>{
+  await page.setViewportSize({width:460,height:900});
+  const component = await mount(<MsaViewHarness locale="zh-CN" dark />);
+  await expect(component.getByRole("region",{name:"能力判定",exact:true})).toContainText("不通过");
+  await expect(component.getByText("不适用 — 需要成对的接近方向数据",{exact:true})).toBeVisible();
+  await component.getByRole("button",{name:"分布诊断",exact:true}).click();
+  await expect(component.getByRole("img",{name:"正态 Q–Q 图",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("MSA method notes start collapsed after statistics and exclusions",async({mount})=>{
   const component=await mount(<MsaViewHarness />);
   const methods=component.getByRole("button",{name:"Method and assumptions",exact:true});
@@ -253,11 +314,12 @@ for(const width of [1100,460]) {
     await page.setViewportSize({width,height:900});
     const component=await mount(<MsaViewHarness />);
     await expect(component.getByText("Cgk",{exact:true})).toBeVisible();
-    await expect(component.locator("canvas")).toBeVisible();
+    const canvas = component.getByRole("img",{name:"Measurement sequence",exact:true}).locator("canvas");
+    await expect(canvas).toBeVisible();
     await expect(component.locator("[data-msa-report]")).toBeVisible();
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);
     expect(overflow).toBe(false);
-    const painted=await component.locator("canvas").evaluate((node)=>{
+    const painted=await canvas.evaluate((node)=>{
       const c=(node as HTMLCanvasElement).getContext("2d");
       return c?.getImageData(0,0,(node as HTMLCanvasElement).width,(node as HTMLCanvasElement).height).data.some((n,i)=>i%4===3&&n>0);
     });

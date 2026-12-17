@@ -82,6 +82,8 @@ pub struct MsaRoles {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MsaSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_i_criteria: Option<MsaTypeICriteria>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emp_reports: Option<MsaEmpReportSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<MsaMethod>,
@@ -100,6 +102,55 @@ pub struct MsaSettings {
     pub max_iterations: usize,
     pub convergence_limit: f64,
     pub missing_policy: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MsaTypeICriteria {
+    pub conditional_minimum: f64,
+    pub pass_minimum: f64,
+}
+
+impl Default for MsaTypeICriteria {
+    fn default() -> Self {
+        Self {
+            conditional_minimum: 1.0,
+            pass_minimum: 1.33,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaTypeIQqPoint {
+    pub quantile: f64,
+    pub value: f64,
+    pub row_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaTypeIReport {
+    pub status: String,
+    pub reason: Option<String>,
+    pub criteria: MsaTypeICriteria,
+    pub confidence_level: f64,
+    pub mean: f64,
+    pub reference: f64,
+    pub bias: f64,
+    pub standard_deviation: f64,
+    pub cg: Option<f64>,
+    pub cgk: Option<f64>,
+    pub endpoint_change: f64,
+    pub trend_slope: Option<f64>,
+    pub trend_lower: Option<f64>,
+    pub trend_upper: Option<f64>,
+    pub trend_reason: Option<String>,
+    pub qq: Vec<MsaTypeIQqPoint>,
+    pub skewness: Option<f64>,
+    pub excess_kurtosis: Option<f64>,
+    pub distribution_reason: Option<String>,
+    pub recommendations: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -306,6 +357,8 @@ pub struct MsaCharts {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MsaResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub type_i: Option<MsaTypeIReport>,
     pub analysis_kind: String,
     pub analysis_id: String,
     pub dataset_id: String,

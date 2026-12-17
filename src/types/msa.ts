@@ -30,6 +30,7 @@ export interface MsaRoles {
   order: FieldRef | null;
 }
 export interface MsaSettings {
+  typeICriteria?: MsaTypeICriteria;
   empReports?: MsaEmpReportSettings;
   model: MsaModel;
   estimator: "reml" | "ems" | "averageRange" | "auto";
@@ -45,6 +46,21 @@ export interface MsaSettings {
   maxIterations: number;
   convergenceLimit: number;
   missingPolicy: "exclude" | "error";
+}
+export interface MsaTypeICriteria { conditionalMinimum: number; passMinimum: number }
+export const MSA_TYPE_I_CRITERIA: Readonly<MsaTypeICriteria> = { conditionalMinimum: 1, passMinimum: 1.33 };
+export interface MsaTypeIReport {
+  status: "pass" | "conditional" | "fail" | "notAssessed";
+  reason: string | null;
+  criteria: MsaTypeICriteria;
+  confidenceLevel: number;
+  mean: number; reference: number; bias: number; standardDeviation: number;
+  cg: number | null; cgk: number | null;
+  endpointChange: number;
+  trendSlope: number | null; trendLower: number | null; trendUpper: number | null; trendReason: string | null;
+  qq: { quantile: number; value: number; rowId: string }[];
+  skewness: number | null; excessKurtosis: number | null; distributionReason: string | null;
+  recommendations: string[];
 }
 export interface MsaDefinition {
   kind: "msa";
@@ -111,6 +127,7 @@ export interface MsaRequest {
   definition: MsaDefinition;
 }
 export interface MsaResponse extends Omit<MsaRequest, "definition"> {
+  typeI?: MsaTypeIReport;
   study: MsaStudy;
   estimator: string;
   calculationMode?: MsaSettings["calculationMode"];
@@ -181,6 +198,7 @@ export function withMsaMethod(definition: MsaDefinition, method: MsaMethod): Msa
     estimator,
   };
   if (method !== "emp") delete settings.empReports;
+  if (!typeI) delete settings.typeICriteria;
   return {
     ...definition,
     study: typeI ? "typeI" : third ? "expanded" : model === "crossed" ? "crossed" : "advanced",

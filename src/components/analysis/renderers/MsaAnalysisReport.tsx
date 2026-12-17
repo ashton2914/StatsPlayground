@@ -8,6 +8,7 @@ import { Checkbox, Select } from "@/components/ui";
 import { MSA_DIAGNOSTIC_DEFAULTS, msaCategory, type MsaChartPreferences, type MsaResponse } from "@/types/msa";
 import type { MsaEmpShiftSettings } from "@/types/msaEmpShift";
 import { MsaChart } from "./MsaChart";
+import { MsaTypeIReport } from "./MsaTypeIReport";
 import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
 import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
 import { MsaEmpComparisons } from "./MsaEmpComparisons";
@@ -54,6 +55,7 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
   };
   return (
     <AnalysisStack data-msa-report>
+      {result.study === "typeI" && <MsaTypeIReport result={result} />}
       {result.warnings.filter((code) => !METHOD_WARNING_CODES.has(code)).map((code) =>
         <AnalysisText key={code} role="status">{warningText(code)}</AnalysisText>)}
       {emp && <AnalysisFrame title={t("msa.emp.title")}>
@@ -98,11 +100,12 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
       {result.emp && !result.empShiftBasis && <AnalysisFrame title={t("msa.shift.title")} defaultExpanded={false}>
         <AnalysisText role="status">{t("msa.shift.basisUnavailable")}</AnalysisText>
       </AnalysisFrame>}
-      <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}
-        preferenceSaveStatus={preferenceSaveStatus} onRetryPreferences={onRetryPreferences} onPreferencesChange={onPreferencesChange} />
+      {(result.study !== "typeI" || !result.typeI) && <MsaCoreCharts key={`${result.analysisId}:${result.study}`} result={result} preferences={preferences}
+        preferenceSaveStatus={preferenceSaveStatus} onRetryPreferences={onRetryPreferences} onPreferencesChange={onPreferencesChange} />}
       {result.metrics.length > 0 && <AnalysisTable title={t("msa.summary")} columns={[
         { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
-      ]} rows={result.metrics.map((m) => ({ key: m.code, cells: [label(m.code), <span title={m.unavailableReason ? t("msa.unavailable") : undefined}>{format(m.value)}</span>] }))} />}
+      ]} rows={result.metrics.filter((m) => result.study !== "typeI" || !["endpointChange","hysteresis",...(result.typeI ? ["cg","cgk"] : [])].includes(m.code))
+        .map((m) => ({ key: m.code, cells: [label(m.code), <span title={m.unavailableReason ? t("msa.unavailable") : undefined}>{format(m.value)}</span>] }))} />}
       {result.components.length > 0 && <AnalysisFrame title={t("msa.components")} defaultExpanded={false}>
         <AnalysisTable title={t("msa.components")} width="wide"
           columns={["source", "variance", "standardDeviation", "studyVariation", "contributionPercent", "studyPercent", "tolerancePercent", "boundary"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "source" && key !== "boundary", rowHeader: key === "source" }))}

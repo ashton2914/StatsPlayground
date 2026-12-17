@@ -7,7 +7,7 @@ import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
 import { MSA_EMP_REPORT_DEFAULTS, type MsaEmpReportSettings } from "@/types/msaEmp";
-import { createMsaDefinition, MSA_METHODS, MSA_MODELS, msaCategory, msaEmsApplicable, msaMethod, msaToleranceError, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
+import { createMsaDefinition, MSA_METHODS, MSA_MODELS, MSA_TYPE_I_CRITERIA, msaCategory, msaEmsApplicable, msaMethod, msaToleranceError, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
 import "./msa.css";
 
 const OTHER_STUDIES = ["attribute", "linearityBias", "stability", "destructive"] as const;
@@ -100,6 +100,7 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
     };
     delete next.settings.method;
     delete next.settings.empReports;
+    delete next.settings.typeICriteria;
     setDefinition(next);
     setError(null);
   };
@@ -125,7 +126,8 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
     <option value="">{t("msa.selectColumn")}</option>
     {fields.filter((f) => !numeric || f.type === "continuous").map((f) => <option key={f.name}>{f.name}</option>)}
   </Select>;
-  const number = (key: keyof MsaDefinition["settings"], optional = false) => <NumberField key={key} label={t(`msa.settings.${key}`)}
+  const number = (key: keyof MsaDefinition["settings"], optional = false) => <NumberField key={key}
+    label={t(definition?.study === "typeI" && key === "tolerance" ? "msa.typeI.tolerance" : `msa.settings.${key}`)}
     value={typeof definition?.settings[key] === "number" ? definition.settings[key] as number : ""}
     step="any" onValueChange={(v) => setDefinition((d) => d && { ...d, settings: { ...d.settings, [key]: v ?? (optional ? null : 0) } })} />;
   const updateEmpReports = (patch: Partial<MsaEmpReportSettings>) => setDefinition((d) => d && ({
@@ -187,7 +189,16 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
             {(method === "emp" || ["linearityBias", "attribute"].includes(definition.study))
               && roleSelect("reference", method === "emp" || definition.study === "linearityBias")}
             {definition.study === "stability" && roleSelect("order", true)}
-            {definition.study === "typeI" && <>{number("referenceValue", true)}{number("tolerancePortion")}</>}
+            {definition.study === "typeI" && <>{number("referenceValue", true)}{number("tolerancePortion")}
+              {number("tolerance", true)}
+              {(["conditionalMinimum", "passMinimum"] as const).map((key) => <NumberField key={key}
+                label={t(`msa.typeI.${key}`)} step="any"
+                value={(definition.settings.typeICriteria ?? MSA_TYPE_I_CRITERIA)[key]}
+                onValueChange={(value) => setDefinition((d) => d && ({...d, settings:{...d.settings,
+                  typeICriteria:{...MSA_TYPE_I_CRITERIA,...d.settings.typeICriteria,[key]:value ?? 0},
+                }}))} />)}
+              <p className="sp-msa-note">{t("msa.typeI.criteriaHint")}</p>
+            </>}
           </div>
           <details>
             <summary>{t("msa.analysisSettings")}</summary>
@@ -201,7 +212,7 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
                 {msaEmsApplicable(definition) && <option value="ems">{t("msa.anovaEms")}</option>}
                 {method === "grr" && definition.settings.model === "crossed" && !definition.roles.third && <option value="averageRange">{t("msa.averageRange")}</option>}
               </Select>}
-              {number("confidenceLevel")}{number("sigmaMultiplier")}{number("tolerance", true)}
+              {number("confidenceLevel")}{number("sigmaMultiplier")}{definition.study !== "typeI" && number("tolerance", true)}
               {(gauge || definition.study === "linearityBias") && number("historicalSigma", true)}
               {gauge && ["reml", "auto"].includes(definition.settings.estimator) && <>{number("maxIterations")}{number("convergenceLimit")}</>}
               <Select label={t("msa.settings.missingPolicy")} value={definition.settings.missingPolicy} onChange={(e) => setDefinition({ ...definition, settings: { ...definition.settings, missingPolicy: e.target.value as "exclude" | "error" } })}>
@@ -245,6 +256,10 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
           try {
             const toleranceError = msaToleranceError(definition.settings);
             if (toleranceError) throw new Error(t(`msa.misclassification.reasons.${toleranceError}`));
+            const criteria = definition.settings.typeICriteria ?? MSA_TYPE_I_CRITERIA;
+            if (definition.study === "typeI" && (!Number.isFinite(criteria.conditionalMinimum)
+              || !Number.isFinite(criteria.passMinimum) || criteria.conditionalMinimum <= 0
+              || criteria.passMinimum < criteria.conditionalMinimum)) throw new Error(t("msa.typeI.invalidCriteria"));
             await onSubmit(name, { sourceDatasetId: dataset.id, definition, launcher });
           }
           catch (e) { setError(String(e)); setBusy(false); }

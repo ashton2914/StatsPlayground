@@ -4,7 +4,7 @@ import { AnalysisView } from "../src/components/analysis/AnalysisView";
 import { MsaDialog } from "../src/components/msa/MsaDialog";
 import { dataService } from "../src/services/dataService";
 import { createMsaDocument } from "../src/components/analysis/adapters/msaAnalysisAdapter";
-import { createMsaDefinition, withMsaMethod, type MsaLauncher, type MsaMethod, type MsaRequest, type MsaResponse, type MsaStudy, type MsaChartPreferences } from "../src/types/msa";
+import { createMsaDefinition, withMsaMethod, type MsaLauncher, type MsaMethod, type MsaRequest, type MsaResponse, type MsaStudy, type MsaChartPreferences, type MsaTypeICriteria } from "../src/types/msa";
 import type { DatasetMeta } from "../src/types/data";
 import type { MsaEmpGrrReport, MsaEmpReports, MsaEmpReportSettings } from "../src/types/msaEmp";
 import { shiftSettings, shiftResponse } from "./msaEmpShiftFixture";
@@ -79,13 +79,15 @@ function empReportFixture(): MsaEmpReports {
   };
 }
 
-export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", method, persisted, chartSaveFailure, holdChartSave=false, advancedEmp=false, readOnly=false, holdProfiles=false }: {
+export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", method, persisted, chartSaveFailure, holdChartSave=false, advancedEmp=false, readOnly=false, holdProfiles=false, missingTolerance=false, boundaryIndices=false }: {
   locale?:string;dark?:boolean;dispersionType?:"range"|"standardDeviation";study?:MsaStudy;persisted?:MsaChartPreferences;
   chartSaveFailure?: "beforeUpdate" | "afterUpdate"; holdChartSave?: boolean;
   method?: MsaMethod;
   advancedEmp?: boolean;
   readOnly?: boolean;
   holdProfiles?: boolean;
+  missingTolerance?: boolean;
+  boundaryIndices?: boolean;
 }) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
   let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
@@ -121,6 +123,17 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
     runMsa:async(request: MsaRequest):Promise<MsaResponse>=>{
       const {definition,...identity}=request;
       return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,method:definition.settings.method,
+        ...(definition.study === "typeI" ? {typeI:{
+          status:missingTolerance ? "notAssessed" as const : boundaryIndices ? "conditional" as const : "fail" as const,
+          reason:missingTolerance ? "toleranceRequired" : null,
+          criteria:{conditionalMinimum:1,passMinimum:1.33},
+          trendSlope:1,trendLower:null,trendUpper:null,trendReason:"zeroResidualVariation",
+          endpointChange:2,confidenceLevel:0.95,
+          mean:11,reference:10,bias:1,standardDeviation:1,cg:missingTolerance?null:boundaryIndices?1.3299999:1,cgk:missingTolerance?null:boundaryIndices?1.3299999:2/3,
+          qq:[{quantile:-0.869423773,value:10,rowId:"1"},{quantile:0,value:11,rowId:"2"},{quantile:0.869423773,value:12,rowId:"3"}],
+          skewness:0,excessKurtosis:-1.5,distributionReason:null,
+          recommendations:missingTolerance?["provideTolerance","reviewSequence"]:["reviewRepeatability","reviewBias","reviewSequence"],
+        }} : {}),
         ...(advancedEmp && definition.settings.method === "emp" ? { empReports: empReportFixture() } : {}),
         ...(advancedEmp && definition.settings.method === "emp" ? {empShiftBasis:{
           token:`basis-${request.configRevision}-${sourceVersion}`,defaults:shiftSettings(),fitReused:request.configRevision>1,
@@ -168,7 +181,7 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
         ]}:null,
         points:[10,11,12].map((y,i)=>({rowId:String(i+1),x:i+1,y:study==="linearityBias"?y-10:y,group:"measurements",fitted:study==="linearityBias"?i+1:10,lower:study==="linearityBias"?i:7,upper:study==="linearityBias"?i+2:13})),
       };
-    }}), [advancedEmp, study, holdProfiles, sourceVersion]);
+    }}), [advancedEmp, study, holdProfiles, sourceVersion, missingTolerance, boundaryIndices]);
   return <div style={{width:"100%",minWidth:0}} lang={locale}><AnalysisView item={item} dataset={dataset}
     onDefinitionChange={readOnly ? undefined : async (patch) => {
       const attempt = ++saveAttempt.current;
@@ -191,7 +204,7 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
     </div>;
 }
 
-export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, method="grr", newStudy=false, launcher, includeThird=true, empReports}: {legacy?:boolean;locale?:string;dark?:boolean;method?:MsaMethod;newStudy?:boolean;launcher?:MsaLauncher;includeThird?:boolean;empReports?:MsaEmpReportSettings}) {
+export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, method="grr", newStudy=false, launcher, includeThird=true, empReports, typeICriteria}: {legacy?:boolean;locale?:string;dark?:boolean;method?:MsaMethod;newStudy?:boolean;launcher?:MsaLauncher;includeThird?:boolean;empReports?:MsaEmpReportSettings;typeICriteria?:MsaTypeICriteria}) {
   const [submitted,setSubmitted]=useState("");
   const [submittedDefinition,setSubmittedDefinition]=useState("");
   const [submittedLauncher,setSubmittedLauncher]=useState("");
@@ -206,6 +219,7 @@ export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, met
   }
   else definition = withMsaMethod(definition, method);
   if (empReports) definition.settings.empReports = empReports;
+  if (typeICriteria) definition.settings.typeICriteria = typeICriteria;
   const dataset:DatasetMeta={id:"gauge",name:"Gauge fixture",sourcePath:null,sourceType:"manual",rowCount:12,colCount:3,generation:0,createdAt:"now",updatedAt:"now"};
   return <><MsaDialog dataset={dataset} defaultName="Gauge" launcher={newStudy ? launcher : undefined}
     initialValue={newStudy ? undefined : {sourceDatasetId:"gauge",definition,launcher}}

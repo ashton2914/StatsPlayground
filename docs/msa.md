@@ -470,9 +470,32 @@ deletes nor automatically migrates user recovery data.
 
 ## Other studies
 
-- **Type I:** sample SD, bias, t-test and bias confidence interval, drift,
-  hysteresis, Cg=p×Tol/(k×s), Cgk=(p×Tol−2×|bias|)/(k×s).
-  Optional tolerance-dependent values remain unavailable without tolerance.
+- **Type I:** sample SD, bias, t-test and bias confidence interval,
+  Cg=p×Tol/(k×s), Cgk=(p×Tol−2×|bias|)/(k×s).
+  Full tolerance (USL−LSL) is beside the reference and tolerance portion in
+  the main inputs. Use at least three repeated measurements of one reference
+  part, not observation numbers or different nominal sizes.
+  The first result is a capability assessment: both indices ≥1.33 means
+  Pass; both ≥1.00 but either below 1.33 means Conditional; otherwise Fail.
+  These are configurable application defaults, not universal acceptance
+  criteria. Missing tolerance, zero variation or undefined indices means
+  Not assessed. Optional `settings.typeICriteria` persists the selected
+  `conditionalMinimum` and `passMinimum`; old definitions use defaults.
+  Sequence/distribution evidence does not silently change this capability
+  verdict, which is not measurement-system certification.
+  Endpoint change is last−first, not a drift/trend estimate. The separate
+  OLS slope is per retained observation in source-row order, not necessarily
+  time; its Student-t confidence interval uses n−2 residual degrees of freedom.
+  Zero/numerically negligible residual variation has no inferential interval.
+  The descriptive sequence plot shows measurements, reference and mean,
+  without control limits or stability certification. Hysteresis is N/A:
+  no paired approach-direction protocol is collected.
+  Collapsed distribution diagnostics contain a normal Q–Q plot using Blom
+  positions `(i−0.375)/(n+0.25)` plus descriptive uncorrected moment-ratio
+  skewness and excess kurtosis. Constant-data moments are unavailable.
+  This is not a formal normality test; small samples and dependence limit
+  interpretation. Short evidence-based next steps are suggestions, not
+  confirmed root causes.
   [Public Type I report](https://www.jmp.com/support/help/en/19.2/jmp/the-type-1-gauge-study-report.shtml).
 - **Linearity/bias:** OLS of measurement−reference on reference, slope and
   intercept t inference, confidence bands and bias by standard. Requires at

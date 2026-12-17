@@ -371,6 +371,40 @@
     }
   },
   "msa": {
+    "typeI": {
+      "assessment":"能力判定","pass":"通過","conditional":"有條件通過","fail":"不通過","notAssessed":"未判定",
+      "conditionalMinimum":"有條件通過下限（Cg 和 Cgk）","passMinimum":"通過下限（Cg 和 Cgk）",
+      "tolerance":"公差（USL − LSL）","criteriaHint":"可設定的應用預設值，並非通用標準。公差是 USL−LSL 全寬；公差占比是該寬度的比例。",
+      "invalidCriteria":"有條件通過下限必須為正有限值；通過下限必須為有限值且不低於該下限。",
+      "selectedCriteria":"兩個指數均滿足：通過 ≥ {{pass}}；有條件通過 ≥ {{conditional}} 且低於通過下限；否則不通過。",
+      "capabilityScope":"僅依所選能力準則判定，並非量測系統認證。序列和分布證據須個別審查。",
+      "capabilityDifference":"Cg 衡量重複性；Cgk 另扣除絕對偏差的影響。因此即使 Cg 合格，Cgk 也可能較低甚至為負。",
+      "findings":"關鍵發現","reference":"參考值","mean":"觀測平均值","bias":"偏差（平均值 − 參考值）",
+      "endpointChange":"端點變化（末次−首次）","trendSlope":"每次觀測的線性趨勢","trendCI":"趨勢 {{confidence}}% 信賴區間",
+      "hysteresis":"回程誤差","hysteresisUnavailable":"不適用 — 需要成對的接近方向資料",
+      "sequence":"量測序列","observation":"保留觀測順序","measurement":"量測值",
+      "sequenceScope":"依保留來源列順序描述，不一定是時間順序。端點變化不等於趨勢；有無線性趨勢都不能證明穩定性。",
+      "diagnostics":"分布診斷","qq":"常態 Q–Q 圖","quantile":"理論常態分位數","normalReference":"平均值 + 標準差 × 分位數",
+      "skewness":"描述性偏態","excessKurtosis":"描述性超額峰度",
+      "distributionScope":"常態 Q–Q 圖採用 Blom 位置 (i−0.375)/(n+0.25)。矩為未經偏差修正的母體矩比值。不是正式常態性檢定，也不能證明常態；小樣本和相依性會限制解讀。",
+      "nextSteps":"建議的後續步驟","actionScope":"調查建議，並非已確認原因。應依明確規程重複量測同一參考件。",
+      "reportUnavailable":"Type I 診斷無法使用；請使用目前後端重新執行。",
+      "reasons":{
+        "toleranceRequired":"需要完整公差（USL−LSL）才能判定 Cg 和 Cgk。",
+        "zeroVariation":"觀測變異為零：能力指數和分布形狀未定義；請檢查量測解析度。",
+        "numericalUnavailable":"數值診斷無法使用；請檢查資料尺度。",
+        "zeroResidualVariation":"序列相對直線的殘差變異為零或在數值上可忽略，無法取得以殘差為基礎的趨勢信賴區間。",
+        "insufficientObservations":"保留觀測不足，無法進行此診斷。"
+      },
+      "actions":{
+        "provideTolerance":"輸入核准的完整公差後再進行能力判定。",
+        "reviewResolution":"檢查量具解析度並重複研究；固定讀數不能證明能力。",
+        "reviewRepeatability":"Cg 低於所選通過下限：調查重複性、夾具、方法和環境變異。",
+        "reviewBias":"偏差降低了 Cgk：核查參考值、校準和量測規程。",
+        "reviewSequence":"依賴能力指數前，檢查序列和量測順序是否有趨勢或條件變化。",
+        "confirmProtocol":"保留所選準則並驗證重複參考件規程；能力通過不等於量測系統獲准。"
+      }
+    },
     "qualityAndProcess":"品質工程",
     "variabilityGaugeTitle":"變異性 / 屬性量具研究",
     "variableGauge":"變異性量具研究",

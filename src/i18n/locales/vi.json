@@ -371,6 +371,40 @@
     }
   },
   "msa": {
+    "typeI": {
+      "assessment":"Đánh giá năng lực","pass":"Đạt","conditional":"Đạt có điều kiện","fail":"Không đạt","notAssessed":"Chưa đánh giá",
+      "conditionalMinimum":"Ngưỡng có điều kiện (Cg và Cgk)","passMinimum":"Ngưỡng đạt (Cg và Cgk)",
+      "tolerance":"Dung sai (USL − LSL)","criteriaHint":"Giá trị mặc định có thể cấu hình, không phải tiêu chuẩn chung. Dung sai là toàn bộ độ rộng USL−LSL; tỷ phần là một phần của độ rộng này.",
+      "invalidCriteria":"Ngưỡng có điều kiện phải dương và hữu hạn. Ngưỡng đạt phải hữu hạn và không nhỏ hơn ngưỡng có điều kiện.",
+      "selectedCriteria":"Cả hai chỉ số: Đạt ≥ {{pass}}; Có điều kiện ≥ {{conditional}} và dưới ngưỡng Đạt; còn lại Không đạt.",
+      "capabilityScope":"Chỉ đánh giá theo tiêu chí năng lực đã chọn, không chứng nhận hệ thống đo. Cần xem xét riêng bằng chứng chuỗi và phân bố.",
+      "capabilityDifference":"Cg đo độ lặp lại; Cgk còn trừ ảnh hưởng của độ chệch tuyệt đối. Vì vậy Cgk có thể thấp hơn hoặc âm dù Cg chấp nhận được.",
+      "findings":"Kết quả chính","reference":"Giá trị chuẩn","mean":"Trung bình quan sát","bias":"Độ chệch (trung bình − chuẩn)",
+      "endpointChange":"Thay đổi đầu cuối (cuối−đầu)","trendSlope":"Xu hướng tuyến tính mỗi quan sát","trendCI":"Khoảng tin cậy xu hướng {{confidence}}%",
+      "hysteresis":"Độ trễ","hysteresisUnavailable":"Không áp dụng — cần dữ liệu tiếp cận hai chiều theo cặp",
+      "sequence":"Chuỗi đo","observation":"Thứ tự quan sát được giữ lại","measurement":"Giá trị đo",
+      "sequenceScope":"Mô tả theo thứ tự dòng nguồn, không nhất thiết theo thời gian. Thay đổi đầu cuối không phải xu hướng; có hay không có xu hướng đều không chứng minh tính ổn định.",
+      "diagnostics":"Chẩn đoán phân bố","qq":"Biểu đồ Q–Q chuẩn","quantile":"Phân vị chuẩn lý thuyết","normalReference":"Trung bình + độ lệch chuẩn × phân vị",
+      "skewness":"Độ lệch mô tả","excessKurtosis":"Độ nhọn dư mô tả",
+      "distributionScope":"Q–Q chuẩn dùng vị trí Blom (i−0.375)/(n+0.25). Các mômen là tỷ số mômen tổng thể chưa hiệu chỉnh. Không phải kiểm định hay bằng chứng phân bố chuẩn; mẫu nhỏ và phụ thuộc hạn chế diễn giải.",
+      "nextSteps":"Các bước tiếp theo đề xuất","actionScope":"Gợi ý điều tra, không phải nguyên nhân đã xác nhận. Đo lặp lại cùng một mẫu chuẩn theo quy trình xác định.",
+      "reportUnavailable":"Chẩn đoán Type I không khả dụng; chạy lại với backend hiện tại.",
+      "reasons":{
+        "toleranceRequired":"Cần toàn bộ dung sai (USL−LSL) để đánh giá Cg và Cgk.",
+        "zeroVariation":"Biến thiên bằng không: chỉ số năng lực và hình dạng phân bố không xác định; kiểm tra độ phân giải.",
+        "numericalUnavailable":"Chẩn đoán số không khả dụng; kiểm tra thang dữ liệu.",
+        "zeroResidualVariation":"Biến thiên phần dư quanh đường thẳng bằng không hoặc không đáng kể về số học; không có khoảng tin cậy xu hướng dựa trên phần dư.",
+        "insufficientObservations":"Không đủ quan sát được giữ lại cho chẩn đoán này."
+      },
+      "actions":{
+        "provideTolerance":"Nhập toàn bộ dung sai được phê duyệt trước khi đánh giá.",
+        "reviewResolution":"Kiểm tra độ phân giải và đo lại; số đọc không đổi không chứng minh năng lực.",
+        "reviewRepeatability":"Cg thấp hơn ngưỡng Đạt: điều tra độ lặp lại, đồ gá, phương pháp và môi trường.",
+        "reviewBias":"Độ chệch làm giảm Cgk: xác minh giá trị chuẩn, hiệu chuẩn và quy trình đo.",
+        "reviewSequence":"Xem chuỗi và thứ tự đo để tìm xu hướng hoặc thay đổi điều kiện trước khi dùng chỉ số năng lực.",
+        "confirmProtocol":"Lưu tiêu chí đã chọn và xác minh quy trình đo lặp mẫu chuẩn; Đạt năng lực không tự phê duyệt hệ thống đo."
+      }
+    },
     "qualityAndProcess":"Kỹ thuật chất lượng",
     "variabilityGaugeTitle":"Nghiên cứu thiết bị đo biến thiên / thuộc tính",
     "variableGauge":"Nghiên cứu thiết bị đo biến thiên",

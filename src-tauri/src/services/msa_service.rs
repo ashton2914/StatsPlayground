@@ -27,6 +27,8 @@ mod misclassification;
 mod shift;
 #[path = "msa_emp_shift_runtime.rs"]
 mod shift_runtime;
+#[path = "msa_type_i.rs"]
+mod type_i_diagnostics;
 pub use shift_runtime::MsaEmpShiftRuntime;
 
 #[derive(Debug, Clone)]
@@ -53,6 +55,15 @@ fn invalid(message: impl Into<String>) -> AppError {
 pub(crate) fn validate_definition(d: &MsaDefinition) -> Result<(), AppError> {
     let s = &d.settings;
     emp_reports::validate_settings(s)?;
+    if let Some(criteria) = &s.type_i_criteria {
+        if !criteria.conditional_minimum.is_finite()
+            || criteria.conditional_minimum <= 0.0
+            || !criteria.pass_minimum.is_finite()
+            || criteria.pass_minimum < criteria.conditional_minimum
+        {
+            return Err(invalid("Invalid Type I acceptance criteria"));
+        }
+    }
     if d.kind != "msa" {
         return Err(invalid("MSA definition identity must be msa"));
     }
@@ -523,6 +534,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         return Err(invalid("MSA observations must be finite"));
     }
     let mut out = MsaResponse {
+        type_i: None,
         analysis_kind: request.analysis_kind.clone(),
         analysis_id: request.analysis_id.clone(),
         dataset_id: request.dataset_id.clone(),
@@ -624,14 +636,7 @@ fn type_i(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<(
         ("biasUpper", Some(bias + q * se)),
         ("biasPValue", ratio(bias.abs(), se).map(|v| 2.0 * t.sf(v))),
         ("studyVariation", Some(s.sigma_multiplier * sd)),
-        ("drift", Some(ys[ys.len() - 1] - ys[0])),
-        (
-            "hysteresis",
-            Some(
-                ys.iter().copied().fold(f64::NEG_INFINITY, f64::max)
-                    - ys.iter().copied().fold(f64::INFINITY, f64::min),
-            ),
-        ),
+        ("endpointChange", Some(ys[ys.len() - 1] - ys[0])),
         (
             "cg",
             s.tolerance
@@ -658,6 +663,12 @@ fn type_i(d: &MsaDefinition, rows: &[MsaRow], out: &mut MsaResponse) -> Result<(
     ] {
         metric(out, code, value);
     }
+    out.metrics.push(MsaMetric {
+        code: "hysteresis".into(),
+        value: None,
+        unavailable_reason: Some("directionalDataRequired".into()),
+    });
+    out.type_i = Some(type_i_diagnostics::compute(s, rows, out)?);
     if sd == 0.0 {
         out.warnings.push("zeroVariation".into());
     }

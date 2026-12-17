@@ -371,6 +371,40 @@
     }
   },
   "msa": {
+    "typeI": {
+      "assessment":"能力判定","pass":"通过","conditional":"有条件通过","fail":"不通过","notAssessed":"未判定",
+      "conditionalMinimum":"有条件通过下限（Cg 和 Cgk）","passMinimum":"通过下限（Cg 和 Cgk）",
+      "tolerance":"公差（USL − LSL）","criteriaHint":"可配置的应用默认值，并非通用标准。公差是 USL−LSL 全宽；公差占比是该宽度的比例。",
+      "invalidCriteria":"有条件通过下限必须为正有限值；通过下限必须为有限值且不低于该下限。",
+      "selectedCriteria":"两个指数均满足：通过 ≥ {{pass}}；有条件通过 ≥ {{conditional}} 且低于通过下限；否则不通过。",
+      "capabilityScope":"仅依据所选能力准则判定，并非测量系统认证。序列和分布证据须单独评审。",
+      "capabilityDifference":"Cg 衡量重复性；Cgk 还扣除绝对偏倚的影响。因此即使 Cg 合格，Cgk 也可能较低甚至为负。",
+      "findings":"关键发现","reference":"参考值","mean":"观测均值","bias":"偏倚（均值 − 参考值）",
+      "endpointChange":"端点变化（末次−首次）","trendSlope":"每次观测的线性趋势","trendCI":"趋势 {{confidence}}% 置信区间",
+      "hysteresis":"回程误差","hysteresisUnavailable":"不适用 — 需要成对的接近方向数据",
+      "sequence":"测量序列","observation":"保留观测顺序","measurement":"测量值",
+      "sequenceScope":"按保留源行顺序描述，不一定是时间顺序。端点变化不等于趋势；有无线性趋势都不能证明稳定性。",
+      "diagnostics":"分布诊断","qq":"正态 Q–Q 图","quantile":"理论正态分位数","normalReference":"均值 + 标准差 × 分位数",
+      "skewness":"描述性偏度","excessKurtosis":"描述性超额峰度",
+      "distributionScope":"正态 Q–Q 图采用 Blom 位置 (i−0.375)/(n+0.25)。矩为未经偏差修正的总体矩比值。不是正式正态性检验，也不能证明正态；小样本和相关性会限制解释。",
+      "nextSteps":"建议的后续步骤","actionScope":"调查建议，并非已确认原因。应按明确规程重复测量同一参考件。",
+      "reportUnavailable":"Type I 诊断不可用；请使用当前后端重新运行。",
+      "reasons":{
+        "toleranceRequired":"需要完整公差（USL−LSL）才能判定 Cg 和 Cgk。",
+        "zeroVariation":"观测变异为零：能力指数和分布形状未定义；请检查测量分辨率。",
+        "numericalUnavailable":"数值诊断不可用；请检查数据尺度。",
+        "zeroResidualVariation":"序列相对直线的残差变异为零或在数值上可忽略，无法获得基于残差的趋势置信区间。",
+        "insufficientObservations":"保留观测不足，无法进行此诊断。"
+      },
+      "actions":{
+        "provideTolerance":"输入批准的完整公差后再进行能力判定。",
+        "reviewResolution":"检查量具分辨率并重复研究；恒定读数不能证明能力。",
+        "reviewRepeatability":"Cg 低于所选通过下限：调查重复性、夹具、方法和环境变异。",
+        "reviewBias":"偏倚降低了 Cgk：核查参考值、校准和测量规程。",
+        "reviewSequence":"依赖能力指数前，检查序列和测量顺序是否存在趋势或条件变化。",
+        "confirmProtocol":"保留所选准则并验证重复参考件规程；能力通过并不等于测量系统获批。"
+      }
+    },
     "qualityAndProcess":"质量工程",
     "variabilityGaugeTitle":"变异性 / 属性量具研究",
     "variableGauge":"变异性量具研究",

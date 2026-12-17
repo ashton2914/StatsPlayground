@@ -1,5 +1,5 @@
 import type { EChartsOption, LineSeriesOption, ScatterSeriesOption, SeriesOption } from "echarts";
-import { MSA_DIAGNOSTIC_DEFAULTS, type MsaChartLimits, type MsaChartSubgroup, type MsaDiagnosticDisplayOptions, type MsaResponse } from "@/types/msa";
+import { MSA_DIAGNOSTIC_DEFAULTS, type MsaChartLimits, type MsaChartSubgroup, type MsaDiagnosticDisplayOptions, type MsaResponse, type MsaTypeIReport } from "@/types/msa";
 import type { MsaEmpComparison, MsaEmpComparisonDisplay, MsaLinearityDisplay, MsaLinearityReport } from "@/types/msaEmp";
 
 type Label = (key: string) => string;
@@ -212,6 +212,32 @@ export function stabilityOption(points: MsaResponse["points"], limits: MsaChartL
   return { ...base(), xAxis: valueX(label("order")),
     series: [{ type: descriptive ? "scatter" : "line", name: label("observations"), connectNulls: false,
       data: points.map((p) => ({ name: `${label("row")} ${p.rowId}`, value: [p.x, p.y] })), markLine: referenceLines(limits, label) }] };
+}
+
+export function typeISequenceOption(result: MsaResponse, label: Label): EChartsOption {
+  const report = result.typeI;
+  return {
+    ...base(), xAxis:valueX(label("observation")), yAxis:valueY(label("measurement")),
+    tooltip:{trigger:"axis",confine:true,renderMode:"richText"},
+    series:[
+      {type:"line",name:label("measurement"),data:result.points.map((p)=>({name:p.rowId,value:[p.x,p.y]})),symbolSize:6},
+      ...(["reference","mean"] as const).map((key):LineSeriesOption=>({
+        type:"line",name:label(key),symbol:"none",
+        data:result.points.map((p)=>[p.x,report?.[key] ?? null]),
+        lineStyle:{type:key === "mean" ? "dashed" : "dotted"},
+      })),
+    ],
+  };
+}
+
+export function typeIQqOption(report: MsaTypeIReport, label: Label): EChartsOption {
+  return {...base(),xAxis:valueX(label("quantile")),yAxis:valueY(label("measurement")),
+    tooltip:{trigger:"item",confine:true,renderMode:"richText"},
+    series:[
+      {type:"scatter",name:label("measurement"),data:report.qq.map((p)=>({name:p.rowId,value:[p.quantile,p.value]}))},
+      {type:"line",name:label("normalReference"),symbol:"none",
+        data:report.qq.map((p)=>[p.quantile,report.mean + p.quantile*report.standardDeviation])},
+    ]};
 }
 
 export function histogramOption(result: MsaResponse, label: Label): EChartsOption {

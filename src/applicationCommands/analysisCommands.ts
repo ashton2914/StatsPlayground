@@ -1024,6 +1024,11 @@ export const analysisCommandSchemas = (() => {
   });
   const msaSettings = objectSchema({ required:["model","estimator","confidenceLevel","sigmaMultiplier","tolerance","referenceValue","tolerancePortion","historicalSigma","maxIterations","convergenceLimit","missingPolicy"],
     properties:{
+      typeICriteria:objectSchema({
+        required:["conditionalMinimum","passMinimum"],
+        properties:{conditionalMinimum:numberSchema({minimum:Number.MIN_VALUE}),passMinimum:numberSchema({minimum:Number.MIN_VALUE})},
+        additionalProperties:false,
+      }),
       empReports: objectSchema({
         required: ["schemaVersion", "alpha", "includeInteractionsInReproducibility", "measurementIncrement", "lowerTolerance", "upperTolerance"],
         properties: {
