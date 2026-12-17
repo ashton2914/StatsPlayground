@@ -86,6 +86,47 @@ Destructive studies require globally unique parts nested within operators.
 Replicates must be homogeneous subsamples of the same part/batch. Otherwise
 within-part heterogeneity is confounded with equipment repeatability.
 
+### Summary-first nested studies
+
+Nested gauge studies show the engineering conclusion, expanded variation
+decomposition and classical ANOVA before charts. The conclusion compares fitted
+repeatability and reproducibility **variances** and suggests investigation leads,
+not established causes or a pass/fail certification. Evidence includes Gauge R&R
+study percentage, distinct categories and tolerance percentage when defined.
+Without a tolerance result, tolerance-based suitability is not assessed.
+Different parts are measured by different appraisers, so these results cannot
+identify a worst appraiser.
+
+The decomposition retains variance, standard deviation, study variation,
+%Contribution and %Study Variation. Aggregate rows overlap the model sources;
+do not sum them as additional sources. Study percentages are not additive.
+
+Classical ANOVA is available for balanced two-factor nested designs with at least
+two appraisers, two parts per appraiser and two repeats per part. With `a`
+appraisers, `b` parts per appraiser and `r` repeats:
+
+| Source | DF | F denominator |
+| --- | --- | --- |
+| Appraiser | a - 1 | MS[Part(Appraiser)], DF = a(b - 1) |
+| Part(Appraiser) | a(b - 1) | MS[Repeatability], DF = ab(r - 1) |
+| Repeatability | ab(r - 1) | Not tested |
+| Total | abr - 1 | Not tested |
+
+SS partitions the centered observations into between-appraiser, within-appraiser
+part and within-part residual sums of squares; MS = SS/DF. Each F test uses the
+upper tail of its stated F distribution. These are classical balanced-design
+random-effects tests, **not tests of REML variance estimates**, even when the
+component estimates use REML. Independent normal random effects and homogeneous
+residual variance remain model assumptions, not validated conclusions.
+
+Unequal repeats, unequal part counts, third-factor designs, zero denominator MS
+and numerical overflow receive explicit unavailable reasons rather than
+misleading F statistics or p-values. Supported REML component estimates remain
+visible when classical ANOVA is unavailable. Computed reports are transient;
+opening saved definitions recomputes them. Appraiser diagnostics, additional
+measurement-pattern analysis, variance-component intervals and Bayesian
+estimation are outside this P0 enhancement.
+
 ## Method workflow and compatibility
 
 The primary launcher records `settings.calculationMode:"jmpMethodV1"` and
