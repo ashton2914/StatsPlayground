@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AnalysisView } from "../src/components/analysis/AnalysisView";
+import { CommandExecutionError } from "../src/applicationCommands/runtime";
 import { MsaDialog } from "../src/components/msa/MsaDialog";
 import { dataService } from "../src/services/dataService";
 import { createMsaDocument } from "../src/components/analysis/adapters/msaAnalysisAdapter";
@@ -204,7 +205,9 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
     </div>;
 }
 
-export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, method="grr", newStudy=false, launcher, includeThird=true, empReports, typeICriteria}: {legacy?:boolean;locale?:string;dark?:boolean;method?:MsaMethod;newStudy?:boolean;launcher?:MsaLauncher;includeThird?:boolean;empReports?:MsaEmpReportSettings;typeICriteria?:MsaTypeICriteria}) {
+export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, method="grr", newStudy=false, launcher, includeThird=true, empReports, typeICriteria, failFirstSave=false, closeOnSubmit=false}: {legacy?:boolean;locale?:string;dark?:boolean;method?:MsaMethod;newStudy?:boolean;launcher?:MsaLauncher;includeThird?:boolean;empReports?:MsaEmpReportSettings;typeICriteria?:MsaTypeICriteria;failFirstSave?:boolean;closeOnSubmit?:boolean}) {
+  const [open,setOpen]=useState(true);
+  const attempts=useRef(0);
   const [submitted,setSubmitted]=useState("");
   const [submittedDefinition,setSubmittedDefinition]=useState("");
   const [submittedLauncher,setSubmittedLauncher]=useState("");
@@ -221,9 +224,13 @@ export function MsaGaugeDialogHarness({legacy=true, locale="en", dark=false, met
   if (empReports) definition.settings.empReports = empReports;
   if (typeICriteria) definition.settings.typeICriteria = typeICriteria;
   const dataset:DatasetMeta={id:"gauge",name:"Gauge fixture",sourcePath:null,sourceType:"manual",rowCount:12,colCount:3,generation:0,createdAt:"now",updatedAt:"now"};
-  return <><MsaDialog dataset={dataset} defaultName="Gauge" launcher={newStudy ? launcher : undefined}
+  return <>{open && <MsaDialog dataset={dataset} defaultName="Gauge" launcher={newStudy ? launcher : undefined}
     initialValue={newStudy ? undefined : {sourceDatasetId:"gauge",definition,launcher}}
-    onCancel={()=>{}} onSubmit={async(_name,item)=>{setSubmitted(JSON.stringify(item.definition.settings));setSubmittedDefinition(JSON.stringify(item.definition));setSubmittedLauncher(item.launcher ?? "");}}/>
+    onCancel={()=>{}} onSubmit={async(_name,item)=>{
+      if (failFirstSave && attempts.current++ === 0) throw new CommandExecutionError("execution_failed","Command handler failed",false,{cause:"MSA roles must reference distinct nonempty columns"});
+      setSubmitted(JSON.stringify(item.definition.settings));setSubmittedDefinition(JSON.stringify(item.definition));setSubmittedLauncher(item.launcher ?? "");
+      if(closeOnSubmit)setOpen(false);
+    }}/>}
     <output aria-label="Submitted MSA" style={{overflowWrap:"anywhere"}}>{submitted}</output>
     <output aria-label="Submitted definition" style={{overflowWrap:"anywhere"}}>{submittedDefinition}</output>
     <output aria-label="Submitted launcher">{submittedLauncher}</output></>;

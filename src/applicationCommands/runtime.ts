@@ -133,6 +133,12 @@ export class CommandExecutionError extends Error {
   }
 }
 
+export function formatCommandError(error: unknown): string {
+  return error instanceof CommandExecutionError && error.code === "execution_failed" && typeof error.details?.cause === "string"
+    ? `${error.message}: ${error.details.cause}`
+    : error instanceof Error ? error.message : String(error);
+}
+
 class Runtime<TRegistry extends CommandRegistryShape> implements ApplicationCommandRuntime<TRegistry> {
   private readonly handlers = new Map<string, RegisteredCommand>();
 

@@ -371,6 +371,7 @@
     }
   },
   "msa": {
+    "invalidRoles": "Select distinct, nonempty columns for every assigned MSA role.",
     "typeI": {
       "assessment":"Capability assessment","pass":"Pass","conditional":"Conditional","fail":"Fail","notAssessed":"Not assessed",
       "conditionalMinimum":"Conditional minimum (Cg and Cgk)","passMinimum":"Pass minimum (Cg and Cgk)",

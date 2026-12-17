@@ -1,6 +1,31 @@
 import { expect,test } from "@playwright/experimental-ct-react";
 import { MsaAttributeDialogHarness, MsaGaugeDialogHarness, MsaViewHarness } from "./MsaViewHarness";
 
+test("MSA rejects duplicate roles before submission and applies corrected inputs",async({mount})=>{
+  const component=await mount(<MsaGaugeDialogHarness legacy={false} closeOnSubmit />);
+  await component.getByRole("combobox",{name:"Part / item",exact:true}).selectOption("Operator");
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  await expect(component.getByRole("alert")).toContainText("distinct");
+  await expect(component.getByLabel("Submitted definition")).toBeEmpty();
+  await component.getByRole("combobox",{name:"Part / item",exact:true}).selectOption("Part");
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  await expect(component.getByRole("dialog")).toHaveCount(0);
+  await expect(component.getByLabel("Submitted definition")).toContainText('"name":"Part"');
+});
+
+test("MSA save failure exposes its cause beside Apply and allows retry",async({mount,page})=>{
+  await page.setViewportSize({width:900,height:640});
+  const component=await mount(<MsaGaugeDialogHarness legacy={false} failFirstSave closeOnSubmit />);
+  await component.getByText("Analysis settings",{exact:true}).click();
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  const error=component.getByRole("alert");
+  await expect(error).toContainText("MSA roles must reference distinct nonempty columns");
+  await expect(error).toBeInViewport();
+  await expect(component.getByRole("button",{name:"Apply",exact:true})).toBeEnabled();
+  await component.getByRole("button",{name:"Apply",exact:true}).click();
+  await expect(component.getByRole("dialog")).toHaveCount(0);
+});
+
 test("Type I assessment separates capability, endpoint change, trend and unavailable hysteresis", async ({mount})=>{
   const component = await mount(<MsaViewHarness />);
   const assessment = component.getByRole("region",{name:"Capability assessment",exact:true});

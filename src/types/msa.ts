@@ -182,6 +182,11 @@ export function msaEmsApplicable(definition: MsaDefinition): boolean {
 export function msaMethod(definition: MsaDefinition): MsaMethod | undefined {
   return definition.settings.method ?? (msaCategory(definition.study) === "grr" ? "grr" : definition.study === "typeI" ? "typeI" : undefined);
 }
+export function hasDistinctMsaRoles(roles: MsaDefinition["roles"]): boolean {
+  const fields = Object.values(roles).filter((field) => field != null);
+  return fields.every((field) => field.name.trim().length > 0)
+    && new Set(fields.map((field) => field.name)).size === fields.length;
+}
 export function withMsaMethod(definition: MsaDefinition, method: MsaMethod): MsaDefinition {
   const typeI = method === "typeI";
   const model = definition.settings.model;

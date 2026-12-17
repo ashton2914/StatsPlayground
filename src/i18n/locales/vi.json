@@ -371,6 +371,7 @@
     }
   },
   "msa": {
+    "invalidRoles": "Chọn các cột riêng biệt, không trống cho từng vai trò MSA được gán.",
     "typeI": {
       "assessment":"Đánh giá năng lực","pass":"Đạt","conditional":"Đạt có điều kiện","fail":"Không đạt","notAssessed":"Chưa đánh giá",
       "conditionalMinimum":"Ngưỡng có điều kiện (Cg và Cgk)","passMinimum":"Ngưỡng đạt (Cg và Cgk)",

@@ -371,6 +371,7 @@
     }
   },
   "msa": {
+    "invalidRoles": "每个已分配的 MSA 角色必须使用不同的非空列。",
     "typeI": {
       "assessment":"能力判定","pass":"通过","conditional":"有条件通过","fail":"不通过","notAssessed":"未判定",
       "conditionalMinimum":"有条件通过下限（Cg 和 Cgk）","passMinimum":"通过下限（Cg 和 Cgk）",

@@ -1,6 +1,6 @@
 import {projectDocumentNames} from "@/stores/documentStore";
 import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAdapter";
-import { createMsaDefinition, MSA_STUDIES, MSA_MODELS, msaToleranceError } from "@/types/msa";
+import { createMsaDefinition, hasDistinctMsaRoles, MSA_STUDIES, MSA_MODELS, msaToleranceError } from "@/types/msa";
 import { isValidMsaEmpShiftSettings } from "@/types/msaEmpShift";
 import { runMsaEmpShiftCommand } from "./msaEmpCommands";
 import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
@@ -680,6 +680,8 @@ export const analysisCreateAdapters = {
   },
   msa: {
     async create(input, context) {
+      if (!hasDistinctMsaRoles(input.draft.definition.roles))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.invalidRoles"));
       const error = msaToleranceError(input.draft.definition.settings);
       if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
       const profile = input.draft.definition.settings.empReports?.shiftProfile;
@@ -810,6 +812,8 @@ export const analysisUpdateValidators = {
   },
   msa: {
     buildNext(current,input,updatedAt) {
+      if (!hasDistinctMsaRoles(input.draft.definition.roles))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.invalidRoles"));
       const error = msaToleranceError(input.draft.definition.settings);
       if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
       const profile = input.draft.definition.settings.empReports?.shiftProfile;

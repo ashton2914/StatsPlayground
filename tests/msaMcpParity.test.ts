@@ -113,7 +113,11 @@ const conflicting = structuredClone(advancedEmp);
 conflicting.settings.tolerance = 20;
 const invalidProfile = structuredClone(advancedEmp);
 invalidProfile.settings.empReports!.shiftProfile!.subgroupSize = 0;
-for (const invalid of [conflicting, invalidProfile]) for (const command of [
+const duplicateRoles = structuredClone(advancedEmp);
+duplicateRoles.roles.part = duplicateRoles.roles.operator;
+const emptyRole = structuredClone(advancedEmp);
+emptyRole.roles.part = {name:" ",type:"nominal"};
+for (const [invalidIndex, invalid] of [conflicting, invalidProfile, duplicateRoles, emptyRole].entries()) for (const command of [
   {type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:dataset.id,draft:{definition:invalid}}},
   {type:"analysis.update",input:{analysisId:"msa-1",analysisKind:"msa",expectedConfigRevision:3,draft:{definition:invalid}}},
 ] satisfies Command[]) {
@@ -122,7 +126,7 @@ for (const invalid of [conflicting, invalidProfile]) for (const command of [
     error instanceof Error && "code" in error && error.code === "invalid_input");
   const transported = new Promise<any>((resolve) => {complete = resolve;});
   listeners["application-command-request"]!({event:"application-command-request",id:100,
-    payload:{requestId:`msa-invalid-${invalid === conflicting ? "width" : "profile"}-${command.type}`,command}});
+    payload:{requestId:`msa-invalid-${invalidIndex}-${command.type}`,command}});
   const remote = await transported;
   assert.equal(remote.kind,"error");
   assert.equal(remote.code,"invalid_input");

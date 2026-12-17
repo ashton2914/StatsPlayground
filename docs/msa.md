@@ -6,6 +6,13 @@ Editing increments the configuration revision; source changes invalidate results
 The same create/update/run/report lifecycle is available through sp-mcp, with
 the bundled `sp-msa-analyze` skill.
 
+Every assigned role must use a distinct, nonempty column. Invalid role selections
+are rejected before changing the document. Apply closes the editor only after
+the project acknowledges the save; a save failure stays visible beside Apply so
+the inputs can be corrected and retried. A previously rejected draft can be
+replaced by queued corrections only after its operation is confirmed cancelled,
+without reordering intervening project mutations.
+
 ## Study models
 
 The primary launcher uses the following order:

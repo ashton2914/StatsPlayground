@@ -371,6 +371,7 @@
     }
   },
   "msa": {
+    "invalidRoles": "每個已指派的 MSA 角色必須使用不同的非空欄。",
     "typeI": {
       "assessment":"能力判定","pass":"通過","conditional":"有條件通過","fail":"不通過","notAssessed":"未判定",
       "conditionalMinimum":"有條件通過下限（Cg 和 Cgk）","passMinimum":"通過下限（Cg 和 Cgk）",

@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { formatCommandError } from "@/applicationCommands/runtime";
 import type { MsaEditorItem } from "@/components/analysis/adapters/msaAnalysisAdapter";
 import { Button, Checkbox, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType, type FieldRef } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
 import { MSA_EMP_REPORT_DEFAULTS, type MsaEmpReportSettings } from "@/types/msaEmp";
-import { createMsaDefinition, MSA_METHODS, MSA_MODELS, MSA_TYPE_I_CRITERIA, msaCategory, msaEmsApplicable, msaMethod, msaToleranceError, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
+import { createMsaDefinition, hasDistinctMsaRoles, MSA_METHODS, MSA_MODELS, MSA_TYPE_I_CRITERIA, msaCategory, msaEmsApplicable, msaMethod, msaToleranceError, withMsaDispersion, withMsaMethod, type MsaCategory, type MsaDefinition, type MsaLauncher, type MsaMethod, type MsaModel } from "@/types/msa";
 import "./msa.css";
 
 const OTHER_STUDIES = ["attribute", "linearityBias", "stability", "destructive"] as const;
@@ -246,14 +247,15 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
           <p className="sp-msa-note">{t("msa.explicitSettings")}</p>
           {gauge && <p className="sp-msa-note">{t("msa.factorOrder")}</p>}
         </fieldset>}
-        {error && <p role="alert">{error}</p>}
       </div>
+      {error && <p role="alert">{error}</p>}
       <div className="sp-dialog-footer">
         <Button disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
         <Button variant="primary" disabled={busy || !definition || !name.trim() || !!missingRoles} onClick={async () => {
           if (!definition) return;
           setBusy(true); setError(null);
           try {
+            if (!hasDistinctMsaRoles(definition.roles)) throw new Error(t("msa.invalidRoles"));
             const toleranceError = msaToleranceError(definition.settings);
             if (toleranceError) throw new Error(t(`msa.misclassification.reasons.${toleranceError}`));
             const criteria = definition.settings.typeICriteria ?? MSA_TYPE_I_CRITERIA;
@@ -262,7 +264,7 @@ export function MsaDialog({ dataset, defaultName, initialValue, launcher = initi
               || criteria.passMinimum < criteria.conditionalMinimum)) throw new Error(t("msa.typeI.invalidCriteria"));
             await onSubmit(name, { sourceDatasetId: dataset.id, definition, launcher });
           }
-          catch (e) { setError(String(e)); setBusy(false); }
+          catch (e) { setError(formatCommandError(e)); setBusy(false); }
         }}>{busy ? t("msa.running") : t("msa.create")}</Button>
       </div>
     </div>
