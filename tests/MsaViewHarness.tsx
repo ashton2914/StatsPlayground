@@ -89,7 +89,7 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
   holdProfiles?: boolean;
   missingTolerance?: boolean;
   boundaryIndices?: boolean;
-  nestedReport?: "balanced" | "unbalanced" | "zero";
+  nestedReport?: "balanced" | "unbalanced" | "zero" | "tiny";
 }) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
   let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
@@ -130,7 +130,7 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
           anova:{unavailableReason:nestedReport==="unbalanced"?"balancedReplicationRequired":null,
             rows:nestedReport==="unbalanced"?[]:[
               {source:"operator",sumSquares:300,degreesOfFreedom:1,meanSquare:300,fRatio:37.5,denominatorSource:"part(operator)",denominatorDegreesOfFreedom:4,pValue:0.003602232609103917,unavailableReason:null},
-              {source:"part(operator)",sumSquares:32,degreesOfFreedom:4,meanSquare:8,fRatio:nestedReport==="zero"?null:16,denominatorSource:"repeatability",denominatorDegreesOfFreedom:6,pValue:nestedReport==="zero"?null:0.002357017909204498,unavailableReason:nestedReport==="zero"?"zeroDenominator":null},
+              {source:"part(operator)",sumSquares:32,degreesOfFreedom:4,meanSquare:8,fRatio:nestedReport==="zero"?null:16,denominatorSource:"repeatability",denominatorDegreesOfFreedom:6,pValue:nestedReport==="zero"?null:nestedReport==="tiny"?3.76008e-27:0.002357017909204498,unavailableReason:nestedReport==="zero"?"zeroDenominator":null},
               {source:"repeatability",sumSquares:3,degreesOfFreedom:6,meanSquare:0.5,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,unavailableReason:null},
               {source:"totalVariation",sumSquares:335,degreesOfFreedom:11,meanSquare:null,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,unavailableReason:null},
             ]},

@@ -9,7 +9,7 @@ export function MsaNestedReport({ result, format, children }: {
   format: (value: number | null) => string;
   children: ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const report = result.nested;
   if (!report) return null;
   const gauge = result.components.find((component) => component.source === "gaugeRR");
@@ -17,6 +17,10 @@ export function MsaNestedReport({ result, format, children }: {
     ?? result.empReports?.aiagGaugeRr.statistics.find((metric) => metric.code === "distinctCategories")?.value;
   const source = (code: string) => t(`msa.sources.${code}`, { defaultValue: code });
   const reason = (code: string) => t(`msa.nested.reasons.${code}`);
+  const statistic = (value: number | null) => value != null && value !== 0
+    && (Math.abs(value) < 0.0001 || Math.abs(value) >= 1_000_000)
+    ? new Intl.NumberFormat(i18n.language, { notation: "scientific", maximumSignificantDigits: 6 }).format(value)
+    : format(value);
   return <AnalysisStack data-msa-nested>
     <AnalysisFrame title={t("msa.nested.conclusion")}>
       <AnalysisText>{t(`msa.nested.dominant.${report.dominantMeasurementSource}`)}</AnalysisText>
@@ -45,8 +49,8 @@ export function MsaNestedReport({ result, format, children }: {
           { key: "denominatorDf", label: t("msa.nested.columns.denominatorDf"), numeric: true },
           { key: "reason", label: t("msa.reason") },
         ]} rows={report.anova.rows.map((row) => ({ key: row.source, cells: [
-          source(row.source), format(row.sumSquares), row.degreesOfFreedom, format(row.meanSquare),
-          format(row.fRatio), format(row.pValue), row.denominatorSource ? source(row.denominatorSource) : "—",
+          source(row.source), statistic(row.sumSquares), row.degreesOfFreedom, statistic(row.meanSquare),
+          statistic(row.fRatio), statistic(row.pValue), row.denominatorSource ? source(row.denominatorSource) : "—",
           format(row.denominatorDegreesOfFreedom), row.unavailableReason ? reason(row.unavailableReason) : "—",
         ] }))} />
       </>}

@@ -645,15 +645,21 @@ test("nested MSA reports a zero ANOVA denominator explicitly",async({mount})=>{
 
 test("nested MSA keeps missing tolerance and Chinese dark narrow results readable",async({mount,page},testInfo)=>{
   await page.setViewportSize({width:460,height:900});
-  const component=await mount(<MsaViewHarness study="destructive" nestedReport="balanced" missingTolerance locale="zh-CN" dark />);
+  const component=await mount(<MsaViewHarness study="destructive" nestedReport="tiny" missingTolerance locale="zh-CN" dark />);
   const report=component.locator("[data-msa-nested]");
   await expect(report).toBeVisible();
   await expect(report.getByRole("table")).toHaveCount(3);
+  await expect(report.getByRole("cell",{name:"3.76008E-27",exact:true})).toBeVisible();
   const probability=report.getByRole("cell",{name:"0.00360223",exact:true});
   expect(await probability.evaluate((cell)=>{
     const range=document.createRange();range.selectNodeContents(cell);
     return range.getClientRects().length;
   })).toBe(1);
+  expect(await probability.evaluate((cell)=>{
+    const range=document.createRange();range.selectNodeContents(cell);
+    const text=range.getBoundingClientRect(),bounds=cell.getBoundingClientRect();
+    return text.left>=bounds.left && text.right<=bounds.right;
+  })).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:testInfo.outputPath("nested-msa-zh-dark.png"),fullPage:true});
 });
