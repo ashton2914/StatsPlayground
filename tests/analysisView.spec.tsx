@@ -557,7 +557,7 @@ test("fits the painted Distribution graph without an internal vertical scroller"
   const browserErrors: string[] = [];
   page.on("pageerror", (error) => browserErrors.push(error.stack ?? error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") browserErrors.push(message.text());
+    if (message.type() === "error") browserErrors.push(`${message.text()} (${message.location().url})`);
   });
   const component = await mount(<AnalysisGraphVisualHarness />);
   const frames = component.locator(".analysis-ui-graph");
