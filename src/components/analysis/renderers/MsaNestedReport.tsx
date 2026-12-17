@@ -24,6 +24,22 @@ export function MsaNestedReport({ result, format, children }: {
   return <AnalysisStack data-msa-nested>
     <AnalysisFrame title={t("msa.nested.conclusion")}>
       <AnalysisText>{t(`msa.nested.dominant.${report.dominantMeasurementSource}`)}</AnalysisText>
+      {report.anova.unavailableReason ? <AnalysisText>{t("msa.nested.significanceUnavailable", {
+        reason: reason(report.anova.unavailableReason),
+      })}</AnalysisText> : <>
+        <AnalysisText>{t("msa.nested.significanceContext")}</AnalysisText>
+        {report.anova.rows.filter((row) => row.denominatorSource != null).map((row) => <AnalysisText key={row.source}>
+          {row.significant == null || row.pValue == null
+            ? t("msa.nested.sourceSignificanceUnavailable", {
+              source: source(row.source), reason: row.unavailableReason ? reason(row.unavailableReason) : t("msa.nested.testUnavailable"),
+            })
+            : t(`msa.nested.${row.significant ? "significant" : "notSignificant"}`, {
+              source: source(row.source), p: statistic(row.pValue), alpha: statistic(report.significanceLevel),
+            })}
+        </AnalysisText>)}
+        {report.anova.rows.some((row) => row.significant === false) && <AnalysisText>{t("msa.nested.notEquivalent")}</AnalysisText>}
+      </>}
+      <AnalysisText>{t("msa.nested.practicalCaution")}</AnalysisText>
       <AnalysisTable title={t("msa.nested.evidence")} ariaLabel={t("msa.nested.evidence")} columns={[
         { key: "metric", label: t("msa.metric"), rowHeader: true },
         { key: "value", label: t("msa.value"), numeric: true },
@@ -32,6 +48,11 @@ export function MsaNestedReport({ result, format, children }: {
         { key: "categories", cells: [t("msa.metrics.distinctCategories"), format(categories ?? null)] },
         { key: "tolerance", cells: [t("msa.metrics.gaugeRRTolerancePercent"), format(gauge?.tolerancePercent ?? null)] },
       ]} />
+      <AnalysisText>{gauge?.contributionPercent != null && gauge.studyPercent != null
+        ? t("msa.nested.practicalVariation", { contribution: format(gauge.contributionPercent), study: format(gauge.studyPercent) })
+        : t("msa.nested.practicalUnavailable")}</AnalysisText>
+      {categories != null && <AnalysisText>{t("msa.nested.practicalCategories", { categories: format(categories) })}</AnalysisText>}
+      {gauge?.tolerancePercent != null && <AnalysisText>{t("msa.nested.practicalTolerance", { tolerance: format(gauge.tolerancePercent) })}</AnalysisText>}
       {gauge?.tolerancePercent == null && <AnalysisText>{t("msa.nested.toleranceUnavailable")}</AnalysisText>}
       <AnalysisText>{t(`msa.nested.actions.${report.dominantMeasurementSource}`)}</AnalysisText>
       <AnalysisText>{t("msa.nested.confounding")}</AnalysisText>

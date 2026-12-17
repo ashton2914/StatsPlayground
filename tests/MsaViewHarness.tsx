@@ -89,11 +89,12 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
   holdProfiles?: boolean;
   missingTolerance?: boolean;
   boundaryIndices?: boolean;
-  nestedReport?: "balanced" | "unbalanced" | "zero" | "tiny";
+  nestedReport?: "balanced" | "unbalanced" | "zero" | "tiny" | "nonsignificant" | "noVariation";
 }) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
   let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
   definition.study=study;definition.settings.referenceValue=10;definition.settings.tolerance=30;
+  if(nestedReport==="nonsignificant") definition.settings.confidenceLevel=0.999;
   const gauge=!!dispersionType || ["crossed","advanced","expanded","destructive"].includes(study);
   if(gauge) {
     definition.study=dispersionType?"crossed":study;definition.settings.chartDispersionType=dispersionType ?? "standardDeviation";
@@ -127,13 +128,14 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
       return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,method:definition.settings.method,
         ...(nestedReport ? {nested:{
           dominantMeasurementSource:"reproducibility" as const,
+          significanceLevel:nestedReport==="nonsignificant"?0.001:0.05,
           anova:{unavailableReason:nestedReport==="unbalanced"?"balancedReplicationRequired":null,
             rows:nestedReport==="unbalanced"?[]:[
-              {source:"operator",sumSquares:300,degreesOfFreedom:1,meanSquare:300,fRatio:37.5,denominatorSource:"part(operator)",denominatorDegreesOfFreedom:4,pValue:0.003602232609103917,unavailableReason:null},
-              {source:"part(operator)",sumSquares:32,degreesOfFreedom:4,meanSquare:8,fRatio:nestedReport==="zero"?null:16,denominatorSource:"repeatability",denominatorDegreesOfFreedom:6,pValue:nestedReport==="zero"?null:nestedReport==="tiny"?3.76008e-27:0.002357017909204498,unavailableReason:nestedReport==="zero"?"zeroDenominator":null},
-              {source:"repeatability",sumSquares:3,degreesOfFreedom:6,meanSquare:0.5,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,unavailableReason:null},
-              {source:"totalVariation",sumSquares:335,degreesOfFreedom:11,meanSquare:null,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,unavailableReason:null},
-            ]},
+              {source:"operator",sumSquares:300,degreesOfFreedom:1,meanSquare:300,fRatio:nestedReport==="noVariation"?null:37.5,denominatorSource:"part(operator)",denominatorDegreesOfFreedom:4,pValue:nestedReport==="noVariation"?null:0.003602232609103917,significant:nestedReport==="noVariation"?null:nestedReport!=="nonsignificant",unavailableReason:nestedReport==="noVariation"?"zeroDenominator":null},
+              {source:"part(operator)",sumSquares:32,degreesOfFreedom:4,meanSquare:8,fRatio:nestedReport==="zero"||nestedReport==="noVariation"?null:16,denominatorSource:"repeatability",denominatorDegreesOfFreedom:6,pValue:nestedReport==="zero"||nestedReport==="noVariation"?null:nestedReport==="tiny"?3.76008e-27:0.002357017909204498,significant:nestedReport==="zero"||nestedReport==="noVariation"?null:nestedReport!=="nonsignificant",unavailableReason:nestedReport==="zero"||nestedReport==="noVariation"?"zeroDenominator":null},
+              {source:"repeatability",sumSquares:3,degreesOfFreedom:6,meanSquare:0.5,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,significant:null,unavailableReason:null},
+              {source:"totalVariation",sumSquares:335,degreesOfFreedom:11,meanSquare:null,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,significant:null,unavailableReason:null},
+            ].map((row)=>nestedReport==="noVariation"?{...row,sumSquares:0,meanSquare:row.meanSquare==null?null:0}:row)},
         }} : {}),
         ...(definition.study === "typeI" ? {typeI:{
           status:missingTolerance ? "notAssessed" as const : boundaryIndices ? "conditional" as const : "fail" as const,
@@ -157,13 +159,16 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
         }} : {}),
         ...(gauge?{model:definition.settings.model}:{}),
         estimator:gauge ? definition.settings.estimator==="averageRange"?"averageRange":"boundedREML":"sampleStandardDeviation",observations:3,iterations:0,convergenceScore:null,
-        metrics:definition.settings.method === "emp" ? [] : nestedReport ? [{code:"distinctCategories",value:1,unavailableReason:null}] : [{code:"mean",value:11,unavailableReason:null},{code:"bias",value:1,unavailableReason:null},{code:"cg",value:1,unavailableReason:null},{code:"cgk",value:2/3,unavailableReason:null}],
+        metrics:definition.settings.method === "emp" ? [] : nestedReport ? [{code:"distinctCategories",value:nestedReport==="noVariation"?null:1,unavailableReason:nestedReport==="noVariation"?"zeroVariation":null}] : [{code:"mean",value:11,unavailableReason:null},{code:"bias",value:1,unavailableReason:null},{code:"cg",value:1,unavailableReason:null},{code:"cgk",value:2/3,unavailableReason:null}],
         components:nestedReport ? [
           {source:"repeatability",variance:1}, {source:"reproducibility",variance:4},
           {source:"partVariation",variance:9}, {source:"gaugeRR",variance:5}, {source:"totalVariation",variance:14},
-        ].map(({source,variance})=>({source,variance,standardDeviation:Math.sqrt(variance),studyVariation:6*Math.sqrt(variance),
-          contributionPercent:100*variance/14,studyPercent:100*Math.sqrt(variance/14),
-          tolerancePercent:missingTolerance?null:20*Math.sqrt(variance),boundary:false}))
+        ].map(({source,variance:fixtureVariance})=>{
+          const variance=nestedReport==="noVariation"?0:fixtureVariance;
+          return {source,variance,standardDeviation:Math.sqrt(variance),studyVariation:6*Math.sqrt(variance),
+            contributionPercent:nestedReport==="noVariation"?null:100*variance/14,studyPercent:nestedReport==="noVariation"?null:100*Math.sqrt(variance/14),
+            tolerancePercent:missingTolerance?null:20*Math.sqrt(variance),boundary:variance===0};
+        })
           :gauge?["repeatability","reproducibility","partVariation"].map((source,i)=>({source,variance:i+1,standardDeviation:i+1,studyVariation:i+1,contributionPercent:[10,20,70][i],studyPercent:[31.6,44.7,83.7][i],tolerancePercent:null,boundary:false})):[],
         agreements:study==="attribute"?[
           {comparison:"within:A",inspected:10,matched:8,agreement:0.8,lower:0.49,upper:0.94,kappa:null},

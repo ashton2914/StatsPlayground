@@ -97,9 +97,24 @@ Without a tolerance result, tolerance-based suitability is not assessed.
 Different parts are measured by different appraisers, so these results cannot
 identify a worst appraiser.
 
+The conclusion also summarizes each available classical ANOVA test with its
+p-value and significance threshold, `alpha = 1 - configured confidence level`.
+A p-value at or below alpha is labeled statistically significant. An unavailable
+test is not labeled nonsignificant; nonsignificance does not establish no
+variation or equivalence. These tests are evidence about the classical
+random-effects variance sources, not practical acceptance decisions or tests of
+REML estimates. The actual Gauge R&R contribution, study/tolerance percentages
+and distinct categories provide practical context; suitability still depends on
+the intended measurement requirements, not the p-value alone.
+
 The decomposition retains variance, standard deviation, study variation,
 %Contribution and %Study Variation. Aggregate rows overlap the model sources;
 do not sum them as additional sources. Study percentages are not additive.
+Its collapsed **Method and assumptions** disclosure explains that
+`%Contribution = 100 * component variance / total variance`, whereas
+`%Study Variation = 100 * component SD / total SD`. The configured study sigma
+multiplier cancels from the latter ratio. For example, 9% variance contribution
+corresponds to 30% study variation; the two columns are not interchangeable.
 
 Classical ANOVA is available for balanced two-factor nested designs with at least
 two appraisers, two parts per appraiser and two repeats per part. With `a`

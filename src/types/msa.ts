@@ -135,10 +135,12 @@ export interface MsaNestedAnovaRow {
   denominatorSource: string | null;
   denominatorDegreesOfFreedom: number | null;
   pValue: number | null;
+  significant: boolean | null;
   unavailableReason: string | null;
 }
 export interface MsaNestedReport {
   dominantMeasurementSource: "repeatability" | "reproducibility" | "equal";
+  significanceLevel: number;
   anova: { rows: MsaNestedAnovaRow[]; unavailableReason: string | null };
 }
 export interface MsaResponse extends Omit<MsaRequest, "definition"> {

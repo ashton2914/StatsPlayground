@@ -62,6 +62,11 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
         t(`msa.sources.${c.source}`, { defaultValue: c.source }), format(c.variance), format(c.standardDeviation), format(c.studyVariation),
         format(c.contributionPercent), format(c.studyPercent), format(c.tolerancePercent), c.boundary ? t("msa.yes") : "—",
       ] }))} />
+    {result.nested && <AnalysisMethods>
+      <AnalysisText>{t("msa.nested.contributionDefinition")}</AnalysisText>
+      <AnalysisText>{t("msa.nested.studyDefinition")}</AnalysisText>
+      <AnalysisText>{t("msa.nested.percentageExample")}</AnalysisText>
+    </AnalysisMethods>}
   </AnalysisFrame>;
   return (
     <AnalysisStack data-msa-report>

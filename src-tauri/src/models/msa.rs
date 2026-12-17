@@ -365,6 +365,7 @@ pub struct MsaNestedAnovaRow {
     pub denominator_source: Option<String>,
     pub denominator_degrees_of_freedom: Option<usize>,
     pub p_value: Option<f64>,
+    pub significant: Option<bool>,
     pub unavailable_reason: Option<String>,
 }
 
@@ -379,6 +380,7 @@ pub struct MsaNestedAnovaReport {
 #[serde(rename_all = "camelCase")]
 pub struct MsaNestedReport {
     pub dominant_measurement_source: String,
+    pub significance_level: f64,
     pub anova: MsaNestedAnovaReport,
 }
 

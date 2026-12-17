@@ -636,11 +636,48 @@ test("nested MSA explains unavailable ANOVA without hiding the variance estimate
   await expect(component.getByText("Classical nested ANOVA requires equal repeats and equal part counts per appraiser.",{exact:true})).toBeVisible();
   await expect(component.getByRole("table",{name:"Variation decomposition",exact:true})).toBeVisible();
   await expect(component.getByRole("table",{name:"Classical nested ANOVA",exact:true})).toHaveCount(0);
+  const conclusion=component.getByRole("button",{name:"Engineering conclusion",exact:true}).locator("..");
+  await expect(conclusion.getByText(/Statistical significance unavailable:.*equal repeats/)).toBeVisible();
+  await expect(conclusion.getByText(/not statistically significant/)).toHaveCount(0);
+});
+
+test("nested MSA explains classical significance separately from practical measurement importance",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="destructive" nestedReport="balanced" />);
+  const conclusion=component.getByRole("button",{name:"Engineering conclusion",exact:true}).locator("..");
+  await expect(conclusion.getByText("Operator: statistically significant (p = 0.00360223, α = 0.05).",{exact:true})).toBeVisible();
+  await expect(conclusion.getByText("Part (operator): statistically significant (p = 0.00235702, α = 0.05).",{exact:true})).toBeVisible();
+  await expect(conclusion.getByText(/35.7143% of total variance.*59.7614% of total study variation/)).toBeVisible();
+  await expect(conclusion.getByText(/44.7214% of the specified tolerance width/)).toBeVisible();
+  await expect(conclusion.getByText(/Statistical significance alone does not determine measurement suitability/)).toBeVisible();
+  const decomposition=component.getByRole("button",{name:"Variation decomposition",exact:true}).locator("..");
+  const methods=decomposition.getByRole("button",{name:"Method and assumptions",exact:true});
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await expect(decomposition.getByText(/9% contribution corresponds to 30% study variation/)).toHaveCount(0);
+  await methods.focus();await methods.press("Enter");
+  await expect(decomposition.getByText(/component variance.*total variance.*100/)).toBeVisible();
+  await expect(decomposition.getByText(/component standard deviation.*total standard deviation.*100/)).toBeVisible();
+  await expect(decomposition.getByText(/9% contribution corresponds to 30% study variation/)).toBeVisible();
+  await methods.click();await expect(methods).toHaveAttribute("aria-expanded","false");
+});
+
+test("nested MSA does not turn nonsignificance into equivalence or unavailable ratios into suitability",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="destructive" nestedReport="nonsignificant" missingTolerance />);
+  const conclusion=component.getByRole("button",{name:"Engineering conclusion",exact:true}).locator("..");
+  await expect(conclusion.getByText("Operator: not statistically significant (p = 0.00360223, α = 0.001).",{exact:true})).toBeVisible();
+  await expect(conclusion.getByText(/does not demonstrate absence of variation or equivalence/)).toBeVisible();
+  await expect(conclusion.getByText("Tolerance-based suitability is not assessed without a tolerance result.",{exact:true})).toBeVisible();
+  await component.unmount();
+  const empty=await mount(<MsaViewHarness study="destructive" nestedReport="noVariation" />);
+  const emptyConclusion=empty.getByRole("button",{name:"Engineering conclusion",exact:true}).locator("..");
+  await expect(emptyConclusion.getByText(/Relative measurement variation is unavailable/)).toBeVisible();
+  await expect(emptyConclusion.getByText(/not statistically significant/)).toHaveCount(0);
 });
 
 test("nested MSA reports a zero ANOVA denominator explicitly",async({mount})=>{
   const component=await mount(<MsaViewHarness study="destructive" nestedReport="zero" />);
   await expect(component.getByText("The denominator mean square is zero; F and p are unavailable.",{exact:true})).toBeVisible();
+  const conclusion=component.getByRole("button",{name:"Engineering conclusion",exact:true}).locator("..");
+  await expect(conclusion.getByText(/Part \(operator\): statistical significance unavailable/)).toBeVisible();
 });
 
 test("nested MSA keeps missing tolerance and Chinese dark narrow results readable",async({mount,page},testInfo)=>{
@@ -649,6 +686,11 @@ test("nested MSA keeps missing tolerance and Chinese dark narrow results readabl
   const report=component.locator("[data-msa-nested]");
   await expect(report).toBeVisible();
   await expect(report.getByRole("table")).toHaveCount(3);
+  await expect(report.getByText(/操作者：具有统计显著性/)).toBeVisible();
+  const methods=report.locator("[data-analysis-block='methods']").getByRole("button");
+  await expect(methods).toHaveAttribute("aria-expanded","false");
+  await methods.click();
+  await expect(report.getByText(/9% 的方差贡献对应 30% 的研究变差/)).toBeVisible();
   await expect(report.getByRole("cell",{name:"3.76008E-27",exact:true})).toBeVisible();
   const probability=report.getByRole("cell",{name:"0.00360223",exact:true});
   expect(await probability.evaluate((cell)=>{

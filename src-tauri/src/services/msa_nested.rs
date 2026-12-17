@@ -38,13 +38,18 @@ pub(super) fn report(
     } else {
         "equal"
     };
-    let anova = if definition.roles.third.is_some() {
+    let mut anova = if definition.roles.third.is_some() {
         unavailable("twoFactorRequired")
     } else {
         anova(rows)?
     };
+    let significance_level = 1.0 - definition.settings.confidence_level;
+    for row in &mut anova.rows {
+        row.significant = row.p_value.map(|p| p <= significance_level);
+    }
     Ok(Some(MsaNestedReport {
         dominant_measurement_source: dominant.into(),
+        significance_level,
         anova,
     }))
 }
@@ -158,6 +163,7 @@ fn row(
         denominator_source: denominator.map(|value| value.0.into()),
         denominator_degrees_of_freedom: denominator.map(|value| value.2),
         p_value: None,
+        significant: None,
         unavailable_reason: None,
     };
     if let Some((_, denominator_ms, denominator_df)) = denominator {

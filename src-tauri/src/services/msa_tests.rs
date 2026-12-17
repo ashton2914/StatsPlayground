@@ -1633,6 +1633,26 @@ fn msa_nested_anova_unbalanced_retains_reml_results() {
     assert_eq!(report["nested"]["anova"]["rows"], serde_json::json!([]));
 }
 #[test]
+fn msa_nested_anova_significance_tracks_configured_confidence() {
+    let (mut req, rows) = nested_anova_fixture();
+    for (confidence, alpha, significant) in [
+        (0.95, 0.05, [true, true]),
+        (0.997, 0.003, [false, true]),
+        (0.999, 0.001, [false, false]),
+    ] {
+        req.definition.settings.confidence_level = confidence;
+        let report = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+        let nested = &report["nested"];
+        near(nested["significanceLevel"].as_f64().expect("explicit alpha"), alpha, 1e-14);
+        for index in 0..2 {
+            assert_eq!(nested["anova"]["rows"][index]["significant"], significant[index]);
+        }
+        for index in 2..4 {
+            assert!(nested["anova"]["rows"][index]["significant"].is_null());
+        }
+    }
+}
+#[test]
 fn msa_nested_anova_does_not_change_crossed_reports() {
     let result = compute(&request(MsaStudy::Crossed, MsaModel::Crossed), &emp_component_fixture()).unwrap();
     assert!(result.nested.is_none());
@@ -1653,6 +1673,7 @@ fn msa_nested_anova_translation_and_zero_denominator() {
     let part = &report["nested"]["anova"]["rows"][1];
     assert!(part["fRatio"].is_null());
     assert!(part["pValue"].is_null());
+    assert!(part["significant"].is_null());
     assert_eq!(part["unavailableReason"], "zeroDenominator");
 }
 #[test]
