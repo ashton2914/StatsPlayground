@@ -371,6 +371,29 @@
     }
   },
   "msa": {
+    "nested": {
+      "conclusion": "Kết luận kỹ thuật",
+      "evidence": "Cơ sở kết luận",
+      "anova": "ANOVA lồng nhau cổ điển",
+      "classicalTests": "Kiểm định cổ điển cho thiết kế cân bằng; không phải kiểm định các ước lượng phương sai REML.",
+      "confounding": "Các chi tiết lồng nhau khác nhau giữa người đo; kết quả không xác định người đo kém nhất.",
+      "toleranceUnavailable": "Không đánh giá mức phù hợp theo dung sai khi chưa có kết quả dung sai.",
+      "componentTotals": "Các dòng Gauge R&R, độ tái lập, biến thiên chi tiết và tổng là giá trị tổng hợp, không phải nguồn phương sai bổ sung. %Biến thiên nghiên cứu không cộng được.",
+      "dominant": {"repeatability": "Phương sai độ lặp lại vượt phương sai độ tái lập.", "reproducibility": "Phương sai độ tái lập vượt phương sai độ lặp lại.", "equal": "Phương sai độ lặp lại và độ tái lập bằng nhau."},
+      "actions": {
+        "repeatability": "Kiểm tra độ phân giải, đồ gá và điều kiện đo lặp; đây là hướng điều tra, không phải nguyên nhân đã xác nhận.",
+        "reproducibility": "Kiểm tra quy trình đo, thiết lập và tính nhất quán của đồ gá giữa người đo. Xác nhận khác biệt bằng nghiên cứu tiếp theo phù hợp.",
+        "equal": "Xem xét điều kiện đo lặp và phương pháp của người đo; không thành phần nào chiếm ưu thế."
+      },
+      "columns": {"sumSquares": "SS", "degreesOfFreedom": "DF", "meanSquare": "MS", "fRatio": "F", "pValue": "Giá trị p", "denominator": "Mẫu số F", "denominatorDf": "DF mẫu số"},
+      "reasons": {
+        "balancedReplicationRequired": "ANOVA lồng nhau cổ điển yêu cầu số lần lặp và số chi tiết trên mỗi người đo bằng nhau.",
+        "insufficientReplication": "ANOVA lồng nhau cổ điển cần ít nhất hai người đo, hai chi tiết mỗi người và hai lần đo mỗi chi tiết.",
+        "twoFactorRequired": "ANOVA cổ điển này chỉ hỗ trợ thiết kế lồng nhau hai yếu tố; thiết kế ba yếu tố và hỗn hợp cần kiểm định khác.",
+        "zeroDenominator": "Trung bình bình phương ở mẫu số bằng không; không có F và p.",
+        "numericalOverflow": "Không có ANOVA cổ điển vì phép tính vượt giới hạn số hữu hạn."
+      }
+    },
     "invalidRoles": "Chọn các cột riêng biệt, không trống cho từng vai trò MSA được gán.",
     "typeI": {
       "assessment":"Đánh giá năng lực","pass":"Đạt","conditional":"Đạt có điều kiện","fail":"Không đạt","notAssessed":"Chưa đánh giá",

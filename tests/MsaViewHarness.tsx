@@ -80,7 +80,7 @@ function empReportFixture(): MsaEmpReports {
   };
 }
 
-export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", method, persisted, chartSaveFailure, holdChartSave=false, advancedEmp=false, readOnly=false, holdProfiles=false, missingTolerance=false, boundaryIndices=false }: {
+export function MsaViewHarness({ locale="en", dark=false, dispersionType, study="typeI", method, persisted, chartSaveFailure, holdChartSave=false, advancedEmp=false, readOnly=false, holdProfiles=false, missingTolerance=false, boundaryIndices=false, nestedReport }: {
   locale?:string;dark?:boolean;dispersionType?:"range"|"standardDeviation";study?:MsaStudy;persisted?:MsaChartPreferences;
   chartSaveFailure?: "beforeUpdate" | "afterUpdate"; holdChartSave?: boolean;
   method?: MsaMethod;
@@ -89,6 +89,7 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
   holdProfiles?: boolean;
   missingTolerance?: boolean;
   boundaryIndices?: boolean;
+  nestedReport?: "balanced" | "unbalanced" | "zero";
 }) {
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";void i18n.changeLanguage(locale);},[dark,locale]);
   let definition=createMsaDefinition({name:"Measurement",type:"continuous"});
@@ -124,6 +125,16 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
     runMsa:async(request: MsaRequest):Promise<MsaResponse>=>{
       const {definition,...identity}=request;
       return {...identity,study:definition.study,calculationMode:definition.settings.calculationMode,method:definition.settings.method,
+        ...(nestedReport ? {nested:{
+          dominantMeasurementSource:"reproducibility" as const,
+          anova:{unavailableReason:nestedReport==="unbalanced"?"balancedReplicationRequired":null,
+            rows:nestedReport==="unbalanced"?[]:[
+              {source:"operator",sumSquares:300,degreesOfFreedom:1,meanSquare:300,fRatio:37.5,denominatorSource:"part(operator)",denominatorDegreesOfFreedom:4,pValue:0.003602232609103917,unavailableReason:null},
+              {source:"part(operator)",sumSquares:32,degreesOfFreedom:4,meanSquare:8,fRatio:nestedReport==="zero"?null:16,denominatorSource:"repeatability",denominatorDegreesOfFreedom:6,pValue:nestedReport==="zero"?null:0.002357017909204498,unavailableReason:nestedReport==="zero"?"zeroDenominator":null},
+              {source:"repeatability",sumSquares:3,degreesOfFreedom:6,meanSquare:0.5,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,unavailableReason:null},
+              {source:"totalVariation",sumSquares:335,degreesOfFreedom:11,meanSquare:null,fRatio:null,denominatorSource:null,denominatorDegreesOfFreedom:null,pValue:null,unavailableReason:null},
+            ]},
+        }} : {}),
         ...(definition.study === "typeI" ? {typeI:{
           status:missingTolerance ? "notAssessed" as const : boundaryIndices ? "conditional" as const : "fail" as const,
           reason:missingTolerance ? "toleranceRequired" : null,
@@ -146,8 +157,14 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
         }} : {}),
         ...(gauge?{model:definition.settings.model}:{}),
         estimator:gauge ? definition.settings.estimator==="averageRange"?"averageRange":"boundedREML":"sampleStandardDeviation",observations:3,iterations:0,convergenceScore:null,
-        metrics:definition.settings.method === "emp" ? [] : [{code:"mean",value:11,unavailableReason:null},{code:"bias",value:1,unavailableReason:null},{code:"cg",value:1,unavailableReason:null},{code:"cgk",value:2/3,unavailableReason:null}],
-        components:gauge?["repeatability","reproducibility","partVariation"].map((source,i)=>({source,variance:i+1,standardDeviation:i+1,studyVariation:i+1,contributionPercent:[10,20,70][i],studyPercent:[31.6,44.7,83.7][i],tolerancePercent:null,boundary:false})):[],
+        metrics:definition.settings.method === "emp" ? [] : nestedReport ? [{code:"distinctCategories",value:1,unavailableReason:null}] : [{code:"mean",value:11,unavailableReason:null},{code:"bias",value:1,unavailableReason:null},{code:"cg",value:1,unavailableReason:null},{code:"cgk",value:2/3,unavailableReason:null}],
+        components:nestedReport ? [
+          {source:"repeatability",variance:1}, {source:"reproducibility",variance:4},
+          {source:"partVariation",variance:9}, {source:"gaugeRR",variance:5}, {source:"totalVariation",variance:14},
+        ].map(({source,variance})=>({source,variance,standardDeviation:Math.sqrt(variance),studyVariation:6*Math.sqrt(variance),
+          contributionPercent:100*variance/14,studyPercent:100*Math.sqrt(variance/14),
+          tolerancePercent:missingTolerance?null:20*Math.sqrt(variance),boundary:false}))
+          :gauge?["repeatability","reproducibility","partVariation"].map((source,i)=>({source,variance:i+1,standardDeviation:i+1,studyVariation:i+1,contributionPercent:[10,20,70][i],studyPercent:[31.6,44.7,83.7][i],tolerancePercent:null,boundary:false})):[],
         agreements:study==="attribute"?[
           {comparison:"within:A",inspected:10,matched:8,agreement:0.8,lower:0.49,upper:0.94,kappa:null},
           {comparison:"reference:A",inspected:20,matched:16,agreement:0.8,lower:0.58,upper:0.92,kappa:0.6},
@@ -182,7 +199,7 @@ export function MsaViewHarness({ locale="en", dark=false, dispersionType, study=
         ]}:null,
         points:[10,11,12].map((y,i)=>({rowId:String(i+1),x:i+1,y:study==="linearityBias"?y-10:y,group:"measurements",fitted:study==="linearityBias"?i+1:10,lower:study==="linearityBias"?i:7,upper:study==="linearityBias"?i+2:13})),
       };
-    }}), [advancedEmp, study, holdProfiles, sourceVersion, missingTolerance, boundaryIndices]);
+    }}), [advancedEmp, study, holdProfiles, sourceVersion, missingTolerance, boundaryIndices, nestedReport]);
   return <div style={{width:"100%",minWidth:0}} lang={locale}><AnalysisView item={item} dataset={dataset}
     onDefinitionChange={readOnly ? undefined : async (patch) => {
       const attempt = ++saveAttempt.current;

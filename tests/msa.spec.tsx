@@ -608,6 +608,56 @@ test("MSA Chinese SD dispersion report stays contained at narrow width",async({m
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
+test("nested MSA puts evidence and variance components before charts with correct ANOVA strata",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="destructive" nestedReport="balanced" />);
+  const conclusion=component.getByRole("button",{name:"Engineering conclusion",exact:true});
+  await expect(conclusion).toBeVisible();
+  await expect(component.getByText("Reproducibility variance exceeds repeatability variance.",{exact:true})).toBeVisible();
+  const evidence=component.getByRole("table",{name:"Conclusion evidence",exact:true});
+  await expect(evidence.getByRole("row",{name:"Gauge R&R / study % 59.7614",exact:true})).toBeVisible();
+  await expect(evidence.getByRole("row",{name:"Distinct categories (floor) 1",exact:true})).toBeVisible();
+  await expect(evidence.getByRole("row",{name:"Gauge R&R / tolerance % 44.7214",exact:true})).toBeVisible();
+  await expect(component.getByText("Nested parts differ between appraisers; these results do not identify a worst appraiser.",{exact:true})).toBeVisible();
+  const variance=component.getByRole("table",{name:"Variation decomposition",exact:true});
+  await expect(variance).toBeVisible();
+  await expect(variance).toHaveCount(1);
+  const charts=component.getByRole("group",{name:"Core charts",exact:true});
+  expect((await conclusion.boundingBox())!.y).toBeLessThan((await variance.boundingBox())!.y);
+  expect((await variance.boundingBox())!.y).toBeLessThan((await charts.boundingBox())!.y);
+  const anova=component.getByRole("table",{name:"Classical nested ANOVA",exact:true});
+  await expect(anova.getByRole("cell",{name:"37.5",exact:true})).toBeVisible();
+  await expect(anova.getByRole("cell",{name:"16",exact:true})).toBeVisible();
+  await expect(anova.getByRole("columnheader",{name:"Denominator DF",exact:true})).toBeVisible();
+  await expect(component.getByText("Classical balanced-design tests; not tests of REML variance estimates.",{exact:true})).toBeVisible();
+});
+
+test("nested MSA explains unavailable ANOVA without hiding the variance estimates",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="destructive" nestedReport="unbalanced" />);
+  await expect(component.getByText("Classical nested ANOVA requires equal repeats and equal part counts per appraiser.",{exact:true})).toBeVisible();
+  await expect(component.getByRole("table",{name:"Variation decomposition",exact:true})).toBeVisible();
+  await expect(component.getByRole("table",{name:"Classical nested ANOVA",exact:true})).toHaveCount(0);
+});
+
+test("nested MSA reports a zero ANOVA denominator explicitly",async({mount})=>{
+  const component=await mount(<MsaViewHarness study="destructive" nestedReport="zero" />);
+  await expect(component.getByText("The denominator mean square is zero; F and p are unavailable.",{exact:true})).toBeVisible();
+});
+
+test("nested MSA keeps missing tolerance and Chinese dark narrow results readable",async({mount,page},testInfo)=>{
+  await page.setViewportSize({width:460,height:900});
+  const component=await mount(<MsaViewHarness study="destructive" nestedReport="balanced" missingTolerance locale="zh-CN" dark />);
+  const report=component.locator("[data-msa-nested]");
+  await expect(report).toBeVisible();
+  await expect(report.getByRole("table")).toHaveCount(3);
+  const probability=report.getByRole("cell",{name:"0.00360223",exact:true});
+  expect(await probability.evaluate((cell)=>{
+    const range=document.createRange();range.selectNodeContents(cell);
+    return range.getClientRects().length;
+  })).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath("nested-msa-zh-dark.png"),fullPage:true});
+});
+
 for(const study of ["crossed","advanced","expanded","attribute","linearityBias","stability","destructive","typeI"] as const) {
   test(`MSA ${study} core charts paint data and preserve navigation`,async({mount,page},testInfo)=>{
     const errors:string[]=[];

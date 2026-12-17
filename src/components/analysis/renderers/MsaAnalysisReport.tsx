@@ -9,6 +9,7 @@ import { MSA_DIAGNOSTIC_DEFAULTS, msaCategory, type MsaChartPreferences, type Ms
 import type { MsaEmpShiftSettings } from "@/types/msaEmpShift";
 import { MsaChart } from "./MsaChart";
 import { MsaTypeIReport } from "./MsaTypeIReport";
+import { MsaNestedReport } from "./MsaNestedReport";
 import { MsaEmpGrrReport } from "./MsaEmpGrrReport";
 import { MsaEmpResolutionReport } from "./MsaEmpResolutionReport";
 import { MsaEmpComparisons } from "./MsaEmpComparisons";
@@ -53,9 +54,19 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
     const [base, ...suffix] = code.split(":");
     return `${t(`msa.metrics.${base}`, { defaultValue: base })}${suffix.length ? ` (${suffix.join(":")})` : ""}`;
   };
+  const components = result.components.length > 0 && <AnalysisFrame title={t("msa.components")} defaultExpanded={!!result.nested}>
+    {result.nested && <AnalysisText>{t("msa.nested.componentTotals")}</AnalysisText>}
+    <AnalysisTable title={t("msa.components")} ariaLabel={t("msa.components")} framed={false} width="wide"
+      columns={["source", "variance", "standardDeviation", "studyVariation", "contributionPercent", "studyPercent", "tolerancePercent", "boundary"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "source" && key !== "boundary", rowHeader: key === "source" }))}
+      rows={result.components.map((c) => ({ key: c.source, cells: [
+        t(`msa.sources.${c.source}`, { defaultValue: c.source }), format(c.variance), format(c.standardDeviation), format(c.studyVariation),
+        format(c.contributionPercent), format(c.studyPercent), format(c.tolerancePercent), c.boundary ? t("msa.yes") : "—",
+      ] }))} />
+  </AnalysisFrame>;
   return (
     <AnalysisStack data-msa-report>
       {result.study === "typeI" && <MsaTypeIReport result={result} />}
+      {result.nested && <MsaNestedReport result={result} format={format}>{components}</MsaNestedReport>}
       {result.warnings.filter((code) => !METHOD_WARNING_CODES.has(code)).map((code) =>
         <AnalysisText key={code} role="status">{warningText(code)}</AnalysisText>)}
       {emp && <AnalysisFrame title={t("msa.emp.title")}>
@@ -106,14 +117,7 @@ export function MsaAnalysisReport({ state, datasetMissing, preferences, preferen
         { key: "metric", label: t("msa.metric"), rowHeader: true }, { key: "value", label: t("msa.value"), numeric: true },
       ]} rows={result.metrics.filter((m) => result.study !== "typeI" || !["endpointChange","hysteresis",...(result.typeI ? ["cg","cgk"] : [])].includes(m.code))
         .map((m) => ({ key: m.code, cells: [label(m.code), <span title={m.unavailableReason ? t("msa.unavailable") : undefined}>{format(m.value)}</span>] }))} />}
-      {result.components.length > 0 && <AnalysisFrame title={t("msa.components")} defaultExpanded={false}>
-        <AnalysisTable title={t("msa.components")} width="wide"
-          columns={["source", "variance", "standardDeviation", "studyVariation", "contributionPercent", "studyPercent", "tolerancePercent", "boundary"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "source" && key !== "boundary", rowHeader: key === "source" }))}
-          rows={result.components.map((c) => ({ key: c.source, cells: [
-            t(`msa.sources.${c.source}`, { defaultValue: c.source }), format(c.variance), format(c.standardDeviation), format(c.studyVariation),
-            format(c.contributionPercent), format(c.studyPercent), format(c.tolerancePercent), c.boundary ? t("msa.yes") : "—",
-          ] }))} />
-      </AnalysisFrame>}
+      {!result.nested && components}
       {result.agreements.length > 0 && <AnalysisTable title={t("msa.agreement")} width="wide"
         columns={["comparison", "inspected", "matched", "agreement", "lower", "upper", "kappa"].map((key) => ({ key, label: t(`msa.columns.${key}`), numeric: key !== "comparison", rowHeader: key === "comparison" }))}
         rows={result.agreements.map((a, index) => ({ key: a.id ?? String(index), cells: [

@@ -371,6 +371,29 @@
     }
   },
   "msa": {
+    "nested": {
+      "conclusion": "工程结论",
+      "evidence": "结论依据",
+      "anova": "经典嵌套方差分析",
+      "classicalTests": "经典平衡设计检验；并非对 REML 方差估计的检验。",
+      "confounding": "不同测量员测量的嵌套零件不同；这些结果不能确定哪位测量员最差。",
+      "toleranceUnavailable": "没有公差结果时，不评定基于公差的适用性。",
+      "componentTotals": "Gauge R&R、再现性、零件变差和总计行是汇总项，并非额外方差来源。研究变差百分比不可相加。",
+      "dominant": {"repeatability": "重复性方差大于再现性方差。", "reproducibility": "再现性方差大于重复性方差。", "equal": "重复性与再现性方差相等。"},
+      "actions": {
+        "repeatability": "调查量具分辨率、夹具及重复测量条件；这些仅为调查方向，并非已确认的原因。",
+        "reproducibility": "调查不同测量员之间的测量程序、设置及夹具一致性。通过适当的后续研究验证可疑差异。",
+        "equal": "检查重复测量条件及测量员方法；两个测量变差分量均不占主导。"
+      },
+      "columns": {"sumSquares": "平方和", "degreesOfFreedom": "自由度", "meanSquare": "均方", "fRatio": "F", "pValue": "p 值", "denominator": "F 分母", "denominatorDf": "分母自由度"},
+      "reasons": {
+        "balancedReplicationRequired": "经典嵌套方差分析要求重复次数相等，且各测量员的零件数相等。",
+        "insufficientReplication": "经典嵌套方差分析至少需要两位测量员、每位两个零件及每个零件两次测量。",
+        "twoFactorRequired": "此经典方差分析仅支持双因素嵌套设计；第三因素和混合设计需要其他检验。",
+        "zeroDenominator": "分母均方为零；F 和 p 值不可用。",
+        "numericalOverflow": "经典方差分析计算超出有限数值精度，结果不可用。"
+      }
+    },
     "invalidRoles": "每个已分配的 MSA 角色必须使用不同的非空列。",
     "typeI": {
       "assessment":"能力判定","pass":"通过","conditional":"有条件通过","fail":"不通过","notAssessed":"未判定",

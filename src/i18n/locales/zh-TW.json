@@ -371,6 +371,29 @@
     }
   },
   "msa": {
+    "nested": {
+      "conclusion": "工程結論",
+      "evidence": "結論依據",
+      "anova": "經典巢狀變異數分析",
+      "classicalTests": "經典平衡設計檢定；並非對 REML 變異數估計的檢定。",
+      "confounding": "不同量測員量測的巢狀零件不同；這些結果無法確定哪位量測員最差。",
+      "toleranceUnavailable": "沒有公差結果時，不評定以公差為基礎的適用性。",
+      "componentTotals": "Gauge R&R、再現性、零件變異及總計列為彙總項，並非額外變異數來源。研究變異百分比不可相加。",
+      "dominant": {"repeatability": "重複性變異數大於再現性變異數。", "reproducibility": "再現性變異數大於重複性變異數。", "equal": "重複性與再現性變異數相等。"},
+      "actions": {
+        "repeatability": "調查量具解析度、治具及重複量測條件；這些僅為調查方向，並非已確認的原因。",
+        "reproducibility": "調查不同量測員之間的量測程序、設定及治具一致性。透過適當的後續研究驗證可疑差異。",
+        "equal": "檢查重複量測條件及量測員方法；兩個量測變異分量均不占主導。"
+      },
+      "columns": {"sumSquares": "平方和", "degreesOfFreedom": "自由度", "meanSquare": "均方", "fRatio": "F", "pValue": "p 值", "denominator": "F 分母", "denominatorDf": "分母自由度"},
+      "reasons": {
+        "balancedReplicationRequired": "經典巢狀變異數分析要求重複次數相等，且各量測員的零件數相等。",
+        "insufficientReplication": "經典巢狀變異數分析至少需要兩位量測員、每位兩個零件及每個零件兩次量測。",
+        "twoFactorRequired": "此經典變異數分析僅支援雙因素巢狀設計；第三因素與混合設計需要其他檢定。",
+        "zeroDenominator": "分母均方為零；F 與 p 值無法使用。",
+        "numericalOverflow": "經典變異數分析計算超出有限數值精度，結果無法使用。"
+      }
+    },
     "invalidRoles": "每個已指派的 MSA 角色必須使用不同的非空欄。",
     "typeI": {
       "assessment":"能力判定","pass":"通過","conditional":"有條件通過","fail":"不通過","notAssessed":"未判定",

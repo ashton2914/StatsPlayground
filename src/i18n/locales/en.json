@@ -371,6 +371,29 @@
     }
   },
   "msa": {
+    "nested": {
+      "conclusion": "Engineering conclusion",
+      "evidence": "Conclusion evidence",
+      "anova": "Classical nested ANOVA",
+      "classicalTests": "Classical balanced-design tests; not tests of REML variance estimates.",
+      "confounding": "Nested parts differ between appraisers; these results do not identify a worst appraiser.",
+      "toleranceUnavailable": "Tolerance-based suitability is not assessed without a tolerance result.",
+      "componentTotals": "Gauge R&R, reproducibility, part variation and total rows are summaries, not extra variance sources. %Study Variation is not additive.",
+      "dominant": {"repeatability": "Repeatability variance exceeds reproducibility variance.", "reproducibility": "Reproducibility variance exceeds repeatability variance.", "equal": "Repeatability and reproducibility variances are equal."},
+      "actions": {
+        "repeatability": "Investigate gauge resolution, fixturing and repeated-measurement conditions; these are investigation leads, not established causes.",
+        "reproducibility": "Investigate measurement procedures, setup and fixture consistency across appraisers. Confirm suspected differences using a suitable follow-up study.",
+        "equal": "Review repeated-measurement conditions and appraiser methods; neither measurement component dominates."
+      },
+      "columns": {"sumSquares": "SS", "degreesOfFreedom": "DF", "meanSquare": "MS", "fRatio": "F", "pValue": "p-value", "denominator": "F denominator", "denominatorDf": "Denominator DF"},
+      "reasons": {
+        "balancedReplicationRequired": "Classical nested ANOVA requires equal repeats and equal part counts per appraiser.",
+        "insufficientReplication": "Classical nested ANOVA requires at least two appraisers, two parts per appraiser and two repeats per part.",
+        "twoFactorRequired": "This classical ANOVA supports two-factor nested designs only; third-factor and mixed designs require different tests.",
+        "zeroDenominator": "The denominator mean square is zero; F and p are unavailable.",
+        "numericalOverflow": "Classical ANOVA is unavailable because its calculation exceeds finite numerical precision."
+      }
+    },
     "invalidRoles": "Select distinct, nonempty columns for every assigned MSA role.",
     "typeI": {
       "assessment":"Capability assessment","pass":"Pass","conditional":"Conditional","fail":"Fail","notAssessed":"Not assessed",
