@@ -29,6 +29,8 @@ mod shift;
 mod shift_runtime;
 #[path = "msa_type_i.rs"]
 mod type_i_diagnostics;
+#[path = "msa_nested.rs"]
+mod nested;
 pub use shift_runtime::MsaEmpShiftRuntime;
 
 #[derive(Debug, Clone)]
@@ -534,6 +536,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         return Err(invalid("MSA observations must be finite"));
     }
     let mut out = MsaResponse {
+        nested: None,
         type_i: None,
         analysis_kind: request.analysis_kind.clone(),
         analysis_id: request.analysis_id.clone(),
@@ -572,6 +575,7 @@ pub(crate) fn compute(request: &MsaRequest, rows: &[MsaRow]) -> Result<MsaRespon
         MsaStudy::Attribute => attribute(&request.definition, rows, &mut out)?,
         _ => gauge(&request.definition, rows, &mut out)?,
     }
+    out.nested = nested::report(&request.definition, rows, &out)?;
     if request.definition.settings.method == Some(MsaMethod::Emp) {
         out.emp = Some(emp::compute(&request.definition, rows, &out)?);
         out.emp_reports = Some(emp_reports::compute(&request.definition, rows, &out)?);
@@ -1559,9 +1563,15 @@ fn ems(d: &MsaDefinition, rows: &[MsaRow]) -> Result<Vec<f64>, AppError> {
     if d.settings.method == Some(MsaMethod::Emp) && d.roles.operator.is_none() {
         return emp::one_factor_ems(rows);
     }
+    // Nested EMS depends on differences; retain their precision at large origins.
+    let origin = if d.settings.model == MsaModel::Nested {
+        rows.first().ok_or_else(|| invalid("Nested EMS requires observations"))?.y
+    } else {
+        0.0
+    };
     let mut cells: BTreeMap<(&str, &str), Vec<f64>> = BTreeMap::new();
     for r in rows {
-        cells.entry((&r.operator, &r.part)).or_default().push(r.y);
+        cells.entry((&r.operator, &r.part)).or_default().push(r.y - origin);
     }
     let repeats = cells.values().next().map(Vec::len).unwrap_or(0);
     if repeats < 2 || cells.values().any(|v| v.len() != repeats) {
@@ -1570,11 +1580,11 @@ fn ems(d: &MsaDefinition, rows: &[MsaRow]) -> Result<Vec<f64>, AppError> {
     let mut operators: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
     let mut parts: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
     for r in rows {
-        operators.entry(&r.operator).or_default().push(r.y);
-        parts.entry(&r.part).or_default().push(r.y);
+        operators.entry(&r.operator).or_default().push(r.y - origin);
+        parts.entry(&r.part).or_default().push(r.y - origin);
     }
     let a = operators.len() as f64;
-    let ys = rows.iter().map(|r| r.y).collect::<Vec<_>>();
+    let ys = rows.iter().map(|r| r.y - origin).collect::<Vec<_>>();
     let grand = mean(&ys);
     let within = cells
         .values()

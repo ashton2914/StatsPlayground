@@ -126,7 +126,23 @@ export interface MsaRequest {
   requestFingerprint: string;
   definition: MsaDefinition;
 }
+export interface MsaNestedAnovaRow {
+  source: string;
+  sumSquares: number;
+  degreesOfFreedom: number;
+  meanSquare: number | null;
+  fRatio: number | null;
+  denominatorSource: string | null;
+  denominatorDegreesOfFreedom: number | null;
+  pValue: number | null;
+  unavailableReason: string | null;
+}
+export interface MsaNestedReport {
+  dominantMeasurementSource: "repeatability" | "reproducibility" | "equal";
+  anova: { rows: MsaNestedAnovaRow[]; unavailableReason: string | null };
+}
 export interface MsaResponse extends Omit<MsaRequest, "definition"> {
+  nested?: MsaNestedReport;
   typeI?: MsaTypeIReport;
   study: MsaStudy;
   estimator: string;

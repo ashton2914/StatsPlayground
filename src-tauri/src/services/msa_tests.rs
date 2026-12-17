@@ -1191,6 +1191,11 @@ fn msa_expanded_balanced_crossed_models_match_orthogonal_mean_squares() {
         req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
         req.definition.roles.third = Some(field("third", false));
         let out = compute(&req, &rows).unwrap();
+        if req.definition.settings.model == MsaModel::Nested {
+            assert_eq!(out.nested.as_ref().unwrap().anova.unavailable_reason.as_deref(), Some("twoFactorRequired"));
+        } else {
+            assert!(out.nested.is_none());
+        }
         for (source, v) in expected {
             near(
                 out.components
@@ -1557,8 +1562,7 @@ fn msa_crossed_ems_reml_match_independent_mean_square_fixture() {
         );
     }
 }
-#[test]
-fn msa_nested_destructive_known_mean_squares() {
+fn nested_anova_fixture() -> (MsaRequest, Vec<MsaRow>) {
     let mut rows = vec![];
     for op in 0..2 {
         for part in 0..3 {
@@ -1579,6 +1583,11 @@ fn msa_nested_destructive_known_mean_squares() {
     req.definition.settings.calculation_mode = Some(MsaCalculationMode::DispersionMethodV1);
     req.definition.settings.chart_dispersion_type = MsaChartDispersionType::StandardDeviation;
     req.definition.settings.estimator = MsaEstimator::Ems;
+    (req, rows)
+}
+#[test]
+fn msa_nested_destructive_known_mean_squares() {
+    let (mut req, rows) = nested_anova_fixture();
     let result = compute(&req, &rows).unwrap();
     near(result.components[0].variance, 292.0 / 6.0, 1e-10);
     near(result.components[1].variance, 3.75, 1e-10);
@@ -1586,6 +1595,95 @@ fn msa_nested_destructive_known_mean_squares() {
     let reml = compute(&req, &rows).unwrap();
     near(reml.components[0].variance, 292.0 / 6.0, 1e-4);
     near(reml.components[1].variance, 3.75, 1e-4);
+}
+#[test]
+fn msa_nested_anova_known_balanced_strata() {
+    let (mut req, rows) = nested_anova_fixture();
+    for estimator in [MsaEstimator::Ems, MsaEstimator::Reml] {
+        req.definition.settings.estimator = estimator;
+        let report = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+        let nested = &report["nested"];
+        assert_eq!(nested["dominantMeasurementSource"], "reproducibility");
+        assert!(nested["anova"]["unavailableReason"].is_null());
+        let anova = nested["anova"]["rows"].as_array().expect("nested ANOVA rows");
+        for (index, (ss, df)) in [(300.0, 1), (32.0, 4), (3.0, 6), (335.0, 11)].into_iter().enumerate() {
+            near(anova[index]["sumSquares"].as_f64().unwrap(), ss, 1e-10);
+            assert_eq!(anova[index]["degreesOfFreedom"], df);
+        }
+        near(anova[0]["fRatio"].as_f64().unwrap(), 37.5, 1e-10);
+        near(anova[1]["fRatio"].as_f64().unwrap(), 16.0, 1e-10);
+        near(anova[0]["pValue"].as_f64().unwrap(), 0.003602232609103917, 1e-12);
+        near(anova[1]["pValue"].as_f64().unwrap(), 0.002357017909204498, 1e-12);
+        assert_eq!(anova[0]["denominatorSource"], "part(operator)");
+        assert_eq!(anova[0]["denominatorDegreesOfFreedom"], 4);
+        assert_eq!(anova[1]["denominatorSource"], "repeatability");
+        assert_eq!(anova[1]["denominatorDegreesOfFreedom"], 6);
+        assert!(anova[2]["fRatio"].is_null());
+        assert!(anova[3]["meanSquare"].is_null());
+    }
+}
+#[test]
+fn msa_nested_anova_unbalanced_retains_reml_results() {
+    let (mut req, mut rows) = nested_anova_fixture();
+    req.definition.settings.estimator = MsaEstimator::Reml;
+    rows.pop();
+    let report = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    assert!(!report["components"].as_array().unwrap().is_empty());
+    assert_eq!(report["nested"]["anova"]["unavailableReason"], "balancedReplicationRequired");
+    assert_eq!(report["nested"]["anova"]["rows"], serde_json::json!([]));
+}
+#[test]
+fn msa_nested_anova_does_not_change_crossed_reports() {
+    let result = compute(&request(MsaStudy::Crossed, MsaModel::Crossed), &emp_component_fixture()).unwrap();
+    assert!(result.nested.is_none());
+}
+#[test]
+fn msa_nested_anova_translation_and_zero_denominator() {
+    let (req, mut rows) = nested_anova_fixture();
+    let original = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    for row in &mut rows { row.y += 1e12; }
+    let translated = serde_json::to_value(compute(&req, &rows).unwrap()).unwrap();
+    assert_eq!(original["nested"], translated["nested"]);
+    for (index, row) in rows.iter_mut().enumerate() {
+        row.y = (index / 2) as f64;
+    }
+    let mut reml = req;
+    reml.definition.settings.estimator = MsaEstimator::Reml;
+    let report = serde_json::to_value(compute(&reml, &rows).unwrap()).unwrap();
+    let part = &report["nested"]["anova"]["rows"][1];
+    assert!(part["fRatio"].is_null());
+    assert!(part["pValue"].is_null());
+    assert_eq!(part["unavailableReason"], "zeroDenominator");
+}
+#[test]
+fn msa_nested_anova_dominance_is_origin_invariant() {
+    let (mut req, _) = nested_anova_fixture();
+    let mut rows = vec![];
+    for (operator, parts) in [("A", [[3.0, 1.0], [19.0, 16.0]]), ("B", [[31.0, 25.0], [17.0, 13.0]])] {
+        for (part, values) in parts.iter().enumerate() {
+            for value in values {
+                rows.push(row(*value, &format!("{operator}{part}"), operator, rows.len() + 1));
+            }
+        }
+    }
+    for method in [None, Some(MsaMethod::Emp)] {
+        req.definition.settings.method = method;
+        if method.is_some() {
+            req.definition.study = MsaStudy::Advanced;
+            req.definition.settings.calculation_mode = Some(MsaCalculationMode::JmpMethodV1);
+            req.definition.settings.estimator = MsaEstimator::Auto;
+        }
+        let original = compute(&req, &rows).unwrap();
+        let translated_rows = rows.iter().cloned().map(|mut row| {
+            row.y += 4503599627370496.0;
+            row
+        }).collect::<Vec<_>>();
+        let translated = compute(&req, &translated_rows).unwrap();
+        assert_eq!(serde_json::to_value(&original.nested).unwrap(), serde_json::to_value(&translated.nested).unwrap());
+        for (original, translated) in original.components.iter().zip(&translated.components) {
+            near(original.variance, translated.variance, 1e-10);
+        }
+    }
 }
 #[test]
 fn msa_linearity_preserves_scaled_exact_fit() {

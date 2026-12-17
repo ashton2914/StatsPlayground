@@ -356,7 +356,37 @@ pub struct MsaCharts {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MsaNestedAnovaRow {
+    pub source: String,
+    pub sum_squares: f64,
+    pub degrees_of_freedom: usize,
+    pub mean_square: Option<f64>,
+    pub f_ratio: Option<f64>,
+    pub denominator_source: Option<String>,
+    pub denominator_degrees_of_freedom: Option<usize>,
+    pub p_value: Option<f64>,
+    pub unavailable_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaNestedAnovaReport {
+    pub rows: Vec<MsaNestedAnovaRow>,
+    pub unavailable_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaNestedReport {
+    pub dominant_measurement_source: String,
+    pub anova: MsaNestedAnovaReport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MsaResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nested: Option<MsaNestedReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub type_i: Option<MsaTypeIReport>,
     pub analysis_kind: String,
