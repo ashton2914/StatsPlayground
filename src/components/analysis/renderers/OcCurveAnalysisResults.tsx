@@ -37,6 +37,35 @@ export function OcCurveAnalysisResults({ item, dataset, runtime, canEditInputs, 
   const outside = (p: OcCurvePoint) => p.fractionNonconforming * 100 < item.definition.plotRange.lowerPercent
     || p.fractionNonconforming * 100 > item.definition.plotRange.upperPercent;
   const planLabel = (id: string) => <><span className="sp-oc-swatch" style={{ backgroundColor: colors.get(id) }} aria-hidden />{names.get(id) ?? id}</>;
+  const tradeoff = (pair: [string, string] | null, kind: "inspectionTradeoff" | "riskTradeoff") => {
+    if (!result || !pair) return null;
+    const [a, b] = pair.map((id) => result.plans.find((p) => p.planId === id)!);
+    return <AnalysisText>{t(`ocCurve.${kind}`, {
+      first: names.get(a.planId), second: names.get(b.planId), firstN: a.sampleSize, secondN: b.sampleSize,
+      firstAlpha: probability(a.risks!.alpha), secondAlpha: probability(b.risks!.alpha),
+      firstBeta: probability(a.risks!.beta), secondBeta: probability(b.risks!.beta),
+    })}</AnalysisText>;
+  };
+  const riskEvidence = result && item.definition.riskPoints && <AnalysisFrame title={t("ocCurve.risks")}>
+    <AnalysisText>{t("ocCurve.riskHelp")}</AnalysisText>
+    <AnalysisTable title={t("ocCurve.risks")} ariaLabel={t("ocCurve.risks")} framed={false} width="wide"
+      columns={[
+        { key: "plan", label: t("ocCurve.plan"), rowHeader: true },
+        { key: "aql", label: "AQL" }, { key: "ltpd", label: t("ocCurve.ltpdLabel") },
+        { key: "alphaTarget", label: t("ocCurve.alphaTarget") }, { key: "alphaMet", label: t("ocCurve.alpha") },
+        { key: "betaTarget", label: t("ocCurve.betaTarget") }, { key: "betaMet", label: t("ocCurve.beta") },
+      ]} rows={result.plans.flatMap((p) => !p.risks ? [] : [{
+        key: p.planId, cells: [planLabel(p.planId),
+          `${quality(p.risks.aql)}${outside(p.risks.aql) ? ` (${t("ocCurve.outsidePlot")})` : ""}`,
+          `${quality(p.risks.ltpd)}${outside(p.risks.ltpd) ? ` (${t("ocCurve.outsidePlot")})` : ""}`,
+          item.definition.riskPoints?.alphaTarget == null ? t("ocCurve.notEvaluated")
+            : new Intl.NumberFormat(i18n.language, { style: "percent", maximumSignificantDigits: 8 }).format(item.definition.riskPoints.alphaTarget),
+          `${probability(p.risks.alpha)} (${outcome(p.risks.alphaMeetsTarget)})`,
+          item.definition.riskPoints?.betaTarget == null ? t("ocCurve.notEvaluated")
+            : new Intl.NumberFormat(i18n.language, { style: "percent", maximumSignificantDigits: 8 }).format(item.definition.riskPoints.betaTarget),
+          `${probability(p.risks.beta)} (${outcome(p.risks.betaMeetsTarget)})`],
+      }])} />
+  </AnalysisFrame>;
   const content = !dataset ? <AnalysisText role="alert">{t("workspace.analysisSourceMissing")}</AnalysisText>
       : state.status === "error" ? <AnalysisFrame title={t("ocCurve.title")}>
         <AnalysisText role="alert">{state.error}</AnalysisText>
@@ -45,26 +74,36 @@ export function OcCurveAnalysisResults({ item, dataset, runtime, canEditInputs, 
       : !result ? <AnalysisText role="status">{t("ocCurve.running")}</AnalysisText>
       : <AnalysisStack data-oc-curve-report>
         <AnalysisFrame title={t("ocCurve.interpretation")}>
+          <AnalysisText><strong>{result.comparison.recommendedPlanIds === null ? t("ocCurve.targetsNotSet")
+            : result.comparison.recommendedPlanIds.length === 0 ? t("ocCurve.noQualifying")
+              : t("ocCurve.recommended", { plans: ids(result.comparison.recommendedPlanIds) })}</strong></AnalysisText>
+          {item.definition.riskPoints?.alphaTarget != null && item.definition.riskPoints.betaTarget === null
+            && <AnalysisText>{t("ocCurve.alphaOnly")}</AnalysisText>}
+          {item.definition.riskPoints?.betaTarget != null && item.definition.riskPoints.alphaTarget === null
+            && <AnalysisText>{t("ocCurve.betaOnly")}</AnalysisText>}
+          {result.comparison.recommendedPlanIds?.map((id) => {
+            const plan = result.plans.find((p) => p.planId === id)!;
+            return <AnalysisText key={id}>{t("ocCurve.recommendedRule", {
+              plan: names.get(id), n: plan.sampleSize, ac: plan.acceptanceNumber, re: plan.rejectionNumber,
+            })}</AnalysisText>;
+          })}
           <AnalysisText>{t("ocCurve.leastInspection", { plans: ids(result.comparison.leastInspectionPlanIds) })}</AnalysisText>
           {!item.definition.riskPoints ? <AnalysisText>{t("ocCurve.risksNotSet")}</AnalysisText> : <>
             <AnalysisText>{t("ocCurve.lowestAlpha", { plans: ids(result.comparison.lowestProducerRiskPlanIds) })}</AnalysisText>
             <AnalysisText>{t("ocCurve.lowestBeta", { plans: ids(result.comparison.lowestConsumerRiskPlanIds) })}</AnalysisText>
-            {result.comparison.inspectionProtectionTradeoff && <AnalysisText>{t("ocCurve.inspectionTradeoff")}</AnalysisText>}
-            {result.comparison.producerConsumerTradeoff && <AnalysisText>{t("ocCurve.riskTradeoff")}</AnalysisText>}
+            {tradeoff(result.comparison.inspectionProtectionTradeoffPlans, "inspectionTradeoff")}
+            {tradeoff(result.comparison.producerConsumerTradeoffPlans, "riskTradeoff")}
             {!result.comparison.inspectionProtectionTradeoff && !result.comparison.producerConsumerTradeoff
               && <AnalysisText>{t("ocCurve.noTradeoff")}</AnalysisText>}
             <AnalysisText>{t("ocCurve.selectedOnly")}</AnalysisText>
           </>}
-          <AnalysisText>{result.comparison.plansMeetingTargets === null ? t("ocCurve.targetsNotSet")
-            : t("ocCurve.meetingTargets", { plans: ids(result.comparison.plansMeetingTargets) })}</AnalysisText>
+          {result.comparison.plansMeetingTargets != null && result.comparison.plansMeetingTargets.length > 0
+            && <AnalysisText>{t("ocCurve.meetingTargets", { plans: ids(result.comparison.plansMeetingTargets) })}</AnalysisText>}
           <AnalysisText>{t("ocCurve.compliance")}</AnalysisText>
         </AnalysisFrame>
-        <AnalysisGraph title={t("ocCurve.chart")} graphRole="ocCurve" strategy={{ mode: "custom", render: () =>
-          <MsaChart title={t("ocCurve.chart")} option={ocCurveOption(result, item.definition, {
-            x: t("ocCurve.xLabel"), y: t("ocCurve.yLabel"), underflow: t("ocCurve.underflow"),
-          }, i18n.language, colors)} /> }} />
-        {item.definition.model.type === "hypergeometric" && <AnalysisText>{t("ocCurve.finiteGridHelp")}</AnalysisText>}
+        {riskEvidence}
         <AnalysisFrame title={t("ocCurve.summary")}>
+          <AnalysisText>{t("ocCurve.ruleHelp")}</AnalysisText>
           <AnalysisTable title={t("ocCurve.summary")} ariaLabel={t("ocCurve.summary")} framed={false} width="wide"
             columns={[
               { key: "plan", label: t("ocCurve.plan"), rowHeader: true },
@@ -86,26 +125,11 @@ export function OcCurveAnalysisResults({ item, dataset, runtime, canEditInputs, 
           {result.plans.filter((p) => p.acceptanceNumber === p.sampleSize).map((p) =>
             <AnalysisText key={p.planId}>{names.get(p.planId)}: {t("ocCurve.alwaysAccept")}</AnalysisText>)}
         </AnalysisFrame>
-        {item.definition.riskPoints && <AnalysisFrame title={t("ocCurve.risks")}>
-          <AnalysisText>{t("ocCurve.riskHelp")}</AnalysisText>
-          <AnalysisTable title={t("ocCurve.risks")} ariaLabel={t("ocCurve.risks")} framed={false} width="wide"
-            columns={[
-              { key: "plan", label: t("ocCurve.plan"), rowHeader: true },
-              { key: "aql", label: "AQL" }, { key: "ltpd", label: "LTPD" },
-              { key: "alphaTarget", label: t("ocCurve.alphaTarget") }, { key: "alphaMet", label: t("ocCurve.alpha") },
-              { key: "betaTarget", label: t("ocCurve.betaTarget") }, { key: "betaMet", label: t("ocCurve.beta") },
-            ]} rows={result.plans.flatMap((p) => !p.risks ? [] : [{
-              key: p.planId, cells: [planLabel(p.planId),
-                `${quality(p.risks.aql)}${outside(p.risks.aql) ? ` (${t("ocCurve.outsidePlot")})` : ""}`,
-                `${quality(p.risks.ltpd)}${outside(p.risks.ltpd) ? ` (${t("ocCurve.outsidePlot")})` : ""}`,
-                item.definition.riskPoints?.alphaTarget == null ? t("ocCurve.notEvaluated")
-                  : new Intl.NumberFormat(i18n.language, { style: "percent", maximumSignificantDigits: 8 }).format(item.definition.riskPoints.alphaTarget),
-                `${probability(p.risks.alpha)} (${outcome(p.risks.alphaMeetsTarget)})`,
-                item.definition.riskPoints?.betaTarget == null ? t("ocCurve.notEvaluated")
-                  : new Intl.NumberFormat(i18n.language, { style: "percent", maximumSignificantDigits: 8 }).format(item.definition.riskPoints.betaTarget),
-                `${probability(p.risks.beta)} (${outcome(p.risks.betaMeetsTarget)})`],
-            }])} />
-        </AnalysisFrame>}
+        <AnalysisGraph title={t("ocCurve.chart")} graphRole="ocCurve" strategy={{ mode: "custom", render: () =>
+          <MsaChart title={t("ocCurve.chart")} option={ocCurveOption(result, item.definition, {
+            x: t("ocCurve.xLabel"), y: t("ocCurve.yLabel"), underflow: t("ocCurve.underflow"),
+          }, i18n.language, colors)} /> }} />
+        {item.definition.model.type === "hypergeometric" && <AnalysisText>{t("ocCurve.finiteGridHelp")}</AnalysisText>}
         <AnalysisFrame title={t("ocCurve.evaluations")}>
           {!item.definition.evaluationPoints.length ? <AnalysisText>{t("ocCurve.evaluationHelp")}</AnalysisText>
             : <AnalysisTable title={t("ocCurve.evaluations")} ariaLabel={t("ocCurve.evaluations")} framed={false} width="wide"

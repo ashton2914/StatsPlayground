@@ -195,6 +195,24 @@ fn oc_curve_preserves_underflow_against_zero_target() {
     assert!(risk.alpha.underflowed);
     assert_eq!(risk.alpha_meets_target, Some(false));
     assert_eq!(risk.meets_targets, Some(false));
+    assert_eq!(result.comparison.recommended_plan_ids, Some(vec![]));
+    d.risk_points.as_mut().unwrap().alpha_target = Some(1e-300);
+    assert_eq!(
+        compute_oc_curve(&d)
+            .unwrap()
+            .comparison
+            .recommended_plan_ids,
+        Some(vec!["a".into()])
+    );
+    d.risk_points.as_mut().unwrap().alpha_target = Some(0.0);
+    d.plans[0].acceptance_number = 10_000;
+    assert_eq!(
+        compute_oc_curve(&d)
+            .unwrap()
+            .comparison
+            .recommended_plan_ids,
+        Some(vec!["a".into()])
+    );
 }
 
 #[test]
@@ -222,6 +240,121 @@ fn oc_curve_selected_levels_and_risk_targets() {
             .meets_targets,
         Some(false)
     );
+}
+
+#[test]
+fn oc_curve_recommends_all_least_inspection_qualifying_candidates() {
+    let mut d = definition();
+    d.plans = [("a", 1), ("b", 2), ("c", 2), ("d", 3)]
+        .into_iter()
+        .map(|(id, n)| OcCurvePlan {
+            id: id.into(),
+            name: id.to_uppercase(),
+            sample_size: n,
+            acceptance_number: 0,
+        })
+        .collect();
+    d.risk_points = Some(OcRiskPoints {
+        aql: OcQualityLevel::Fraction { value: 0.25 },
+        ltpd: OcQualityLevel::Fraction { value: 0.5 },
+        alpha_target: Some(0.5),
+        beta_target: Some(0.3),
+    });
+    let result = compute_oc_curve(&d).unwrap();
+    assert_eq!(result.comparison.least_inspection_plan_ids, vec!["a"]);
+    assert_eq!(result.comparison.lowest_consumer_risk_plan_ids, vec!["d"]);
+    assert_eq!(
+        result.comparison.recommended_plan_ids,
+        Some(vec!["b".into(), "c".into()])
+    );
+    assert_eq!(
+        result.comparison.inspection_protection_tradeoff_plans,
+        Some(["a".into(), "b".into()])
+    );
+    assert_eq!(
+        result.comparison.producer_consumer_tradeoff_plans,
+        Some(["a".into(), "b".into()])
+    );
+
+    d.plans.reverse();
+    d.plans[1].name = "Renamed".into();
+    assert_eq!(
+        compute_oc_curve(&d)
+            .unwrap()
+            .comparison
+            .recommended_plan_ids,
+        Some(vec!["c".into(), "b".into()])
+    );
+}
+
+#[test]
+fn oc_curve_recommendation_distinguishes_missing_single_and_unmet_targets() {
+    let mut d = definition();
+    d.plans[0].sample_size = 1;
+    d.plans[0].acceptance_number = 0;
+    assert_eq!(
+        compute_oc_curve(&d)
+            .unwrap()
+            .comparison
+            .recommended_plan_ids,
+        None
+    );
+    d.risk_points = Some(OcRiskPoints {
+        aql: OcQualityLevel::Fraction { value: 0.25 },
+        ltpd: OcQualityLevel::Fraction { value: 0.5 },
+        alpha_target: None,
+        beta_target: None,
+    });
+    for (alpha, beta, expected) in [
+        (None, None, None),
+        (Some(0.25), None, Some(vec!["a".to_string()])),
+        (None, Some(0.5), Some(vec!["a".to_string()])),
+        (Some(0.25), Some(0.49), Some(vec![])),
+    ] {
+        let risks = d.risk_points.as_mut().unwrap();
+        risks.alpha_target = alpha;
+        risks.beta_target = beta;
+        assert_eq!(
+            compute_oc_curve(&d)
+                .unwrap()
+                .comparison
+                .recommended_plan_ids,
+            expected
+        );
+    }
+}
+
+#[test]
+fn oc_curve_finite_recommendation_uses_exact_count_risks_outside_plot() {
+    let mut d = definition();
+    d.model = OcCurveModel::Hypergeometric { lot_size: 4 };
+    d.plans = [("a", 1), ("b", 2)]
+        .into_iter()
+        .map(|(id, n)| OcCurvePlan {
+            id: id.into(),
+            name: id.into(),
+            sample_size: n,
+            acceptance_number: 0,
+        })
+        .collect();
+    d.plot_range.upper_percent = 1.0;
+    d.evaluation_points = vec![];
+    d.risk_points = Some(OcRiskPoints {
+        aql: OcQualityLevel::LotCount { value: 1 },
+        ltpd: OcQualityLevel::LotCount { value: 2 },
+        alpha_target: Some(0.5),
+        beta_target: Some(0.2),
+    });
+    let result = compute_oc_curve(&d).unwrap();
+    close(
+        result.plans[1].risks.as_ref().unwrap().beta.value,
+        1.0 / 6.0,
+    );
+    assert_eq!(
+        result.comparison.recommended_plan_ids,
+        Some(vec!["b".into()])
+    );
+    assert_eq!(result.plans[1].curve.len(), 1);
 }
 
 #[test]

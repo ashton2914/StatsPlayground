@@ -141,8 +141,11 @@ pub struct OcCurveComparison {
     pub lowest_producer_risk_plan_ids: Vec<String>,
     pub lowest_consumer_risk_plan_ids: Vec<String>,
     pub plans_meeting_targets: Option<Vec<String>>,
+    pub recommended_plan_ids: Option<Vec<String>>,
     pub inspection_protection_tradeoff: bool,
     pub producer_consumer_tradeoff: bool,
+    pub inspection_protection_tradeoff_plans: Option<[String; 2]>,
+    pub producer_consumer_tradeoff_plans: Option<[String; 2]>,
 }
 
 #[derive(Debug, Clone, Serialize)]

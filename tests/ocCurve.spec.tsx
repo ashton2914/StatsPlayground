@@ -62,10 +62,10 @@ test("model changes visibly clear incompatible quality and risk inputs", async (
   const view = await mount(<OcCurveHarness mode="dialog" />);
   await view.getByRole("button", { name: "Add quality level", exact: true }).click();
   await view.getByLabel("Percent nonconforming 1", { exact: true }).fill("1");
-  await view.getByRole("checkbox", { name: "Evaluate AQL / LTPD risks", exact: true }).check();
+  await view.getByRole("checkbox", { name: "Evaluate AQL / RQL (LTPD) risks", exact: true }).check();
   await view.getByRole("combobox", { name: "Statistical model", exact: true }).selectOption("hypergeometric");
   await expect(view.getByRole("status").filter({ hasText: "Quality levels and risk settings were cleared" })).toBeVisible();
-  await expect(view.getByRole("checkbox", { name: "Evaluate AQL / LTPD risks", exact: true })).not.toBeChecked();
+  await expect(view.getByRole("checkbox", { name: "Evaluate AQL / RQL (LTPD) risks", exact: true })).not.toBeChecked();
   await expect(view.getByLabel("Nonconforming units in lot 1", { exact: true })).toHaveCount(0);
 });
 
@@ -113,13 +113,61 @@ test("risk details distinguish achieved probabilities from desired target outcom
   await expect(risks.getByRole("cell", { name: "50% (Met)", exact: true })).toBeVisible();
 });
 
+test("qualified candidates and actual trade-offs precede the unchanged chart", async ({ mount, page }, info) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const view = await mount(<OcCurveHarness scenario="comparison" />);
+  await expect(view.getByText(/Lowest-inspection candidates meeting every specified risk target: B, C/)).toBeVisible();
+  await expect(view.getByText(/B: inspect 2 units; accept the lot with at most 0 nonconforming units/)).toBeVisible();
+  await expect(view.getByText(/C: inspect 2 units; accept the lot with at most 0 nonconforming units/)).toBeVisible();
+  await expect(view.getByText(/A uses n = 1 versus B.*n = 2.*50%.*25%/)).toBeVisible();
+  await expect(view.getByText(/A has lower producer risk.*25%.*B.*43.75%.*higher consumer risk.*50%.*25%/)).toBeVisible();
+  const beforeChart = await view.locator("[data-oc-curve-report]").evaluate((report) => {
+    const chart = report.querySelector("canvas")!;
+    return [...report.querySelectorAll("table")].slice(0, 2).every((table) =>
+      !!(table.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(beforeChart).toBe(true);
+  await page.screenshot({ path: info.outputPath("oc-qualified-desktop.png"), fullPage: true });
+});
+
+for (const [scenario, message] of [
+  ["noTargets", /No desired risk targets.*not evaluated, not a pass/],
+  ["noMatch", /No entered plan meets every specified risk target/],
+  ["oneTarget", /Only the producer-risk target is specified/],
+  ["noRisks", /Edit Inputs.*Evaluate AQL \/ RQL \(LTPD\) risks/],
+] as const) test(`OC decision guidance distinguishes ${scenario}`, async ({ mount }) => {
+  const view = await mount(<OcCurveHarness scenario={scenario} />);
+  await expect(view.getByText(message)).toBeVisible();
+  await expect(view.getByText(/Lowest-inspection candidates/)).toHaveCount(scenario === "oneTarget" ? 1 : 0);
+});
+
+test("finite risk evidence retains exact out-of-plot counts before the chart", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 460, height: 900 });
+  const view = await mount(<OcCurveHarness scenario="finite" dark />);
+  const risks = view.getByRole("table", { name: "Achieved risks and desired targets", exact: true });
+  await expect(risks.getByRole("columnheader", { name: "RQL (LTPD)", exact: true })).toBeVisible();
+  await expect(risks.getByRole("cell", { name: "1 / 4 (25%) (outside plot range)", exact: true })).toBeVisible();
+  await expect(risks.getByRole("cell", { name: "2 / 4 (50%) (outside plot range)", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("Chinese dark decision report keeps all qualifying ties and shared methods", async ({ mount, page }, info) => {
+  await page.setViewportSize({ width: 460, height: 900 });
+  const view = await mount(<OcCurveHarness scenario="comparison" locale="zh-CN" dark mode="report" />);
+  await expect(view.getByText(/B, C/).first()).toBeVisible();
+  await expect(view.getByRole("table").first()).toContainText("RQL (LTPD)");
+  await expect(view.getByRole("button", { name: /Edit|Create|Apply/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("oc-qualified-chinese-dark.png"), fullPage: true });
+});
+
 test("risk settings retain percent units and always-accept plans explain the unreachable Re", async ({ mount }) => {
   const view = await mount(<OcCurveHarness mode="dialog" />);
   await view.getByLabel("Sample size (n)", { exact: true }).fill("1");
   await expect(view.getByText(/always accepts/i)).toBeVisible();
-  await view.getByRole("checkbox", { name: "Evaluate AQL / LTPD risks", exact: true }).check();
+  await view.getByRole("checkbox", { name: "Evaluate AQL / RQL (LTPD) risks", exact: true }).check();
   await view.getByLabel("AQL percent nonconforming", { exact: true }).fill("1");
-  await view.getByLabel("LTPD percent nonconforming", { exact: true }).fill("5");
+  await view.getByLabel("RQL (LTPD) percent nonconforming", { exact: true }).fill("5");
   await view.getByLabel("Desired maximum α (%)", { exact: true }).fill("5");
   await view.getByRole("button", { name: "Apply", exact: true }).click();
   const definition = JSON.parse(await view.getByLabel("Submitted definition").innerText());

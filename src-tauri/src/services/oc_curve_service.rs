@@ -316,6 +316,39 @@ fn summarize(plans: &[OcCurvePlanResult]) -> OcCurveComparison {
             .map(|p| p.plan_id.clone())
             .collect::<Vec<_>>()
     };
+    let qualifies = |p: &OcCurvePlanResult| {
+        p.risks
+            .as_ref()
+            .is_some_and(|r| r.meets_targets == Some(true))
+    };
+    let targets_evaluated = plans
+        .iter()
+        .any(|p| p.risks.as_ref().is_some_and(|r| r.meets_targets.is_some()));
+    let least_qualifying = plans
+        .iter()
+        .filter(|p| qualifies(p))
+        .map(|p| p.sample_size)
+        .min();
+    let tradeoff_pair = |predicate: &dyn Fn(&OcCurvePlanResult, &OcCurvePlanResult) -> bool| {
+        plans.iter().find_map(|a| {
+            plans
+                .iter()
+                .find(|b| predicate(a, b))
+                .map(|b| [a.plan_id.clone(), b.plan_id.clone()])
+        })
+    };
+    let inspection_pair = tradeoff_pair(&|a, b| match (&a.risks, &b.risks) {
+        (Some(ar), Some(br)) => {
+            a.sample_size < b.sample_size && log_rank(&ar.beta) > log_rank(&br.beta)
+        }
+        _ => false,
+    });
+    let risk_pair = tradeoff_pair(&|a, b| match (&a.risks, &b.risks) {
+        (Some(ar), Some(br)) => {
+            log_rank(&ar.alpha) < log_rank(&br.alpha) && log_rank(&ar.beta) > log_rank(&br.beta)
+        }
+        _ => false,
+    });
     OcCurveComparison {
         least_inspection_plan_ids: id_set(&|p| Some(p.sample_size) == least),
         lowest_producer_risk_plan_ids: id_set(&|p| {
@@ -328,35 +361,13 @@ fn summarize(plans: &[OcCurvePlanResult]) -> OcCurveComparison {
                 .as_ref()
                 .is_some_and(|r| Some(log_rank(&r.beta)) == beta)
         }),
-        plans_meeting_targets: if plans
-            .iter()
-            .any(|p| p.risks.as_ref().is_some_and(|r| r.meets_targets.is_some()))
-        {
-            Some(id_set(&|p| {
-                p.risks
-                    .as_ref()
-                    .is_some_and(|r| r.meets_targets == Some(true))
-            }))
-        } else {
-            None
-        },
-        inspection_protection_tradeoff: plans.iter().any(|a| {
-            plans.iter().any(|b| match (&a.risks, &b.risks) {
-                (Some(ar), Some(br)) => {
-                    a.sample_size < b.sample_size && log_rank(&ar.beta) > log_rank(&br.beta)
-                }
-                _ => false,
-            })
-        }),
-        producer_consumer_tradeoff: plans.iter().any(|a| {
-            plans.iter().any(|b| match (&a.risks, &b.risks) {
-                (Some(ar), Some(br)) => {
-                    log_rank(&ar.alpha) < log_rank(&br.alpha)
-                        && log_rank(&ar.beta) > log_rank(&br.beta)
-                }
-                _ => false,
-            })
-        }),
+        plans_meeting_targets: targets_evaluated.then(|| id_set(&qualifies)),
+        recommended_plan_ids: targets_evaluated
+            .then(|| id_set(&|p| qualifies(p) && Some(p.sample_size) == least_qualifying)),
+        inspection_protection_tradeoff: inspection_pair.is_some(),
+        producer_consumer_tradeoff: risk_pair.is_some(),
+        inspection_protection_tradeoff_plans: inspection_pair,
+        producer_consumer_tradeoff_plans: risk_pair,
     }
 }
 

@@ -13,7 +13,7 @@ import type { DatasetMeta } from "@/types/data";
 import { createOcCurveDefinition, isOcCurveDefinition, type OcCurveResponse } from "@/types/ocCurve";
 import type { ReportItem } from "@/types/report";
 import { extractReportDependencies, formatReportEmbed, parseReportMarkdown } from "@/utils/reportParser";
-import { ocDefinition, ocDocument, ocResponse } from "./ocCurveFixtures";
+import { ocDefinition, ocDocument, ocResponse, ocScenarioDocument, ocScenarioResponse } from "./ocCurveFixtures";
 
 const definition = createOcCurveDefinition();
 assert.ok(analysisReportPolicies.ocCurve, "OC report embedding must be registered");
@@ -48,9 +48,37 @@ const response: OcCurveResponse = { ...identity, result: { plans: [{
   evaluations: [], risks: null,
 }], comparison: {
   leastInspectionPlanIds: ["plan-1"], lowestProducerRiskPlanIds: [], lowestConsumerRiskPlanIds: [],
-  plansMeetingTargets: null, inspectionProtectionTradeoff: false, producerConsumerTradeoff: false,
+  plansMeetingTargets: null, recommendedPlanIds: null,
+  inspectionProtectionTradeoffPlans: null, producerConsumerTradeoffPlans: null,
+  inspectionProtectionTradeoff: false, producerConsumerTradeoff: false,
 } } };
 assert.equal(analysisExecutors.ocCurve.responseMatches(response, request), true);
+for (const scenario of ["default", "comparison", "noTargets", "noMatch", "oneTarget", "noRisks", "finite"] as const) {
+  const candidateRequest = analysisExecutors.ocCurve.createRequest(ocScenarioDocument(scenario), 4);
+  const candidateResponse = ocScenarioResponse(candidateRequest, scenario);
+  assert.equal(analysisExecutors.ocCurve.responseMatches(candidateResponse, candidateRequest), true, scenario);
+}
+const comparisonRequest = analysisExecutors.ocCurve.createRequest(ocScenarioDocument("comparison"), 4);
+const comparisonResponse = ocScenarioResponse(comparisonRequest, "comparison");
+for (const invalid of [
+  { recommendedPlanIds: ["unknown"] },
+  { recommendedPlanIds: ["b", "b"] },
+  { recommendedPlanIds: ["a"] },
+  { recommendedPlanIds: null },
+  { inspectionProtectionTradeoffPlans: ["a", "unknown"] },
+  { inspectionProtectionTradeoffPlans: ["a", "a"] },
+  { inspectionProtectionTradeoffPlans: ["a"] },
+  { inspectionProtectionTradeoffPlans: null },
+  { producerConsumerTradeoffPlans: ["a", "b", "c"] },
+]) {
+  assert.equal(analysisExecutors.ocCurve.responseMatches({
+    ...comparisonResponse, result: { ...comparisonResponse.result,
+      comparison: { ...comparisonResponse.result.comparison, ...invalid } },
+  }, comparisonRequest), false, JSON.stringify(invalid));
+}
+assert.equal(analysisExecutors.ocCurve.responseMatches({
+  ...response, result: { ...response.result, comparison: { ...response.result.comparison, recommendedPlanIds: [] } },
+}, request), false, "missing targets cannot become a failed recommendation");
 assert.equal(analysisExecutors.ocCurve.responseMatches({ ...response,
   result: { ...response.result, plans: [] } }, request), false, "incomplete result must not paint");
 assert.equal(analysisExecutors.ocCurve.responseMatches({ ...response,

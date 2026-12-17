@@ -8,13 +8,15 @@ import { ReportEmbed } from "@/components/report/ReportEmbed";
 import i18n from "@/i18n";
 import { useAnalysisStore } from "@/stores/useAnalysisStore";
 import { useDataStore } from "@/stores/useDataStore";
-import { ocDataset as dataset, ocDocument as item, ocResponse } from "./ocCurveFixtures";
+import { ocDataset as dataset, ocScenarioDocument, ocScenarioResponse, type OcScenario } from "./ocCurveFixtures";
 import "@/index.css";
 import "@/App.css";
 
-export function OcCurveHarness({ mode = "view", locale = "en", dark = false, fail = false, pending = false }: {
+export function OcCurveHarness({ mode = "view", locale = "en", dark = false, fail = false, pending = false, scenario = "default" }: {
   mode?: "view" | "dialog" | "report"; locale?: string; dark?: boolean; fail?: boolean; pending?: boolean;
+  scenario?: OcScenario;
 }) {
+  const item = useMemo(() => ocScenarioDocument(scenario), [scenario]);
   const [ready, setReady] = useState(false), [open, setOpen] = useState(true);
   const [submitted, setSubmitted] = useState("");
   const runtime = useMemo<UseAnalysisExecutionRuntime>(() => ({
@@ -22,9 +24,9 @@ export function OcCurveHarness({ mode = "view", locale = "en", dark = false, fai
     runOcCurve: async (request) => {
       if (pending) return new Promise(() => {});
       if (fail) throw new Error("Sampling calculation failed");
-      return ocResponse(request);
+      return ocScenarioResponse(request, scenario);
     },
-  }), [pending, fail]);
+  }), [pending, fail, scenario]);
   const commands = useMemo(() => createApplicationRuntime({ analysis: {
     listDatasets: () => [dataset], listAnalyses: () => useAnalysisStore.getState().items,
     createAnalysisId: () => "created-oc", createNowIso: () => "now",
@@ -39,7 +41,7 @@ export function OcCurveHarness({ mode = "view", locale = "en", dark = false, fai
     useDataStore.setState({ datasets: [dataset] });
     void i18n.changeLanguage(locale).then(() => setReady(true));
     return () => { void commands.shutdown(); };
-  }, [locale, dark, commands]);
+  }, [locale, dark, commands, item]);
   if (!ready) return null;
   if (mode === "dialog") return <div>
     <button autoFocus onClick={() => setOpen(true)}>Open OC</button>

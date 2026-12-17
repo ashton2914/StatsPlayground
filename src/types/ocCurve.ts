@@ -26,6 +26,9 @@ export interface OcCurvePlanResult {
 export interface OcCurveComparison {
   leastInspectionPlanIds: string[]; lowestProducerRiskPlanIds: string[]; lowestConsumerRiskPlanIds: string[];
   plansMeetingTargets: string[] | null; inspectionProtectionTradeoff: boolean; producerConsumerTradeoff: boolean;
+  recommendedPlanIds: string[] | null;
+  inspectionProtectionTradeoffPlans: [string, string] | null;
+  producerConsumerTradeoffPlans: [string, string] | null;
 }
 export interface OcCurveResult { plans: OcCurvePlanResult[]; comparison: OcCurveComparison }
 export interface OcCurveRequest {
@@ -71,12 +74,22 @@ export function isOcCurveResponse(value: unknown, request: OcCurveRequest): valu
   })) return false;
   const comparison = value.result.comparison;
   const ids = new Set(request.definition.plans.map((p) => p.id));
-  const validIds = (input: unknown) => Array.isArray(input) && input.every((id) => typeof id === "string" && ids.has(id))
+  const validIds = (input: unknown): input is string[] => Array.isArray(input) && input.every((id) => typeof id === "string" && ids.has(id))
     && new Set(input).size === input.length;
+  const validPair = (input: unknown, identified: unknown) => identified === true
+    ? validIds(input) && input.length === 2 : identified === false && input === null;
+  const risk = request.definition.riskPoints;
+  const hasTargets = risk != null && (risk.alphaTarget !== null || risk.betaTarget !== null);
+  if (!record(comparison)) return false;
+  const qualifying = comparison.plansMeetingTargets, recommended = comparison.recommendedPlanIds;
+  if (hasTargets ? !validIds(qualifying) || !validIds(recommended)
+    || (qualifying.length === 0) !== (recommended.length === 0)
+    || !recommended.every((id) => qualifying.includes(id))
+    : qualifying !== null || recommended !== null) return false;
   return record(comparison) && validIds(comparison.leastInspectionPlanIds)
     && validIds(comparison.lowestProducerRiskPlanIds) && validIds(comparison.lowestConsumerRiskPlanIds)
-    && (comparison.plansMeetingTargets === null || validIds(comparison.plansMeetingTargets))
-    && typeof comparison.inspectionProtectionTradeoff === "boolean" && typeof comparison.producerConsumerTradeoff === "boolean";
+    && validPair(comparison.inspectionProtectionTradeoffPlans, comparison.inspectionProtectionTradeoff)
+    && validPair(comparison.producerConsumerTradeoffPlans, comparison.producerConsumerTradeoff);
 }
 
 function record(value: unknown): value is Record<string, unknown> {
