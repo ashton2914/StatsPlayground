@@ -16,11 +16,26 @@ export interface NumericDialogProps<D> {
   onCancel: () => void; onSubmit: (name: string, value: Editor<D>) => Promise<void>;
 }
 
-export function NumericDialog<D extends { variables: MultivariateField[] }>({
-  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children,
-}: NumericDialogProps<D> & {
+export function NumericDialog<D extends { variables: MultivariateField[] }>(props: NumericDialogProps<D> & {
   create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
   title: string; invalid: string; children: (definition: D, setDefinition: (d: D) => void, disabled: boolean) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  return <RoleDialog {...props} selected={d => d.variables}>
+    {(d,set,disabled,fields) => <>
+      <MultivariateRoles fields={fields} selected={d.variables} label={t("multivariate.variables")} disabled={disabled}
+        onChange={variables => set({ ...d, variables })} />
+      {props.children(d,set,disabled)}
+    </>}
+  </RoleDialog>;
+}
+
+export function RoleDialog<D>({
+  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected,
+}: NumericDialogProps<D> & {
+  create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
+  selected: (definition: D) => MultivariateField[];
+  title: string; invalid: string; children: (definition: D, setDefinition: (d: D) => void, disabled: boolean, fields: MultivariateField[]) => ReactNode;
 }) {
   const { t } = useTranslation();
   const titleId = useId(), form = useRef<HTMLFormElement>(null), submitting = useRef(false);
@@ -38,7 +53,7 @@ export function NumericDialog<D extends { variables: MultivariateField[] }>({
           ? [{ columnId: column.columnId, name: column.name, type: "continuous" }] : [];
       });
       setFields(numeric);
-      if (!initialValue) setDefinition((current) => current.variables.length ? current : create(numeric.slice(0, 2)));
+      if (!initialValue) setDefinition((current) => selected(current).length ? current : create(numeric.slice(0, 2)));
       setLoading(false);
     }).catch((e: unknown) => { if (active) { setError(String(e)); setLoading(false); } });
     return () => { active = false; };
@@ -48,7 +63,7 @@ export function NumericDialog<D extends { variables: MultivariateField[] }>({
     form.current?.querySelector<HTMLElement>("input:not(:disabled),button:not(:disabled)")?.focus();
     return () => previous?.focus();
   }, []);
-  const valid = validate(definition) && definition.variables.every((f) =>
+  const valid = validate(definition) && selected(definition).every((f) =>
     fields.some((available) => available.columnId === f.columnId && available.name === f.name));
   return <div className="sp-dialog-overlay">
     <form ref={form} className="sp-dialog sp-multivariate-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}
@@ -73,9 +88,7 @@ export function NumericDialog<D extends { variables: MultivariateField[] }>({
       <div className="sp-dialog-body">
         <Field label={t("msa.name")}><TextField value={name} onChange={(e) => setName(e.target.value)} disabled={busy || !!initialValue} required /></Field>
         {loading && <p role="status">{t("common.loading")}</p>}
-        <MultivariateRoles fields={fields} selected={definition.variables} label={t("multivariate.variables")} disabled={busy || loading}
-          onChange={(variables) => setDefinition({ ...definition, variables })} />
-        {children(definition, setDefinition, busy || loading)}
+        {children(definition, setDefinition, busy || loading, fields)}
         {!loading && !valid && <p role="alert">{invalid}</p>}
         {error && <p role="alert">{error}</p>}
       </div>

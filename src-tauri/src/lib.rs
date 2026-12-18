@@ -168,6 +168,7 @@ pub fn run() {
             commands::control_chart_commands::inspect_control_chart_selection,
             commands::pareto_commands::run_pareto,
             commands::oc_curve_commands::run_oc_curve,
+            commands::partial_least_squares_commands::run_partial_least_squares,
             commands::principal_components_commands::run_principal_components,
             commands::multivariate_correlation_commands::run_multivariate_correlation,
             commands::process_screening_commands::run_process_screening,

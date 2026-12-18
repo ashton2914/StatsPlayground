@@ -27,6 +27,8 @@
     "./OcCurveHarness.tsx",
     "./ocCurve.spec.tsx",
     "./processScreening.test.ts",
+    "./partialLeastSquares.test.ts",
+    "./PartialLeastSquaresHarness.tsx",
     "./principalComponents.test.ts",
     "./PrincipalComponentsHarness.tsx",
     "./multivariateCorrelation.test.ts",

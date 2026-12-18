@@ -60,6 +60,7 @@ import { MenuBar, MenuDropdown } from "./ui/MenuBar";
 import type { ControlChartType } from "@/types/controlChart";
 import { ParetoDialog } from "./pareto/ParetoDialog";
 import { OcCurveDialog } from "./ocCurve/OcCurveDialog";
+import { PartialLeastSquaresDialog } from "./multivariate/PartialLeastSquaresDialog";
 import { PrincipalComponentsDialog } from "./multivariate/PrincipalComponentsDialog";
 import { CorrelationDialog } from "./multivariate/CorrelationDialog";
 import { MultivariateMenu } from "./multivariate/MultivariateMenu";
@@ -463,6 +464,7 @@ export function Workspace() {
   const [showControlChartDialog, setShowControlChartDialog] = useState<ControlChartType | null>(null);
   const [showParetoDialog, setShowParetoDialog] = useState(false);
   const [showOcCurveDialog, setShowOcCurveDialog] = useState(false);
+  const [showPartialLeastSquaresDialog, setShowPartialLeastSquaresDialog] = useState(false);
   const [showPrincipalComponentsDialog, setShowPrincipalComponentsDialog] = useState(false);
   const [showCorrelationDialog, setShowCorrelationDialog] = useState(false);
   const [showProcessScreeningDialog, setShowProcessScreeningDialog] = useState(false);
@@ -1194,7 +1196,7 @@ export function Workspace() {
     const requestedDatasetId = dataset.id;
     const requestEpoch = distributionEditRequestEpochRef.current + 1;
     distributionEditRequestEpochRef.current = requestEpoch;
-    if (analysis.analysisKind === "principalComponents" || analysis.analysisKind === "multivariateCorrelation" || analysis.analysisKind === "ocCurve" || analysis.analysisKind === "processScreening" || analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
+    if (analysis.analysisKind === "partialLeastSquares" || analysis.analysisKind === "principalComponents" || analysis.analysisKind === "multivariateCorrelation" || analysis.analysisKind === "ocCurve" || analysis.analysisKind === "processScreening" || analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
       setEditingAnalysisId(id);
       return;
     }
@@ -2949,7 +2951,7 @@ export function Workspace() {
                 {t("menu.hypothesisTest", { defaultValue: "Hypothesis Test" })}
               </div>
               <div className="menu-sep" />
-              <MultivariateMenu disabled={!activeDatasetId || readOnly} onPrincipalComponents={() => setShowPrincipalComponentsDialog(true)} onCorrelation={() => setShowCorrelationDialog(true)} />
+              <MultivariateMenu disabled={!activeDatasetId || readOnly} onPartialLeastSquares={() => setShowPartialLeastSquaresDialog(true)} onPrincipalComponents={() => setShowPrincipalComponentsDialog(true)} onCorrelation={() => setShowCorrelationDialog(true)} />
               <QualityEngineeringMenu disabled={!activeDatasetId || readOnly}
                 onControlChart={setShowControlChartDialog} onPareto={() => setShowParetoDialog(true)}
                 onOcCurve={() => setShowOcCurveDialog(true)}
@@ -3329,6 +3331,7 @@ export function Workspace() {
                   msaOptions={options("analysis","msa")??analysisItems.filter((a)=>a.analysisKind==="msa").map((a)=>({id:a.id,name:a.name}))}
                   paretoOptions={options("analysis","pareto")??analysisItems.filter((a)=>a.analysisKind==="pareto").map((a)=>({id:a.id,name:a.name}))}
                   ocCurveOptions={options("analysis","ocCurve")??analysisItems.filter((a)=>a.analysisKind==="ocCurve").map((a)=>({id:a.id,name:a.name}))}
+                  partialLeastSquaresOptions={options("analysis","partialLeastSquares")??analysisItems.filter((a)=>a.analysisKind==="partialLeastSquares").map((a)=>({id:a.id,name:a.name}))}
                   principalComponentsOptions={options("analysis","principalComponents")??analysisItems.filter((a)=>a.analysisKind==="principalComponents").map((a)=>({id:a.id,name:a.name}))}
                   multivariateCorrelationOptions={options("analysis","multivariateCorrelation")??analysisItems.filter((a)=>a.analysisKind==="multivariateCorrelation").map((a)=>({id:a.id,name:a.name}))}
                   tabulateOptions={options("tabulate")??tabulates.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
@@ -3603,6 +3606,15 @@ export function Workspace() {
             setShowProcessScreeningDialog(false);
           }} />
       )}
+      {showPartialLeastSquaresDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <PartialLeastSquaresDialog key={activeDatasetId} dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("multivariate.pls.title")} ${analysisItems.filter((a) => a.analysisKind === "partialLeastSquares").length + 1}`}
+          onCancel={() => setShowPartialLeastSquaresDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "partialLeastSquares",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowPartialLeastSquaresDialog(false);
+          }} />
+      )}
       {showPrincipalComponentsDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
         <PrincipalComponentsDialog key={activeDatasetId} dataset={datasets.find((d) => d.id === activeDatasetId)!}
           defaultName={`${t("multivariate.pca.title")} ${analysisItems.filter((a) => a.analysisKind === "principalComponents").length + 1}`}
@@ -3736,6 +3748,16 @@ export function Workspace() {
             onSubmit={async (_name, item) => {
               await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
                 analysisKind: "processScreening", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "partialLeastSquares") {
+          return <PartialLeastSquaresDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "partialLeastSquares", expectedConfigRevision: editingAnalysis.configRevision,
                 draft: { definition: item.definition } } }, { kind: "ui" });
               setEditingAnalysisId(null);
             }} />;

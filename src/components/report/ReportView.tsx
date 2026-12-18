@@ -26,6 +26,7 @@ interface ReportViewProps {
   msaOptions?: readonly ReportLinkOption[];
   paretoOptions?: readonly ReportLinkOption[];
   ocCurveOptions?: readonly ReportLinkOption[];
+  partialLeastSquaresOptions?: readonly ReportLinkOption[];
   principalComponentsOptions?: readonly ReportLinkOption[];
   multivariateCorrelationOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
@@ -44,6 +45,7 @@ export function ReportView({
   msaOptions,
   paretoOptions,
   ocCurveOptions,
+  partialLeastSquaresOptions,
   principalComponentsOptions,
   multivariateCorrelationOptions,
   tabulateOptions,
@@ -112,6 +114,7 @@ export function ReportView({
           msaOptions={msaOptions}
           paretoOptions={paretoOptions}
           ocCurveOptions={ocCurveOptions}
+          partialLeastSquaresOptions={partialLeastSquaresOptions}
           principalComponentsOptions={principalComponentsOptions}
           multivariateCorrelationOptions={multivariateCorrelationOptions}
           tabulateOptions={tabulateOptions}

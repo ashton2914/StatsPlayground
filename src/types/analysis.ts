@@ -4,6 +4,7 @@ import type { ControlChartDefinition, ControlChartPresentation } from "./control
 import type { ParetoDefinition, ParetoPresentation } from "./pareto";
 import type { ProcessScreeningDefinition, ProcessScreeningPresentation } from "./processScreening";
 import type { OcCurveDefinition, OcCurvePresentation } from "./ocCurve";
+import type { PartialLeastSquaresDefinition, PartialLeastSquaresPresentation } from "./partialLeastSquares";
 import type { PrincipalComponentsDefinition, PrincipalComponentsPresentation } from "./principalComponents";
 import type { MultivariateCorrelationDefinition, MultivariateCorrelationPresentation } from "./multivariateCorrelation";
 
@@ -21,7 +22,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation" | "principalComponents";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "principalComponents";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -49,6 +50,7 @@ export type AnalysisPresentation =
   | ParetoPresentation
   | ProcessScreeningPresentation
   | OcCurvePresentation
+  | PartialLeastSquaresPresentation
   | PrincipalComponentsPresentation
   | MultivariateCorrelationPresentation
   | HypothesisTestAnalysisPresentation;
@@ -148,8 +150,16 @@ export type AnalysisDocument =
   | ParetoAnalysisDocument
   | ProcessScreeningAnalysisDocument
   | OcCurveAnalysisDocument
+  | PartialLeastSquaresAnalysisDocument
   | PrincipalComponentsAnalysisDocument
   | MultivariateCorrelationAnalysisDocument;
+
+export interface PartialLeastSquaresAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "partialLeastSquares";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: PartialLeastSquaresDefinition; presentation: PartialLeastSquaresPresentation;
+  createdAt: string; updatedAt: string;
+}
 
 export interface PrincipalComponentsAnalysisDocument {
   schemaVersion: 1; documentType: "analysis"; analysisKind: "principalComponents";

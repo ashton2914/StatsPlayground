@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  partialLeastSquares: {
+    identity: { analysisKind: "partialLeastSquares", definitionKind: "partialLeastSquares" },
+    schema: { document: 1, presentation: 1, layout: "partial-least-squares-v1" },
+    locale: { title: "multivariate.pls.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   principalComponents: {
     identity: { analysisKind: "principalComponents", definitionKind: "principalComponents" },
     schema: { document: 1, presentation: 1, layout: "principal-components-v1" },

@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "partialLeastSquares",
+      "documentSchemaVersion": 1,
+      "definitionKind": "partialLeastSquares",
+      "presentation": { "schemaVersion": 1, "layout": "partial-least-squares-v1" }
+    },
+    {
       "analysisKind": "principalComponents",
       "documentSchemaVersion": 1,
       "definitionKind": "principalComponents",

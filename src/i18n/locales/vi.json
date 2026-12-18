@@ -1,5 +1,19 @@
 {
   "multivariate": {
+    "pls": {
+      "title":"Hồi quy bình phương tối thiểu từng phần", "predictors":"Biến dự báo (X)", "responses":"Biến đáp ứng (Y)", "scaleX":"Chuẩn hóa X", "scaleY":"Chuẩn hóa Y",
+      "validation":"Kiểm định chéo", "none":"Không", "kFold":"K phần", "leaveOneOut":"Loại từng hàng", "folds":"Số phần", "seed":"Hạt giống",
+      "fixed":"Số cố định", "crossValidated":"Sai số CV nhỏ nhất", "count":"Số thành phần", "max":"Số thành phần tối đa",
+      "invalid":"Chọn biến X và Y liên tục, không trùng nhau. Số thành phần từ 1 đến số biến dự báo. Chọn tự động cần kiểm định chéo.",
+      "summary":"NIPALS: {{selected}} thành phần. Huấn luyện: {{n}} hàng; chỉ dự báo: {{predicted}}; loại: {{excluded}}.",
+      "off":"Không kiểm định chéo. Độ khớp huấn luyện không đo khả năng tổng quát hóa.", "tuning":"Chọn số thành phần nhỏ nhất đạt sai số CV tối thiểu. Đây là kết quả tinh chỉnh, không phải ước lượng độc lập.",
+      "heldOut":"Dự báo ngoài phần huấn luyện", "standardized":"MSE tính theo độ lệch chuẩn đáp ứng của phần huấn luyện. RMSECV dùng đơn vị gốc.", "original":"MSE dùng đơn vị gốc. Đáp ứng có thang đo lớn có thể chi phối.",
+      "metrics":"Chỉ số huấn luyện và kiểm định", "curve":"MSE kiểm định theo số thành phần", "coefficients":"Hệ số theo đơn vị gốc", "intercept":"Hệ số chặn", "preprocess":"Trừ trung bình và chuẩn hóa",
+      "explained":"Phương sai giải thích từng thành phần", "weights":"Trọng số X và VIP", "vip":"Tầm quan trọng của biến", "loadings":"Tải X và Y", "loadingPlot":"Tải X theo thành phần",
+      "scores":"Điểm X", "scorePlot":"Điểm X theo hàng", "fitPlot":"Huấn luyện: khớp so với quan sát", "residualPlot":"Phần dư theo giá trị khớp", "sequence":"Chuỗi phần dư",
+      "fit":"Độ khớp huấn luyện", "observed":"Quan sát", "fitted":"Giá trị khớp", "residual":"Phần dư", "prediction":"Chỉ dự báo",
+      "notes":"NIPALS khử từng thành phần bằng hồi quy. Trung bình và độ lệch chuẩn mẫu tùy chọn chỉ lấy từ phần huấn luyện. VIP² là số biến dự báo nhân với trung bình bình phương trọng số đơn vị, theo tổng bình phương Y được giải thích. Loại hàng thiếu X; chỉ dự báo nếu X đầy đủ nhưng thiếu Y."
+    },
     "pca": {
       "title": "Phân tích thành phần chính", "basis": "Cơ sở", "correlation": "Tương quan (chuẩn hóa)", "covariance": "Hiệp phương sai (đơn vị gốc)",
       "retention": "Quy tắc giữ lại", "count": "Số thành phần", "target": "Mục tiêu phương sai tích lũy (%)",

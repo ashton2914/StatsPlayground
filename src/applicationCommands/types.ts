@@ -246,6 +246,7 @@ export interface HypothesisTestAnalysisCreateDraft {
 }
 
 export type AnalysisCreateInputByKind = {
+  partialLeastSquares: { analysisKind: "partialLeastSquares"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/partialLeastSquares").PartialLeastSquaresDefinition; presentation?: import("@/types/partialLeastSquares").PartialLeastSquaresPresentation } };
   principalComponents: { analysisKind: "principalComponents"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/principalComponents").PrincipalComponentsDefinition; presentation?: import("@/types/principalComponents").PrincipalComponentsPresentation } };
   multivariateCorrelation: { analysisKind: "multivariateCorrelation"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
   ocCurve: { analysisKind: "ocCurve"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
@@ -304,6 +305,7 @@ export interface HypothesisTestAnalysisUpdateDraft {
 
 export type AnalysisUpdateInputByKind = {
   ocCurve: { analysisId: string; analysisKind: "ocCurve"; expectedConfigRevision: number; draft: { definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
+  partialLeastSquares: { analysisId: string; analysisKind: "partialLeastSquares"; expectedConfigRevision: number; draft: { definition: import("@/types/partialLeastSquares").PartialLeastSquaresDefinition; presentation?: import("@/types/partialLeastSquares").PartialLeastSquaresPresentation } };
   principalComponents: { analysisId: string; analysisKind: "principalComponents"; expectedConfigRevision: number; draft: { definition: import("@/types/principalComponents").PrincipalComponentsDefinition; presentation?: import("@/types/principalComponents").PrincipalComponentsPresentation } };
   multivariateCorrelation: { analysisId: string; analysisKind: "multivariateCorrelation"; expectedConfigRevision: number; draft: { definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
   processScreening: { analysisId: string; analysisKind: "processScreening"; expectedConfigRevision: number; draft: { definition: import("@/types/processScreening").ProcessScreeningDefinition; presentation?: import("@/types/processScreening").ProcessScreeningPresentation } };

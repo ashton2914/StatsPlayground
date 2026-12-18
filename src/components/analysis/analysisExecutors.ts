@@ -25,6 +25,7 @@ import type { MsaEmpShiftIdentity, MsaEmpShiftRequest, MsaEmpShiftResponse } fro
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 import type { OcCurveRequest, OcCurveResponse } from "@/types/ocCurve";
+import { isPartialLeastSquaresResponse, type PartialLeastSquaresRequest, type PartialLeastSquaresResponse } from "@/types/partialLeastSquares";
 import { isPrincipalComponentsResponse, type PrincipalComponentsRequest, type PrincipalComponentsResponse } from "@/types/principalComponents";
 import { isMultivariateCorrelationResponse, type MultivariateCorrelationRequest, type MultivariateCorrelationResponse } from "@/types/multivariateCorrelation";
 import { isOcCurveResponse } from "@/types/ocCurve";
@@ -52,6 +53,7 @@ function normalizeFitYByXReportError(error: unknown): string {
 }
 
 export interface AnalysisExecutionDependencies {
+  runPartialLeastSquares?: (request: PartialLeastSquaresRequest) => Promise<PartialLeastSquaresResponse>;
   runPrincipalComponents?: (request: PrincipalComponentsRequest) => Promise<PrincipalComponentsResponse>;
   runMultivariateCorrelation?: (request: MultivariateCorrelationRequest) => Promise<MultivariateCorrelationResponse>;
   runOcCurve?: (request: OcCurveRequest) => Promise<OcCurveResponse>;
@@ -69,6 +71,7 @@ export interface AnalysisExecutionDependencies {
 }
 
 export type AnalysisExecutionRequestByKind = {
+  partialLeastSquares: PartialLeastSquaresRequest;
   principalComponents: PrincipalComponentsRequest;
   multivariateCorrelation: MultivariateCorrelationRequest;
   ocCurve: OcCurveRequest;
@@ -83,6 +86,7 @@ export type AnalysisExecutionRequestByKind = {
 };
 
 export type AnalysisExecutionResponseByKind = {
+  partialLeastSquares: PartialLeastSquaresResponse;
   principalComponents: PrincipalComponentsResponse;
   multivariateCorrelation: MultivariateCorrelationResponse;
   ocCurve: OcCurveResponse;
@@ -353,6 +357,38 @@ const hypothesisTestExecutor = {
 } satisfies AnalysisExecutor<"hypothesisTest">;
 
 export const analysisExecutors = {
+  partialLeastSquares: {
+    createRequest: (document, generation) => ({
+      analysisKind: "partialLeastSquares", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runPartialLeastSquares) return {
+        getDatasetGeneration: overrides.getDatasetGeneration, runPartialLeastSquares: overrides.runPartialLeastSquares,
+      };
+      const [{ dataService }, { partialLeastSquaresService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/partialLeastSquaresService"),
+      ]);
+      return { getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runPartialLeastSquares: overrides?.runPartialLeastSquares ?? partialLeastSquaresService.run };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runPartialLeastSquares) throw new Error("PartialLeastSquares compute dependency is unavailable.");
+      return dependencies.runPartialLeastSquares(request);
+    },
+    responseMatches: isPartialLeastSquaresResponse,
+    responseIdentityError: "PartialLeastSquares response identity or result did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   principalComponents: {
     createRequest: (document, generation) => ({
       analysisKind: "principalComponents", analysisId: document.id, datasetId: document.source.datasetId,
@@ -627,6 +663,10 @@ export function hypothesisTestAnalysisDefinitionFingerprint(
 }
 
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["partialLeastSquares"],
+  generation: number,
+): AnalysisExecutionRequestByKind["partialLeastSquares"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["principalComponents"],
   generation: number,
 ): AnalysisExecutionRequestByKind["principalComponents"];
@@ -678,6 +718,7 @@ export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind[AnalysisKind],
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
+  if (document.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.createRequest(document, generation);
   if (document.analysisKind === "principalComponents") return analysisExecutors.principalComponents.createRequest(document, generation);
   if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.createRequest(document, generation);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.createRequest(document, generation);

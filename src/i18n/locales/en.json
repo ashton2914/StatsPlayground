@@ -1,5 +1,19 @@
 {
   "multivariate": {
+    "pls": {
+      "title":"Partial Least Squares", "predictors":"Predictors (X)", "responses":"Responses (Y)", "scaleX":"Scale X", "scaleY":"Scale Y",
+      "validation":"Validation", "none":"None", "kFold":"K-fold", "leaveOneOut":"Leave one out", "folds":"Folds", "seed":"Seed",
+      "fixed":"Fixed count", "crossValidated":"Minimum CV error", "count":"Component count", "max":"Maximum components",
+      "invalid":"Choose distinct continuous X and Y columns. Use 1 to the number of predictors for components. Automatic selection requires validation.",
+      "summary":"NIPALS: {{selected}} components. Training rows: {{n}}; prediction only: {{predicted}}; excluded: {{excluded}}.",
+      "off":"Validation is off. Training fit does not measure generalization.", "tuning":"The smallest count minimizing CV error was selected. This is tuning performance, not an independent estimate.",
+      "heldOut":"Out-of-fold prediction", "standardized":"MSE uses training-fold response SD units. RMSECV uses original units.", "original":"MSE uses original units. Larger-scale responses may dominate.",
+      "metrics":"Training and validation metrics", "curve":"Validation MSE by component count", "coefficients":"Original-unit coefficients", "intercept":"Intercept", "preprocess":"Centering and scaling",
+      "explained":"Variance explained per component", "weights":"X weights and VIP", "vip":"Variable importance", "loadings":"X and Y loadings", "loadingPlot":"X loadings by component",
+      "scores":"X scores", "scorePlot":"X scores by row", "fitPlot":"Training: fitted vs observed", "residualPlot":"Residual vs fitted", "sequence":"Residual sequence",
+      "fit":"Training fit", "observed":"Observed", "fitted":"Fitted", "residual":"Residual", "prediction":"Prediction only",
+      "notes":"NIPALS uses regression deflation. Training means and optional sample SDs are fitted within each fold. VIP² is the predictor count times the mean squared unit weight weighted by explained Y sums of squares. Rows missing X are excluded; complete X with missing Y receives predictions only."
+    },
     "pca": {
       "title": "Principal Component Analysis", "basis": "Basis", "correlation": "Correlation (standardized)", "covariance": "Covariance (original units)",
       "retention": "Retention", "count": "Components", "target": "Cumulative variance target (%)",

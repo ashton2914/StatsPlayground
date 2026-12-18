@@ -240,6 +240,7 @@ export const tableTransformOperationAdapter: WorkflowOperationAdapter<BoundTable
 
 function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
   if (analysis.analysisKind === "ocCurve") return tableRequirement([]);
+  if (analysis.analysisKind === "partialLeastSquares") return tableRequirement([...analysis.definition.predictors, ...analysis.definition.responses].map(v => v.name));
   if (analysis.analysisKind === "principalComponents") return tableRequirement(analysis.definition.variables.map((v) => v.name));
   if (analysis.analysisKind === "multivariateCorrelation") return tableRequirement(analysis.definition.variables.map((v) => v.name));
   if (analysis.analysisKind === "processScreening") {
@@ -427,6 +428,7 @@ function reportDependencyRef(dependency: ReportDependency): ProjectDocumentRef {
     || dependency.kind === "msa"
     || dependency.kind === "pareto"
     || dependency.kind === "ocCurve"
+    || dependency.kind === "partialLeastSquares"
     || dependency.kind === "principalComponents"
     || dependency.kind === "multivariateCorrelation"
   ) {
@@ -442,6 +444,7 @@ function reportDependencyPayload(dependency: ReportDependency): LineagePort["pay
     || dependency.kind === "msa"
     || dependency.kind === "pareto"
     || dependency.kind === "ocCurve"
+    || dependency.kind === "partialLeastSquares"
     || dependency.kind === "principalComponents"
     || dependency.kind === "multivariateCorrelation"
     ? "analysis"

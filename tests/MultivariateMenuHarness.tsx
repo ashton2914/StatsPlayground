@@ -9,6 +9,7 @@ export function MultivariateMenuHarness({ disabled = false }: { disabled?: boole
   const [action, setAction] = useState("");
   return <div><MenuBar><MenuDropdown label="Analyze">
     <MultivariateMenu disabled={disabled} onCorrelation={() => setAction("multivariateCorrelation")}
+      onPartialLeastSquares={() => setAction("partialLeastSquares")}
       onPrincipalComponents={() => setAction("principalComponents")} />
   </MenuDropdown></MenuBar><output>{action}</output></div>;
 }

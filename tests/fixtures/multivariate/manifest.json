@@ -1,4 +1,10 @@
 {
+  "pls.json": {
+    "source": "Synthetic X, Y; first response alone and both responses; prediction at [5,4,3]",
+    "reference": "scikit-learn 1.10.0 PLSRegression, NIPALS regression deflation, center and scale both blocks with ddof=1",
+    "command": "PLSRegression(n_components=2,scale=True,tol=1e-24,max_iter=1000).fit(X,Y)",
+    "absoluteTolerance": 1e-8
+  },
   "pca.json": {
     "source": "Synthetic five-row, three-variable matrix X",
     "reference": "NumPy 2.5.5",

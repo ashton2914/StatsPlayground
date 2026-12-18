@@ -1,5 +1,19 @@
 {
   "multivariate": {
+    "pls": {
+      "title":"偏最小二乘回归", "predictors":"预测变量 (X)", "responses":"响应变量 (Y)", "scaleX":"标准化 X", "scaleY":"标准化 Y",
+      "validation":"验证", "none":"无", "kFold":"K 折", "leaveOneOut":"留一法", "folds":"折数", "seed":"随机种子",
+      "fixed":"固定数量", "crossValidated":"交叉验证误差最小", "count":"成分数", "max":"最大成分数",
+      "invalid":"请选择不重复的连续 X 和 Y 变量。成分数应在 1 与预测变量数之间。自动选择需要验证。",
+      "summary":"NIPALS：{{selected}} 个成分。训练 {{n}} 行；仅预测 {{predicted}} 行；排除 {{excluded}} 行。",
+      "off":"未开启验证。训练拟合不能衡量泛化能力。", "tuning":"选择交叉验证误差最小的最少成分数。这是调参表现，不是独立估计。",
+      "heldOut":"折外预测", "standardized":"MSE 使用各训练折的响应标准差为单位，RMSECV 使用原始单位。", "original":"MSE 使用原始单位，量级大的响应可能占主导。",
+      "metrics":"训练与验证指标", "curve":"不同成分数的验证 MSE", "coefficients":"原始单位系数", "intercept":"截距", "preprocess":"中心化与标准化",
+      "explained":"各成分解释的方差", "weights":"X 权重与 VIP", "vip":"变量重要性", "loadings":"X 与 Y 载荷", "loadingPlot":"各成分的 X 载荷",
+      "scores":"X 得分", "scorePlot":"各行 X 得分", "fitPlot":"训练：拟合值与观测值", "residualPlot":"残差与拟合值", "sequence":"残差序列",
+      "fit":"训练拟合", "observed":"观测值", "fitted":"拟合值", "residual":"残差", "prediction":"仅预测",
+      "notes":"NIPALS 使用回归消去法。每折仅从训练数据估计均值和可选的样本标准差。VIP² 为预测变量数乘以单位权重平方的加权平均，权数为各成分解释的 Y 平方和。缺少 X 的行被排除；X 完整但 Y 缺失的行仅预测。"
+    },
     "pca": {
       "title": "主成分分析", "basis": "分析基础", "correlation": "相关矩阵（标准化）", "covariance": "协方差矩阵（原始单位）",
       "retention": "保留规则", "count": "主成分数", "target": "累计方差目标 (%)",

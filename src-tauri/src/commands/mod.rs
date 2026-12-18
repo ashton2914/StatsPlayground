@@ -23,6 +23,7 @@ pub mod msa_commands;
 pub mod control_chart_commands;
 pub mod pareto_commands;
 pub mod oc_curve_commands;
+pub mod partial_least_squares_commands;
 pub mod principal_components_commands;
 pub mod multivariate_correlation_commands;
 pub mod process_screening_commands;

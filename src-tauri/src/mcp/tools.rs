@@ -1696,6 +1696,7 @@ pub struct ControlChartAnalysisUpdateDraft {
 pub enum AnalysisCreateToolInput {
     ControlChart(ControlChartAnalysisCreateInput),
     OcCurve(OcCurveAnalysisCreateInput),
+    PartialLeastSquares(MultivariateCreateInput<crate::models::partial_least_squares::PartialLeastSquaresDefinition>),
     PrincipalComponents(MultivariateCreateInput<crate::models::principal_components::PrincipalComponentsDefinition>),
     MultivariateCorrelation(MultivariateCreateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
     ProcessScreening(ProcessScreeningAnalysisCreateInput),
@@ -1742,6 +1743,7 @@ pub struct HypothesisTestAnalysisUpdateInput {
 pub enum AnalysisUpdateToolInput {
     ControlChart(ControlChartAnalysisUpdateInput),
     OcCurve(OcCurveAnalysisUpdateInput),
+    PartialLeastSquares(MultivariateUpdateInput<crate::models::partial_least_squares::PartialLeastSquaresDefinition>),
     PrincipalComponents(MultivariateUpdateInput<crate::models::principal_components::PrincipalComponentsDefinition>),
     MultivariateCorrelation(MultivariateUpdateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
     ProcessScreening(ProcessScreeningAnalysisUpdateInput),
@@ -1806,6 +1808,7 @@ pub struct FitModelAnalysisDefinition {
 pub enum AnalysisDefinition {
     ControlChart(crate::models::control_chart::ControlChartDefinition),
     OcCurve(crate::models::oc_curve::OcCurveDefinition),
+    PartialLeastSquares(crate::models::partial_least_squares::PartialLeastSquaresDefinition),
     PrincipalComponents(crate::models::principal_components::PrincipalComponentsDefinition),
     MultivariateCorrelation(crate::models::multivariate_correlation::MultivariateCorrelationDefinition),
     ProcessScreening(crate::models::process_screening::ProcessScreeningDefinition),
@@ -1912,6 +1915,7 @@ pub struct DatasetMeta {
 pub enum AnalysisKind {
     ControlChart,
     OcCurve,
+    PartialLeastSquares,
     PrincipalComponents,
     MultivariateCorrelation,
     ProcessScreening,

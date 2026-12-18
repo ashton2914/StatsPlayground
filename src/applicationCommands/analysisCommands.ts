@@ -10,6 +10,8 @@ import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation 
 import { createProcessScreeningDocument } from "@/components/analysis/adapters/processScreeningAnalysisAdapter";
 import { createProcessScreeningDefinition, isProcessScreeningDefinition, type ProcessScreeningDefinition, type ProcessScreeningPresentation } from "@/types/processScreening";
 import { createOcCurveDocument } from "@/components/analysis/adapters/ocCurveAnalysisAdapter";
+import { createPartialLeastSquaresDocument } from "@/components/analysis/adapters/partialLeastSquaresAnalysisAdapter";
+import { createPartialLeastSquaresDefinition, isPartialLeastSquaresDefinition, type PartialLeastSquaresDefinition, type PartialLeastSquaresPresentation } from "@/types/partialLeastSquares";
 import { createPrincipalComponentsDocument } from "@/components/analysis/adapters/principalComponentsAnalysisAdapter";
 import { createPrincipalComponentsDefinition, isPrincipalComponentsDefinition, type PrincipalComponentsDefinition, type PrincipalComponentsPresentation } from "@/types/principalComponents";
 import { createMultivariateCorrelationDocument } from "@/components/analysis/adapters/multivariateCorrelationAnalysisAdapter";
@@ -181,6 +183,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "partialLeastSquares") return `${i18n.t("multivariate.pls.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "principalComponents") return `${i18n.t("multivariate.pca.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "multivariateCorrelation") return `${i18n.t("multivariate.correlation.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "ocCurve") return `${i18n.t("ocCurve.title")} ${items.filter((i) => i.analysisKind === "ocCurve").length + 1}`;
@@ -273,6 +276,14 @@ function validateOcCurveDraft(definition: OcCurveDefinition, presentation: OcCur
   }
 }
 
+function validatePartialLeastSquaresDraft(definition: PartialLeastSquaresDefinition, presentation: PartialLeastSquaresPresentation | undefined): void {
+  if (!isPartialLeastSquaresDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "partial-least-squares-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.pls.invalid"));
+  }
+}
+
 function validatePrincipalComponentsDraft(definition: PrincipalComponentsDefinition, presentation: PrincipalComponentsPresentation | undefined): void {
   if (!isPrincipalComponentsDefinition(definition) || presentation !== undefined && (!presentation
     || presentation.schemaVersion !== 1 || presentation.layout !== "principal-components-v1"
@@ -290,6 +301,7 @@ function validateMultivariateCorrelationDraft(definition: MultivariateCorrelatio
 }
 
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.fingerprint(document);
   if (document.analysisKind === "principalComponents") return analysisExecutors.principalComponents.fingerprint(document);
   if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.fingerprint(document);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(document);
@@ -671,6 +683,13 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  partialLeastSquares: {
+    async create(input, context) {
+      validatePartialLeastSquaresDraft(input.draft.definition, input.draft.presentation);
+      return createPartialLeastSquaresDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   principalComponents: {
     async create(input, context) {
       validatePrincipalComponentsDraft(input.draft.definition, input.draft.presentation);
@@ -816,6 +835,13 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  partialLeastSquares: {
+    buildNext(current, input, updatedAt) {
+      validatePartialLeastSquaresDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
   principalComponents: {
     buildNext(current, input, updatedAt) {
       validatePrincipalComponentsDraft(input.draft.definition, input.draft.presentation);
@@ -1402,6 +1428,29 @@ export const analysisCommandSchemas = (() => {
     },
     additionalProperties: false,
   });
+  const continuousFields = arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+    properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+    additionalProperties: false }), { minItems: 1, maxItems: 63 });
+  const validationSchema: AnalysisCommandJsonSchema = { type: "object", oneOf: [
+    objectSchema({ required: ["type"], properties: { type: enumSchema(["none","leaveOneOut"]) }, additionalProperties: false }),
+    objectSchema({ required: ["type","folds","seed"], properties: { type: { type: "string", const: "kFold" },
+      folds: { type: "integer", minimum: 2, maximum: 100000 }, seed: { type: "integer", minimum: 0, maximum: 4294967295 } }, additionalProperties: false }),
+  ] };
+  const plsDefinition = objectSchema({
+    required: ["kind", "algorithm", "predictors", "responses", "scaleX", "scaleY", "components", "validation"],
+    properties: {
+      kind: { type: "string", const: "partialLeastSquares" },
+      algorithm: { type: "string", const: "nipals" }, predictors: continuousFields, responses: continuousFields,
+      scaleX: {type:"boolean"}, scaleY: {type:"boolean"}, validation: validationSchema,
+      components: { type: "object", oneOf: [
+        objectSchema({ required: ["type", "count"], properties: { type: { type: "string", const: "fixed" }, count: { type: "integer", minimum: 1, maximum: 63 } }, additionalProperties: false }),
+        objectSchema({ required: ["type", "maxCount"], properties: { type: { type: "string", const: "crossValidated" }, maxCount: { type: "integer", minimum: 1, maximum: 63 } }, additionalProperties: false }),
+      ] },
+    }, additionalProperties: false,
+  });
+  const plsPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "partial-least-squares-v1" },
+  }, additionalProperties: false });
   const pcaDefinition = objectSchema({
     required: ["kind", "variables", "basis", "retention"],
     properties: {
@@ -1434,6 +1483,18 @@ export const analysisCommandSchemas = (() => {
     schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "multivariate-correlation-v1" },
   }, additionalProperties: false });
   return {
+    partialLeastSquares: {
+      analysisKind: "partialLeastSquares", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "partialLeastSquares" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: plsDefinition, presentation: plsPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "partialLeastSquares" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: plsDefinition, presentation: plsPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
     principalComponents: {
       analysisKind: "principalComponents", supportsGraphPresentation: false, supportsReportEmbedding: true,
       create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
@@ -1664,6 +1725,20 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  partialLeastSquares: {
+    analysisKind: "partialLeastSquares",
+    create: { analysisKind: "partialLeastSquares", sourceDatasetId: "dataset-1",
+      draft: { definition: createPartialLeastSquaresDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "partialLeastSquares",
+      draft: { definition: { ...createPartialLeastSquaresDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), scaleY: false } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
   principalComponents: {
     analysisKind: "principalComponents",
     create: { analysisKind: "principalComponents", sourceDatasetId: "dataset-1",

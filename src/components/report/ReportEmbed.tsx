@@ -20,6 +20,7 @@ import type {
   MsaAnalysisDocument,
   ParetoAnalysisDocument,
   OcCurveAnalysisDocument,
+  PartialLeastSquaresAnalysisDocument,
   PrincipalComponentsAnalysisDocument,
   MultivariateCorrelationAnalysisDocument,
 } from "@/types/analysis";
@@ -50,6 +51,9 @@ const MsaAnalysisReportEmbed = lazy(async () => ({
 const ParetoAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./ParetoAnalysisReportEmbed")).ParetoAnalysisReportEmbed,
 }));
+const PartialLeastSquaresAnalysisReportEmbed = lazy(async () => ({
+  default: (await import("./PartialLeastSquaresAnalysisReportEmbed")).PartialLeastSquaresAnalysisReportEmbed,
+}));
 const PrincipalComponentsAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./PrincipalComponentsAnalysisReportEmbed")).PrincipalComponentsAnalysisReportEmbed,
 }));
@@ -74,6 +78,7 @@ function renderLazyEmbed(children: ReactNode): ReactNode {
 }
 
 type ReportResolvedItemByKind = {
+  partialLeastSquares: PartialLeastSquaresAnalysisDocument;
   principalComponents: PrincipalComponentsAnalysisDocument;
   multivariateCorrelation: MultivariateCorrelationAnalysisDocument;
   ocCurve: OcCurveAnalysisDocument;
@@ -129,6 +134,7 @@ export interface ReportEmbedProps {
 }
 
 export interface ReportEmbedRuntime {
+  partialLeastSquares?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   principalComponents?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   multivariateCorrelation?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   ocCurve?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
@@ -163,6 +169,11 @@ export function resolveReportDependency(
   const analyses = snapshot?.analyses ?? useAnalysisStore.getState().items;
   const tabulates = snapshot?.tabulates ?? useTabulateStore.getState().items;
   const distributions = snapshot?.distributions ?? useDistributionStore.getState().items;
+  if (dependency.kind === "partialLeastSquares") {
+    const item = analyses.find((a): a is PartialLeastSquaresAnalysisDocument => a.id === dependency.documentId && analysisReportPolicies.partialLeastSquares.accepts(a));
+    const dataset = item ? findDataset(item.source.datasetId, datasets) : undefined;
+    return item && dataset ? { status: "resolved", source: { kind: "partialLeastSquares", name: item.name, item, dataset } } : { status: "missing", dependency };
+  }
   if (dependency.kind === "principalComponents") {
     const item = analyses.find((a): a is PrincipalComponentsAnalysisDocument => a.id === dependency.documentId && analysisReportPolicies.principalComponents.accepts(a));
     const dataset = item ? findDataset(item.source.datasetId, datasets) : undefined;
@@ -328,6 +339,7 @@ function useReportDependencyResolution(dependency: ReportDependency): ReportDepe
 
 function kindLabel(kind: ReportDependency["kind"], t: (key: string, values?: Record<string, string>) => string): string {
   if (kind === "ocCurve") return t("ocCurve.title");
+  if (kind === "partialLeastSquares") return t("multivariate.pls.title");
   if (kind === "principalComponents") return t("multivariate.pca.title");
   if (kind === "multivariateCorrelation") return t("multivariate.correlation.title");
   if (kind === "pareto") return t("pareto.title");
@@ -386,6 +398,7 @@ class ReportEmbedBoundary extends Component<{
 
 function renderResolvedEmbed(source: ReportResolvedSource, runtime: ReportEmbedRuntime | undefined): ReactNode {
   if (source.kind === "ocCurve") return renderLazyEmbed(<OcCurveAnalysisReportEmbed source={source} runtime={runtime?.ocCurve} />);
+  if (source.kind === "partialLeastSquares") return renderLazyEmbed(<PartialLeastSquaresAnalysisReportEmbed source={source} runtime={runtime?.partialLeastSquares} />);
   if (source.kind === "principalComponents") return renderLazyEmbed(<PrincipalComponentsAnalysisReportEmbed source={source} runtime={runtime?.principalComponents} />);
   if (source.kind === "multivariateCorrelation") return renderLazyEmbed(<MultivariateCorrelationAnalysisReportEmbed source={source} runtime={runtime?.multivariateCorrelation} />);
   if (source.kind === "pareto") return renderLazyEmbed(<ParetoAnalysisReportEmbed source={source} runtime={runtime?.pareto} />);

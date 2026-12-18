@@ -4061,7 +4061,7 @@ fn parse_report_embed_line(line: &str) -> Option<ProjectDocumentRef> {
         "table" => ProjectDocumentKind::Table,
         "graph" => ProjectDocumentKind::Graph,
         "fitYByX" => ProjectDocumentKind::Analysis,
-        "hypothesisTest" | "msa" | "pareto" | "ocCurve" | "multivariateCorrelation" | "principalComponents" => ProjectDocumentKind::Analysis,
+        "hypothesisTest" | "msa" | "pareto" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "principalComponents" => ProjectDocumentKind::Analysis,
         "tabulate" => ProjectDocumentKind::Tabulate,
         "distribution" => ProjectDocumentKind::Distribution,
         _ => return None,
@@ -5698,6 +5698,15 @@ pub(crate) fn is_supported_analysis_kind(kind: &str) -> bool {
 
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
     AnalysisValidatorContract {
+        analysis_kind: "partialLeastSquares",
+        document_schema_version: 1,
+        definition_kind: "partialLeastSquares",
+        presentation_schema_version: 1,
+        presentation_layout: "partial-least-squares-v1",
+        validate_definition: validate_partial_least_squares_definition,
+        validate_presentation: validate_multivariate_presentation,
+    },
+    AnalysisValidatorContract {
         analysis_kind: "principalComponents",
         document_schema_version: 1,
         definition_kind: "principalComponents",
@@ -6105,6 +6114,13 @@ fn validate_process_screening_presentation(presentation: &Map<String, Value>, co
         return Err(AppError::FileIO(format!("{context} unsupported Process Screening presentation field")));
     }
     Ok(())
+}
+
+fn validate_partial_least_squares_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid pls definition: {e}")))?;
+    crate::services::partial_least_squares_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid pls definition: {e}")))
 }
 
 fn validate_principal_components_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
@@ -10820,6 +10836,42 @@ mod tests {
         let reopened = read_project_file(path.to_str().unwrap()).unwrap();
         std::fs::remove_file(path).unwrap();
         assert_eq!(reopened.analyses, vec![analysis]);
+    }
+
+    #[test]
+    fn partial_least_squares_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"partialLeastSquares","id":"corr","name":"Association",
+            "configRevision":2,"source":{"datasetId":"measurements"},
+            "definition":{"kind":"partialLeastSquares","algorithm":"nipals",
+                "predictors":[{"name":"A","columnId":"a","type":"continuous"}],
+                "responses":[{"name":"B","columnId":"b","type":"continuous"}],
+                "scaleX":true,"scaleY":true,"components":{"type":"fixed","count":1},"validation":{"type":"none"}},
+            "presentation":{"schemaVersion":1,"layout":"partial-least-squares-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "pls").unwrap();
+        for (key, value) in [("algorithm", json!("invalid")), ("result", json!({})), ("components", json!({"type":"fixed","count":3}))] {
+            let mut invalid = analysis.clone();
+            invalid["definition"][key] = value;
+            assert!(validate_analysis_value(&invalid, "invalid").is_err());
+        }
+        let line = "{{sp-embed kind=\"partialLeastSquares\" id=\"corr\"}}";
+        assert_eq!(parse_report_embed_line(line).unwrap().kind, ProjectDocumentKind::Analysis);
+        let report = report_doc("report-corr", "Association", line);
+        let bundle = super::build_bundle_with_workflows(
+            "PartialLeastSquares".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("corr-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
     }
 
     #[test]
