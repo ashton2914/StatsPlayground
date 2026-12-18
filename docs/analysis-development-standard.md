@@ -45,6 +45,6 @@ The Rust archive validator must select an explicit validator by both `analysisKi
 - `cargo test --manifest-path src-tauri/Cargo.toml analysis_kind_manifest_matches_validator_contracts`
 - `npm run build`
 
-The method suite must exercise each registered kind through meaningful existing tests. Distribution is currently the complete method suite; adding a future kind requires adding its focused tests to `test:analysis:kinds`.
+The method suite must exercise each registered kind through meaningful tests. Add focused contracts to `test:analysis:kinds` and component cases to `test:analysis:ui`. For the [five multivariate kinds](analysis-methods/multivariate-overview.md), `npm run test:multivariate` runs the focused contracts and UI cases together.
 
 Passing automated gates is not a substitute for visual acceptance of a new or migrated Analysis kind. Compare the running desktop surface with the reference kinds before declaring the migration complete.
