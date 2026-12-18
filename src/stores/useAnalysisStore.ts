@@ -56,6 +56,11 @@ function applyAnalysisPatch(analysis: AnalysisDocument, patch: AnalysisDocumentP
       ...(patch.definition?.kind === "discriminant" ? { definition: patch.definition } : {}),
       ...(patch.presentation?.layout === "discriminant-v1" ? { presentation: patch.presentation } : {}) };
   }
+  if (analysis.analysisKind === "factorAnalysis") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "factorAnalysis" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "factor-analysis-v1" ? { presentation: patch.presentation } : {}) };
+  }
   if (analysis.analysisKind === "principalComponents") {
     return { ...analysis, ...shared,
       ...(patch.definition?.kind === "principalComponents" ? { definition: patch.definition } : {}),

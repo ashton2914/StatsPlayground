@@ -14,6 +14,8 @@ import { createPartialLeastSquaresDocument } from "@/components/analysis/adapter
 import { createPartialLeastSquaresDefinition, isPartialLeastSquaresDefinition, type PartialLeastSquaresDefinition, type PartialLeastSquaresPresentation } from "@/types/partialLeastSquares";
 import { createDiscriminantDocument } from "@/components/analysis/adapters/discriminantAnalysisAdapter";
 import { createDiscriminantDefinition, isDiscriminantDefinition, type DiscriminantDefinition, type DiscriminantPresentation } from "@/types/discriminant";
+import { createFactorAnalysisDocument } from "@/components/analysis/adapters/factorAnalysisAdapter";
+import { createFactorAnalysisDefinition, isFactorAnalysisDefinition, type FactorAnalysisDefinition, type FactorAnalysisPresentation } from "@/types/factorAnalysis";
 import { createPrincipalComponentsDocument } from "@/components/analysis/adapters/principalComponentsAnalysisAdapter";
 import { createPrincipalComponentsDefinition, isPrincipalComponentsDefinition, type PrincipalComponentsDefinition, type PrincipalComponentsPresentation } from "@/types/principalComponents";
 import { createMultivariateCorrelationDocument } from "@/components/analysis/adapters/multivariateCorrelationAnalysisAdapter";
@@ -187,6 +189,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
   if (kind === "partialLeastSquares") return `${i18n.t("multivariate.pls.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "discriminant") return `${i18n.t("multivariate.discriminant.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
+  if (kind === "factorAnalysis") return `${i18n.t("multivariate.factor.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "principalComponents") return `${i18n.t("multivariate.pca.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "multivariateCorrelation") return `${i18n.t("multivariate.correlation.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "ocCurve") return `${i18n.t("ocCurve.title")} ${items.filter((i) => i.analysisKind === "ocCurve").length + 1}`;
@@ -295,6 +298,14 @@ function validateDiscriminantDraft(definition: DiscriminantDefinition, presentat
   }
 }
 
+function validateFactorAnalysisDraft(definition: FactorAnalysisDefinition, presentation: FactorAnalysisPresentation | undefined): void {
+  if (!isFactorAnalysisDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "factor-analysis-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.factor.invalid"));
+  }
+}
+
 function validatePrincipalComponentsDraft(definition: PrincipalComponentsDefinition, presentation: PrincipalComponentsPresentation | undefined): void {
   if (!isPrincipalComponentsDefinition(definition) || presentation !== undefined && (!presentation
     || presentation.schemaVersion !== 1 || presentation.layout !== "principal-components-v1"
@@ -314,6 +325,7 @@ function validateMultivariateCorrelationDraft(definition: MultivariateCorrelatio
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
   if (document.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.fingerprint(document);
   if (document.analysisKind === "discriminant") return analysisExecutors.discriminant.fingerprint(document);
+  if (document.analysisKind === "factorAnalysis") return analysisExecutors.factorAnalysis.fingerprint(document);
   if (document.analysisKind === "principalComponents") return analysisExecutors.principalComponents.fingerprint(document);
   if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.fingerprint(document);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(document);
@@ -709,6 +721,13 @@ export const analysisCreateAdapters = {
         { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
     },
   },
+  factorAnalysis: {
+    async create(input, context) {
+      validateFactorAnalysisDraft(input.draft.definition, input.draft.presentation);
+      return createFactorAnalysisDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   principalComponents: {
     async create(input, context) {
       validatePrincipalComponentsDraft(input.draft.definition, input.draft.presentation);
@@ -864,6 +883,13 @@ export const analysisUpdateValidators = {
   discriminant: {
     buildNext(current, input, updatedAt) {
       validateDiscriminantDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  factorAnalysis: {
+    buildNext(current, input, updatedAt) {
+      validateFactorAnalysisDraft(input.draft.definition, input.draft.presentation);
       const next = { ...current, definition: clone(input.draft.definition), updatedAt };
       return { ...next, configRevision: createNextConfigRevision(current, next) };
     },
@@ -1493,6 +1519,21 @@ export const analysisCommandSchemas = (() => {
   const discriminantPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
     schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "discriminant-v1" },
   }, additionalProperties: false });
+  const factorDefinition = objectSchema({
+    required: ["kind", "variables", "extraction", "factorCount", "rotation"],
+    properties: {
+      kind: { type: "string", const: "factorAnalysis" },
+      variables: arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+        properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+        additionalProperties: false }), { minItems: 3, maxItems: 64 }),
+      extraction: enumSchema(["maximumLikelihood", "principalAxis"]),
+      rotation: enumSchema(["none", "varimax"]),
+      factorCount: { type: "integer", minimum: 1, maximum: 53 },
+    }, additionalProperties: false,
+  });
+  const factorPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "factor-analysis-v1" },
+  }, additionalProperties: false });
   const pcaDefinition = objectSchema({
     required: ["kind", "variables", "basis", "retention"],
     properties: {
@@ -1546,6 +1587,18 @@ export const analysisCommandSchemas = (() => {
       update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
         analysisId: stringSchema(), analysisKind: { type: "string", const: "discriminant" }, expectedConfigRevision: numberSchema(),
         draft: objectSchema({ required: ["definition"], properties: { definition: discriminantDefinition, presentation: discriminantPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    factorAnalysis: {
+      analysisKind: "factorAnalysis", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "factorAnalysis" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: factorDefinition, presentation: factorPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "factorAnalysis" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: factorDefinition, presentation: factorPresentation }, additionalProperties: false }),
       }, additionalProperties: false }),
       run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
     },
@@ -1805,6 +1858,22 @@ export const analysisCommandFixtures = {
         { columnId: "column-dim1", name: "DIM1", type: "continuous" },
         { columnId: "column-dim2", name: "DIM2", type: "nominal" },
       ]), method: "qda" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  factorAnalysis: {
+    analysisKind: "factorAnalysis",
+    create: { analysisKind: "factorAnalysis", sourceDatasetId: "dataset-1",
+      draft: { definition: createFactorAnalysisDefinition([
+        { columnId: "column-dim3", name: "DIM3", type: "continuous" },
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "factorAnalysis",
+      draft: { definition: { ...createFactorAnalysisDefinition([
+        { columnId: "column-dim3", name: "DIM3", type: "continuous" },
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), extraction: "principalAxis" } } }),
     run: (analysisId) => ({ analysisId }),
   },
   principalComponents: {

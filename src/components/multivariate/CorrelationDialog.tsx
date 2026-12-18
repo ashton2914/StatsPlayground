@@ -12,6 +12,7 @@ import "./multivariate.css";
 
 type Editor<D> = { sourceDatasetId: string; definition: D };
 export interface NumericDialogProps<D> {
+  initialColumnCount?: number;
   dataset: DatasetMeta; defaultName: string; initialValue?: Editor<D>;
   onCancel: () => void; onSubmit: (name: string, value: Editor<D>) => Promise<void>;
 }
@@ -31,7 +32,7 @@ export function NumericDialog<D extends { variables: MultivariateField[] }>(prop
 }
 
 export function RoleDialog<D>({
-  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected, categorical = false,
+  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected, categorical = false, initialColumnCount = 2,
 }: NumericDialogProps<D> & {
   create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
   selected: (definition: D) => MultivariateField[];
@@ -57,7 +58,7 @@ export function RoleDialog<D>({
           ? [{ columnId: column.columnId, name: column.name, type: "continuous" }] : [];
       });
       setFields(available);
-      if (!initialValue) setDefinition(current => selected(current).length ? current : create(categorical ? available : available.slice(0,2)));
+      if (!initialValue) setDefinition(current => selected(current).length ? current : create(categorical ? available : available.slice(0,initialColumnCount)));
       setLoading(false);
     }).catch((e: unknown) => { if (active) { setError(String(e)); setLoading(false); } });
     return () => { active = false; };

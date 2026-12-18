@@ -31,6 +31,8 @@
     "./PartialLeastSquaresHarness.tsx",
     "./discriminant.test.ts",
     "./DiscriminantHarness.tsx",
+    "./factorAnalysis.test.ts",
+    "./FactorAnalysisHarness.tsx",
     "./principalComponents.test.ts",
     "./PrincipalComponentsHarness.tsx",
     "./multivariateCorrelation.test.ts",

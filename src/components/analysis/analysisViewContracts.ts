@@ -9,6 +9,7 @@ export const analysisViewContracts = {
   ocCurve: { presentationSchemaVersion: 1, presentationLayout: "oc-curve-v1" },
   partialLeastSquares: { presentationSchemaVersion: 1, presentationLayout: "partial-least-squares-v1" },
   discriminant: { presentationSchemaVersion: 1, presentationLayout: "discriminant-v1" },
+  factorAnalysis: { presentationSchemaVersion: 1, presentationLayout: "factor-analysis-v1" },
   principalComponents: { presentationSchemaVersion: 1, presentationLayout: "principal-components-v1" },
   multivariateCorrelation: { presentationSchemaVersion: 1, presentationLayout: "multivariate-correlation-v1" },
   processScreening: { presentationSchemaVersion: 1, presentationLayout: "process-screening-v1" },

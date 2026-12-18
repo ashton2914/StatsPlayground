@@ -170,6 +170,7 @@ pub fn run() {
             commands::oc_curve_commands::run_oc_curve,
             commands::partial_least_squares_commands::run_partial_least_squares,
             commands::discriminant_commands::run_discriminant,
+            commands::factor_analysis_commands::run_factor_analysis,
             commands::principal_components_commands::run_principal_components,
             commands::multivariate_correlation_commands::run_multivariate_correlation,
             commands::process_screening_commands::run_process_screening,

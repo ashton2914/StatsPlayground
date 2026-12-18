@@ -6,6 +6,7 @@ import type { ProcessScreeningDefinition, ProcessScreeningPresentation } from ".
 import type { OcCurveDefinition, OcCurvePresentation } from "./ocCurve";
 import type { PartialLeastSquaresDefinition, PartialLeastSquaresPresentation } from "./partialLeastSquares";
 import type { DiscriminantDefinition, DiscriminantPresentation } from "./discriminant";
+import type { FactorAnalysisDefinition, FactorAnalysisPresentation } from "./factorAnalysis";
 import type { PrincipalComponentsDefinition, PrincipalComponentsPresentation } from "./principalComponents";
 import type { MultivariateCorrelationDefinition, MultivariateCorrelationPresentation } from "./multivariateCorrelation";
 
@@ -23,7 +24,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "discriminant" | "principalComponents";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "discriminant" | "factorAnalysis" | "principalComponents";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -53,6 +54,7 @@ export type AnalysisPresentation =
   | OcCurvePresentation
   | PartialLeastSquaresPresentation
   | DiscriminantPresentation
+  | FactorAnalysisPresentation
   | PrincipalComponentsPresentation
   | MultivariateCorrelationPresentation
   | HypothesisTestAnalysisPresentation;
@@ -154,6 +156,7 @@ export type AnalysisDocument =
   | OcCurveAnalysisDocument
   | PartialLeastSquaresAnalysisDocument
   | DiscriminantAnalysisDocument
+  | FactorAnalysisDocument
   | PrincipalComponentsAnalysisDocument
   | MultivariateCorrelationAnalysisDocument;
 
@@ -168,6 +171,13 @@ export interface DiscriminantAnalysisDocument {
   schemaVersion: 1; documentType: "analysis"; analysisKind: "discriminant";
   id: string; name: string; configRevision: number; source: { datasetId: string };
   definition: DiscriminantDefinition; presentation: DiscriminantPresentation;
+  createdAt: string; updatedAt: string;
+}
+
+export interface FactorAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "factorAnalysis";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: FactorAnalysisDefinition; presentation: FactorAnalysisPresentation;
   createdAt: string; updatedAt: string;
 }
 

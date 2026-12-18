@@ -18,6 +18,7 @@ export function createMsaChartPresentationPatch(
 export type AnalysisGraphRoleByKind = {
   partialLeastSquares: never;
   discriminant: never;
+  factorAnalysis: never;
   principalComponents: never;
   multivariateCorrelation: never;
   ocCurve: never;
@@ -48,6 +49,7 @@ interface AnalysisGraphPolicy<Kind extends AnalysisKind> {
 export const analysisGraphPolicies = {
   partialLeastSquares: null,
   discriminant: null,
+  factorAnalysis: null,
   principalComponents: null,
   multivariateCorrelation: null,
   ocCurve: null,

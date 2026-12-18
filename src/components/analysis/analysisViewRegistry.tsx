@@ -19,6 +19,7 @@ import { ProcessScreeningAnalysisResults } from "./renderers/ProcessScreeningAna
 import { OcCurveAnalysisResults } from "./renderers/OcCurveAnalysisResults";
 import { PartialLeastSquaresAnalysisResults } from "./renderers/PartialLeastSquaresAnalysisResults";
 import { DiscriminantAnalysisResults } from "./renderers/DiscriminantAnalysisResults";
+import { FactorAnalysisResults } from "./renderers/FactorAnalysisResults";
 import { PrincipalComponentsAnalysisResults } from "./renderers/PrincipalComponentsAnalysisResults";
 import { MultivariateCorrelationAnalysisResults } from "./renderers/MultivariateCorrelationAnalysisResults";
 import type { UseAnalysisExecutionRuntime } from "./useAnalysisExecution";
@@ -44,6 +45,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
 export const analysisViewRegistry = {
   partialLeastSquares: PartialLeastSquaresAnalysisResults,
   discriminant: DiscriminantAnalysisResults,
+  factorAnalysis: FactorAnalysisResults,
   principalComponents: PrincipalComponentsAnalysisResults,
   multivariateCorrelation: MultivariateCorrelationAnalysisResults,
   ocCurve: OcCurveAnalysisResults,

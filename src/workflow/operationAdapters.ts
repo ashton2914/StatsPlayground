@@ -242,6 +242,7 @@ function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
   if (analysis.analysisKind === "ocCurve") return tableRequirement([]);
   if (analysis.analysisKind === "partialLeastSquares") return tableRequirement([...analysis.definition.predictors, ...analysis.definition.responses].map(v => v.name));
   if (analysis.analysisKind === "discriminant") return tableRequirement([...analysis.definition.predictors, analysis.definition.group].map(v => v.name));
+  if (analysis.analysisKind === "factorAnalysis") return tableRequirement(analysis.definition.variables.map((v) => v.name));
   if (analysis.analysisKind === "principalComponents") return tableRequirement(analysis.definition.variables.map((v) => v.name));
   if (analysis.analysisKind === "multivariateCorrelation") return tableRequirement(analysis.definition.variables.map((v) => v.name));
   if (analysis.analysisKind === "processScreening") {
@@ -431,6 +432,7 @@ function reportDependencyRef(dependency: ReportDependency): ProjectDocumentRef {
     || dependency.kind === "ocCurve"
     || dependency.kind === "partialLeastSquares"
     || dependency.kind === "discriminant"
+    || dependency.kind === "factorAnalysis"
     || dependency.kind === "principalComponents"
     || dependency.kind === "multivariateCorrelation"
   ) {
@@ -448,6 +450,7 @@ function reportDependencyPayload(dependency: ReportDependency): LineagePort["pay
     || dependency.kind === "ocCurve"
     || dependency.kind === "partialLeastSquares"
     || dependency.kind === "discriminant"
+    || dependency.kind === "factorAnalysis"
     || dependency.kind === "principalComponents"
     || dependency.kind === "multivariateCorrelation"
     ? "analysis"

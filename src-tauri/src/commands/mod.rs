@@ -25,6 +25,7 @@ pub mod pareto_commands;
 pub mod oc_curve_commands;
 pub mod partial_least_squares_commands;
 pub mod discriminant_commands;
+pub mod factor_analysis_commands;
 pub mod principal_components_commands;
 pub mod multivariate_correlation_commands;
 pub mod process_screening_commands;

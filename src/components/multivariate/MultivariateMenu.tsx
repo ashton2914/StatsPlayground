@@ -2,7 +2,8 @@ import { useTranslation } from "react-i18next";
 
 import { MenuSubmenu } from "@/components/ui/MenuBar";
 
-export function MultivariateMenu({ disabled, onCorrelation, onPrincipalComponents, onPartialLeastSquares, onDiscriminant }: {
+export function MultivariateMenu({ disabled, onCorrelation, onPrincipalComponents, onPartialLeastSquares, onDiscriminant, onFactorAnalysis }: {
+  onFactorAnalysis: () => void;
   onDiscriminant: () => void;
   onPartialLeastSquares: () => void;
   disabled: boolean; onCorrelation: () => void; onPrincipalComponents: () => void;
@@ -20,6 +21,9 @@ export function MultivariateMenu({ disabled, onCorrelation, onPrincipalComponent
     </button>
     <button type="button" className="menu-item" role="menuitem" disabled={disabled} onClick={onDiscriminant}>
       {t("multivariate.discriminant.title")}
+    </button>
+    <button type="button" className="menu-item" role="menuitem" disabled={disabled} onClick={onFactorAnalysis}>
+      {t("multivariate.factor.title")}
     </button>
   </MenuSubmenu>;
 }

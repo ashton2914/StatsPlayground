@@ -22,6 +22,7 @@ import type {
   OcCurveAnalysisDocument,
   PartialLeastSquaresAnalysisDocument,
   DiscriminantAnalysisDocument,
+  FactorAnalysisDocument,
   PrincipalComponentsAnalysisDocument,
   MultivariateCorrelationAnalysisDocument,
 } from "@/types/analysis";
@@ -58,6 +59,9 @@ const PartialLeastSquaresAnalysisReportEmbed = lazy(async () => ({
 const DiscriminantAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./DiscriminantAnalysisReportEmbed")).DiscriminantAnalysisReportEmbed,
 }));
+const FactorAnalysisReportEmbed = lazy(async () => ({
+  default: (await import("./FactorAnalysisReportEmbed")).FactorAnalysisReportEmbed,
+}));
 const PrincipalComponentsAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./PrincipalComponentsAnalysisReportEmbed")).PrincipalComponentsAnalysisReportEmbed,
 }));
@@ -84,6 +88,7 @@ function renderLazyEmbed(children: ReactNode): ReactNode {
 type ReportResolvedItemByKind = {
   partialLeastSquares: PartialLeastSquaresAnalysisDocument;
   discriminant: DiscriminantAnalysisDocument;
+  factorAnalysis: FactorAnalysisDocument;
   principalComponents: PrincipalComponentsAnalysisDocument;
   multivariateCorrelation: MultivariateCorrelationAnalysisDocument;
   ocCurve: OcCurveAnalysisDocument;
@@ -141,6 +146,7 @@ export interface ReportEmbedProps {
 export interface ReportEmbedRuntime {
   partialLeastSquares?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   discriminant?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
+  factorAnalysis?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   principalComponents?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   multivariateCorrelation?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   ocCurve?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
@@ -184,6 +190,11 @@ export function resolveReportDependency(
     const item = analyses.find((a): a is DiscriminantAnalysisDocument => a.id === dependency.documentId && analysisReportPolicies.discriminant.accepts(a));
     const dataset = item ? findDataset(item.source.datasetId, datasets) : undefined;
     return item && dataset ? { status: "resolved", source: { kind: "discriminant", name: item.name, item, dataset } } : { status: "missing", dependency };
+  }
+  if (dependency.kind === "factorAnalysis") {
+    const item = analyses.find((a): a is FactorAnalysisDocument => a.id === dependency.documentId && analysisReportPolicies.factorAnalysis.accepts(a));
+    const dataset = item ? findDataset(item.source.datasetId, datasets) : undefined;
+    return item && dataset ? { status: "resolved", source: { kind: "factorAnalysis", name: item.name, item, dataset } } : { status: "missing", dependency };
   }
   if (dependency.kind === "principalComponents") {
     const item = analyses.find((a): a is PrincipalComponentsAnalysisDocument => a.id === dependency.documentId && analysisReportPolicies.principalComponents.accepts(a));
@@ -352,6 +363,7 @@ function kindLabel(kind: ReportDependency["kind"], t: (key: string, values?: Rec
   if (kind === "ocCurve") return t("ocCurve.title");
   if (kind === "partialLeastSquares") return t("multivariate.pls.title");
   if (kind === "discriminant") return t("multivariate.discriminant.title");
+  if (kind === "factorAnalysis") return t("multivariate.factor.title");
   if (kind === "principalComponents") return t("multivariate.pca.title");
   if (kind === "multivariateCorrelation") return t("multivariate.correlation.title");
   if (kind === "pareto") return t("pareto.title");
@@ -412,6 +424,7 @@ function renderResolvedEmbed(source: ReportResolvedSource, runtime: ReportEmbedR
   if (source.kind === "ocCurve") return renderLazyEmbed(<OcCurveAnalysisReportEmbed source={source} runtime={runtime?.ocCurve} />);
   if (source.kind === "partialLeastSquares") return renderLazyEmbed(<PartialLeastSquaresAnalysisReportEmbed source={source} runtime={runtime?.partialLeastSquares} />);
   if (source.kind === "discriminant") return renderLazyEmbed(<DiscriminantAnalysisReportEmbed source={source} runtime={runtime?.discriminant} />);
+  if (source.kind === "factorAnalysis") return renderLazyEmbed(<FactorAnalysisReportEmbed source={source} runtime={runtime?.factorAnalysis} />);
   if (source.kind === "principalComponents") return renderLazyEmbed(<PrincipalComponentsAnalysisReportEmbed source={source} runtime={runtime?.principalComponents} />);
   if (source.kind === "multivariateCorrelation") return renderLazyEmbed(<MultivariateCorrelationAnalysisReportEmbed source={source} runtime={runtime?.multivariateCorrelation} />);
   if (source.kind === "pareto") return renderLazyEmbed(<ParetoAnalysisReportEmbed source={source} runtime={runtime?.pareto} />);

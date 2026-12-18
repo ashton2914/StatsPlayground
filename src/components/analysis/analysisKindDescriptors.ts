@@ -32,6 +32,12 @@ export const analysisKindDescriptors = {
     locale: { title: "multivariate.discriminant.title" },
     capabilities: { graphEditing: false, reportEmbedding: true },
   },
+  factorAnalysis: {
+    identity: { analysisKind: "factorAnalysis", definitionKind: "factorAnalysis" },
+    schema: { document: 1, presentation: 1, layout: "factor-analysis-v1" },
+    locale: { title: "multivariate.factor.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   principalComponents: {
     identity: { analysisKind: "principalComponents", definitionKind: "principalComponents" },
     schema: { document: 1, presentation: 1, layout: "principal-components-v1" },

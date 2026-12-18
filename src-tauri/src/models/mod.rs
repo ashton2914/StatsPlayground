@@ -26,6 +26,7 @@ pub mod process_screening;
 pub mod oc_curve;
 pub mod multivariate;
 pub mod multivariate_correlation;
+pub mod factor_analysis;
 pub mod principal_components;
 pub mod partial_least_squares;
 pub mod discriminant;

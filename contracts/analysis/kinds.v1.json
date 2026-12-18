@@ -14,6 +14,12 @@
       "presentation": { "schemaVersion": 1, "layout": "discriminant-v1" }
     },
     {
+      "analysisKind": "factorAnalysis",
+      "documentSchemaVersion": 1,
+      "definitionKind": "factorAnalysis",
+      "presentation": { "schemaVersion": 1, "layout": "factor-analysis-v1" }
+    },
+    {
       "analysisKind": "principalComponents",
       "documentSchemaVersion": 1,
       "definitionKind": "principalComponents",

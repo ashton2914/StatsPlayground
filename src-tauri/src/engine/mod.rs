@@ -4,6 +4,8 @@ pub mod multivariate_math;
 pub mod multivariate_validation;
 pub mod partial_least_squares;
 pub mod discriminant;
+pub mod factor_analysis;
+mod factor_rotation;
 pub mod principal_components;
 pub mod distribution_executor;
 pub mod duckdb_engine;
