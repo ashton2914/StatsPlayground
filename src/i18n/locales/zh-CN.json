@@ -1,5 +1,14 @@
 {
   "multivariate": {
+    "discriminant": {
+      "title":"判别分析", "group":"分组", "priors":"先验概率", "equal":"相等", "empirical":"训练频率", "custom":"自定义",
+      "invalid":"请选择一个分类分组变量和连续预测变量。每个类别标签仅输入一次，先验概率须为正且总和为 1。",
+      "summary":"训练准确率 {{accuracy}}，错误率 {{error}}（{{n}} 行有标签）。仅预测 {{unknown}} 行；排除 {{excluded}} 行。",
+      "training":"训练混淆矩阵", "cv":"验证混淆矩阵", "accuracy":"准确率", "error":"错误率", "truth":"实际", "predicted":"预测",
+      "tie":"* 最高得分相同时，选择显示顺序中的第一个类别。", "means":"类别均值与先验概率", "canonical":"按预测类别显示典型判别分离度",
+      "probability":"QDA：预测类别与概率", "classified":"完整模型分类", "heldOut":"折外分类", "functions":"判别函数", "precision":"协方差逆矩阵",
+      "notes":"假设各类内服从正态分布。LDA 合并协方差；QDA 使用各类协方差，从线性函数中减去 ½ xᵀΣ⁻¹x。颜色表示预测类别，大小表示后验概率。验证时每折重新拟合。无标签行不计入准确率。"
+    },
     "pls": {
       "title":"偏最小二乘回归", "predictors":"预测变量 (X)", "responses":"响应变量 (Y)", "scaleX":"标准化 X", "scaleY":"标准化 Y",
       "validation":"验证", "none":"无", "kFold":"K 折", "leaveOneOut":"留一法", "folds":"折数", "seed":"随机种子",

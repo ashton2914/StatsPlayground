@@ -18,6 +18,7 @@ import { ParetoAnalysisResults } from "./renderers/ParetoAnalysisResults";
 import { ProcessScreeningAnalysisResults } from "./renderers/ProcessScreeningAnalysisResults";
 import { OcCurveAnalysisResults } from "./renderers/OcCurveAnalysisResults";
 import { PartialLeastSquaresAnalysisResults } from "./renderers/PartialLeastSquaresAnalysisResults";
+import { DiscriminantAnalysisResults } from "./renderers/DiscriminantAnalysisResults";
 import { PrincipalComponentsAnalysisResults } from "./renderers/PrincipalComponentsAnalysisResults";
 import { MultivariateCorrelationAnalysisResults } from "./renderers/MultivariateCorrelationAnalysisResults";
 import type { UseAnalysisExecutionRuntime } from "./useAnalysisExecution";
@@ -42,6 +43,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
 
 export const analysisViewRegistry = {
   partialLeastSquares: PartialLeastSquaresAnalysisResults,
+  discriminant: DiscriminantAnalysisResults,
   principalComponents: PrincipalComponentsAnalysisResults,
   multivariateCorrelation: MultivariateCorrelationAnalysisResults,
   ocCurve: OcCurveAnalysisResults,

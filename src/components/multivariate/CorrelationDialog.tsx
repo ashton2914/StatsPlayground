@@ -31,10 +31,11 @@ export function NumericDialog<D extends { variables: MultivariateField[] }>(prop
 }
 
 export function RoleDialog<D>({
-  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected,
+  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected, categorical = false,
 }: NumericDialogProps<D> & {
   create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
   selected: (definition: D) => MultivariateField[];
+  categorical?: boolean;
   title: string; invalid: string; children: (definition: D, setDefinition: (d: D) => void, disabled: boolean, fields: MultivariateField[]) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -47,13 +48,16 @@ export function RoleDialog<D>({
     setLoading(true);
     void Promise.all([dataService.getColumnDescriptors(dataset.id), dataService.getColumnDisplayProps(dataset.id)]).then(([columns, props]) => {
       if (!active) return;
-      const numeric = columns.flatMap((column, i): MultivariateField[] => {
+      const available = columns.flatMap((column, i): MultivariateField[] => {
         const role = props.find((p) => p.colIndex === i)?.extras?.role;
+        const type = role ?? inferFieldType(column.sqlType);
+        if (categorical && (type === "nominal" || type === "ordinal"))
+          return [{ columnId: column.columnId, name: column.name, type }];
         return inferFieldType(column.sqlType) === "continuous" && (role === undefined || role === "continuous")
           ? [{ columnId: column.columnId, name: column.name, type: "continuous" }] : [];
       });
-      setFields(numeric);
-      if (!initialValue) setDefinition((current) => selected(current).length ? current : create(numeric.slice(0, 2)));
+      setFields(available);
+      if (!initialValue) setDefinition(current => selected(current).length ? current : create(categorical ? available : available.slice(0,2)));
       setLoading(false);
     }).catch((e: unknown) => { if (active) { setError(String(e)); setLoading(false); } });
     return () => { active = false; };
@@ -64,7 +68,7 @@ export function RoleDialog<D>({
     return () => previous?.focus();
   }, []);
   const valid = validate(definition) && selected(definition).every((f) =>
-    fields.some((available) => available.columnId === f.columnId && available.name === f.name));
+    fields.some((available) => available.columnId === f.columnId && available.name === f.name && available.type === f.type));
   return <div className="sp-dialog-overlay">
     <form ref={form} className="sp-dialog sp-multivariate-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}
       onKeyDown={(e) => {

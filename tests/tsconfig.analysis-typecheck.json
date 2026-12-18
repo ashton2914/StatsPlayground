@@ -29,6 +29,8 @@
     "./processScreening.test.ts",
     "./partialLeastSquares.test.ts",
     "./PartialLeastSquaresHarness.tsx",
+    "./discriminant.test.ts",
+    "./DiscriminantHarness.tsx",
     "./principalComponents.test.ts",
     "./PrincipalComponentsHarness.tsx",
     "./multivariateCorrelation.test.ts",

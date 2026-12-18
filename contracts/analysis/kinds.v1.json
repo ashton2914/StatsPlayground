@@ -8,6 +8,12 @@
       "presentation": { "schemaVersion": 1, "layout": "partial-least-squares-v1" }
     },
     {
+      "analysisKind": "discriminant",
+      "documentSchemaVersion": 1,
+      "definitionKind": "discriminant",
+      "presentation": { "schemaVersion": 1, "layout": "discriminant-v1" }
+    },
+    {
       "analysisKind": "principalComponents",
       "documentSchemaVersion": 1,
       "definitionKind": "principalComponents",

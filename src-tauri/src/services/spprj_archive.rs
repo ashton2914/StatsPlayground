@@ -4061,7 +4061,7 @@ fn parse_report_embed_line(line: &str) -> Option<ProjectDocumentRef> {
         "table" => ProjectDocumentKind::Table,
         "graph" => ProjectDocumentKind::Graph,
         "fitYByX" => ProjectDocumentKind::Analysis,
-        "hypothesisTest" | "msa" | "pareto" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "principalComponents" => ProjectDocumentKind::Analysis,
+        "hypothesisTest" | "msa" | "pareto" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "discriminant" | "principalComponents" => ProjectDocumentKind::Analysis,
         "tabulate" => ProjectDocumentKind::Tabulate,
         "distribution" => ProjectDocumentKind::Distribution,
         _ => return None,
@@ -5707,6 +5707,15 @@ const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
         validate_presentation: validate_multivariate_presentation,
     },
     AnalysisValidatorContract {
+        analysis_kind: "discriminant",
+        document_schema_version: 1,
+        definition_kind: "discriminant",
+        presentation_schema_version: 1,
+        presentation_layout: "discriminant-v1",
+        validate_definition: validate_discriminant_definition,
+        validate_presentation: validate_multivariate_presentation,
+    },
+    AnalysisValidatorContract {
         analysis_kind: "principalComponents",
         document_schema_version: 1,
         definition_kind: "principalComponents",
@@ -6121,6 +6130,13 @@ fn validate_partial_least_squares_definition(definition: &Map<String, Value>, co
         .map_err(|e| AppError::FileIO(format!("{context} invalid pls definition: {e}")))?;
     crate::services::partial_least_squares_service::validate_definition(&typed)
         .map_err(|e| AppError::FileIO(format!("{context} invalid pls definition: {e}")))
+}
+
+fn validate_discriminant_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid discriminant definition: {e}")))?;
+    crate::services::discriminant_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid discriminant definition: {e}")))
 }
 
 fn validate_principal_components_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
@@ -10861,6 +10877,41 @@ mod tests {
         let report = report_doc("report-corr", "Association", line);
         let bundle = super::build_bundle_with_workflows(
             "PartialLeastSquares".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("corr-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+    }
+
+    #[test]
+    fn discriminant_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"discriminant","id":"corr","name":"Association",
+            "configRevision":2,"source":{"datasetId":"measurements"},
+            "definition":{"kind":"discriminant","predictors":[{"name":"A","columnId":"a","type":"continuous"}],
+                "group":{"name":"B","columnId":"b","type":"nominal"},
+                "method":"lda","priors":{"type":"equal"},"validation":{"type":"leaveOneOut"}},
+            "presentation":{"schemaVersion":1,"layout":"discriminant-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "discriminant").unwrap();
+        for (key, value) in [("method", json!("invalid")), ("result", json!({})), ("priors", json!({"type":"custom","probabilitiesByGroup":{"a":0.9,"b":0.4}}))] {
+            let mut invalid = analysis.clone();
+            invalid["definition"][key] = value;
+            assert!(validate_analysis_value(&invalid, "invalid").is_err());
+        }
+        let line = "{{sp-embed kind=\"discriminant\" id=\"corr\"}}";
+        assert_eq!(parse_report_embed_line(line).unwrap().kind, ProjectDocumentKind::Analysis);
+        let report = report_doc("report-corr", "Association", line);
+        let bundle = super::build_bundle_with_workflows(
+            "Discriminant".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
             Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
             Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
             &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),

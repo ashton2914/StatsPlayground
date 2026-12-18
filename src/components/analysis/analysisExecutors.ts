@@ -26,6 +26,7 @@ import type { ControlChartRequest, ControlChartResponse } from "@/types/controlC
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 import type { OcCurveRequest, OcCurveResponse } from "@/types/ocCurve";
 import { isPartialLeastSquaresResponse, type PartialLeastSquaresRequest, type PartialLeastSquaresResponse } from "@/types/partialLeastSquares";
+import { isDiscriminantResponse, type DiscriminantRequest, type DiscriminantResponse } from "@/types/discriminant";
 import { isPrincipalComponentsResponse, type PrincipalComponentsRequest, type PrincipalComponentsResponse } from "@/types/principalComponents";
 import { isMultivariateCorrelationResponse, type MultivariateCorrelationRequest, type MultivariateCorrelationResponse } from "@/types/multivariateCorrelation";
 import { isOcCurveResponse } from "@/types/ocCurve";
@@ -54,6 +55,7 @@ function normalizeFitYByXReportError(error: unknown): string {
 
 export interface AnalysisExecutionDependencies {
   runPartialLeastSquares?: (request: PartialLeastSquaresRequest) => Promise<PartialLeastSquaresResponse>;
+  runDiscriminant?: (request: DiscriminantRequest) => Promise<DiscriminantResponse>;
   runPrincipalComponents?: (request: PrincipalComponentsRequest) => Promise<PrincipalComponentsResponse>;
   runMultivariateCorrelation?: (request: MultivariateCorrelationRequest) => Promise<MultivariateCorrelationResponse>;
   runOcCurve?: (request: OcCurveRequest) => Promise<OcCurveResponse>;
@@ -72,6 +74,7 @@ export interface AnalysisExecutionDependencies {
 
 export type AnalysisExecutionRequestByKind = {
   partialLeastSquares: PartialLeastSquaresRequest;
+  discriminant: DiscriminantRequest;
   principalComponents: PrincipalComponentsRequest;
   multivariateCorrelation: MultivariateCorrelationRequest;
   ocCurve: OcCurveRequest;
@@ -87,6 +90,7 @@ export type AnalysisExecutionRequestByKind = {
 
 export type AnalysisExecutionResponseByKind = {
   partialLeastSquares: PartialLeastSquaresResponse;
+  discriminant: DiscriminantResponse;
   principalComponents: PrincipalComponentsResponse;
   multivariateCorrelation: MultivariateCorrelationResponse;
   ocCurve: OcCurveResponse;
@@ -389,6 +393,38 @@ export const analysisExecutors = {
     responseIdentityError: "PartialLeastSquares response identity or result did not match the request.",
     normalizeError: (error) => error instanceof Error ? error.message : String(error),
   },
+  discriminant: {
+    createRequest: (document, generation) => ({
+      analysisKind: "discriminant", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runDiscriminant) return {
+        getDatasetGeneration: overrides.getDatasetGeneration, runDiscriminant: overrides.runDiscriminant,
+      };
+      const [{ dataService }, { discriminantService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/discriminantService"),
+      ]);
+      return { getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runDiscriminant: overrides?.runDiscriminant ?? discriminantService.run };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runDiscriminant) throw new Error("Discriminant compute dependency is unavailable.");
+      return dependencies.runDiscriminant(request);
+    },
+    responseMatches: isDiscriminantResponse,
+    responseIdentityError: "Discriminant response identity or result did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   principalComponents: {
     createRequest: (document, generation) => ({
       analysisKind: "principalComponents", analysisId: document.id, datasetId: document.source.datasetId,
@@ -667,6 +703,10 @@ export function createAnalysisExecutionRequest(
   generation: number,
 ): AnalysisExecutionRequestByKind["partialLeastSquares"];
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["discriminant"],
+  generation: number,
+): AnalysisExecutionRequestByKind["discriminant"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["principalComponents"],
   generation: number,
 ): AnalysisExecutionRequestByKind["principalComponents"];
@@ -719,6 +759,7 @@ export function createAnalysisExecutionRequest(
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
   if (document.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.createRequest(document, generation);
+  if (document.analysisKind === "discriminant") return analysisExecutors.discriminant.createRequest(document, generation);
   if (document.analysisKind === "principalComponents") return analysisExecutors.principalComponents.createRequest(document, generation);
   if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.createRequest(document, generation);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.createRequest(document, generation);

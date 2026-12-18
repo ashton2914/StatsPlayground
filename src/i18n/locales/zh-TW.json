@@ -1,5 +1,14 @@
 {
   "multivariate": {
+    "discriminant": {
+      "title":"判別分析", "group":"群組", "priors":"先驗機率", "equal":"相等", "empirical":"訓練頻率", "custom":"自訂",
+      "invalid":"請選取一個類別群組變數和連續預測變數。每個類別標籤僅輸入一次，先驗機率須為正且總和為 1。",
+      "summary":"訓練準確率 {{accuracy}}，錯誤率 {{error}}（{{n}} 列有標籤）。僅預測 {{unknown}} 列；排除 {{excluded}} 列。",
+      "training":"訓練混淆矩陣", "cv":"驗證混淆矩陣", "accuracy":"準確率", "error":"錯誤率", "truth":"實際", "predicted":"預測",
+      "tie":"* 最高分數相同時，選擇顯示順序中的第一個類別。", "means":"類別平均值與先驗機率", "canonical":"依預測類別顯示典型判別分離度",
+      "probability":"QDA：預測類別與機率", "classified":"完整模型分類", "heldOut":"折外分類", "functions":"判別函數", "precision":"共變異數反矩陣",
+      "notes":"假設各類內服從常態分配。LDA 合併共變異數；QDA 使用各類共變異數，從線性函數中減去 ½ xᵀΣ⁻¹x。顏色表示預測類別，大小表示後驗機率。驗證時每折重新配適。無標籤列不計入準確率。"
+    },
     "pls": {
       "title":"偏最小平方法迴歸", "predictors":"預測變數 (X)", "responses":"反應變數 (Y)", "scaleX":"標準化 X", "scaleY":"標準化 Y",
       "validation":"驗證", "none":"無", "kFold":"K 折", "leaveOneOut":"留一法", "folds":"折數", "seed":"隨機種子",

@@ -118,7 +118,10 @@ mod multivariate_correlation_tests;
 mod principal_components_tests;
 #[cfg(test)]
 mod partial_least_squares_tests;
+#[cfg(test)]
+mod discriminant_tests;
 pub mod multivariate_data;
 pub mod multivariate_correlation_service;
 pub mod principal_components_service;
 pub mod partial_least_squares_service;
+pub mod discriminant_service;

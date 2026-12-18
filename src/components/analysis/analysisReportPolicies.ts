@@ -1,7 +1,7 @@
 import type { AnalysisDocument, AnalysisDocumentByKind, AnalysisKind } from "@/types/analysis";
 
 export interface AnalysisReportPolicy<Kind extends AnalysisKind> {
-  dependencyKind: "distribution" | "fitYByX" | "hypothesisTest" | "msa" | "pareto" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "principalComponents";
+  dependencyKind: "distribution" | "fitYByX" | "hypothesisTest" | "msa" | "pareto" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "discriminant" | "principalComponents";
   accepts: (document: AnalysisDocument) => document is AnalysisDocumentByKind[Kind];
 }
 
@@ -27,6 +27,10 @@ export const analysisReportPolicies = {
   partialLeastSquares: {
     dependencyKind: "partialLeastSquares",
     accepts: (document: AnalysisDocument): document is AnalysisDocumentByKind["partialLeastSquares"] => document.analysisKind === "partialLeastSquares",
+  },
+  discriminant: {
+    dependencyKind: "discriminant",
+    accepts: (document: AnalysisDocument): document is AnalysisDocumentByKind["discriminant"] => document.analysisKind === "discriminant",
   },
   principalComponents: {
     dependencyKind: "principalComponents",

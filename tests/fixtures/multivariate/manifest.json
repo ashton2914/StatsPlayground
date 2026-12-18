@@ -1,4 +1,9 @@
 {
+  "discriminant.json": {
+    "reference":"SciPy 1.18.1: normalize scipy.stats.norm.pdf(3,[1,6],sd) with equal priors; first posterior",
+    "source":"Two groups of three; pooled sample variance 2.5 or class sample variances 1 and 4; final row unlabeled",
+    "absoluteTolerance":1e-10
+  },
   "pls.json": {
     "source": "Synthetic X, Y; first response alone and both responses; prediction at [5,4,3]",
     "reference": "scikit-learn 1.10.0 PLSRegression, NIPALS regression deflation, center and scale both blocks with ddof=1",

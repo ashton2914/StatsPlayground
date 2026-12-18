@@ -28,3 +28,4 @@ pub mod multivariate;
 pub mod multivariate_correlation;
 pub mod principal_components;
 pub mod partial_least_squares;
+pub mod discriminant;

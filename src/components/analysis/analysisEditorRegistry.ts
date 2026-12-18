@@ -27,6 +27,7 @@ import { toParetoEditor, patchParetoDocument, type ParetoEditorItem } from "./ad
 import { toProcessScreeningEditor, patchProcessScreeningDocument, type ProcessScreeningEditorItem } from "./adapters/processScreeningAnalysisAdapter";
 import { toOcCurveEditor, patchOcCurveDocument, type OcCurveEditorItem } from "./adapters/ocCurveAnalysisAdapter";
 import { toPartialLeastSquaresEditor, patchPartialLeastSquaresDocument, type PartialLeastSquaresEditorItem } from "./adapters/partialLeastSquaresAnalysisAdapter";
+import { toDiscriminantEditor, patchDiscriminantDocument, type DiscriminantEditorItem } from "./adapters/discriminantAnalysisAdapter";
 import { toPrincipalComponentsEditor, patchPrincipalComponentsDocument, type PrincipalComponentsEditorItem } from "./adapters/principalComponentsAnalysisAdapter";
 import { toMultivariateCorrelationEditor, patchMultivariateCorrelationDocument, type MultivariateCorrelationEditorItem } from "./adapters/multivariateCorrelationAnalysisAdapter";
 
@@ -34,6 +35,7 @@ type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 export type AnalysisEditorItemByKind = {
   partialLeastSquares: PartialLeastSquaresEditorItem;
+  discriminant: DiscriminantEditorItem;
   principalComponents: PrincipalComponentsEditorItem;
   multivariateCorrelation: MultivariateCorrelationEditorItem;
   ocCurve: OcCurveEditorItem;
@@ -69,6 +71,14 @@ export const analysisEditorRegistry = {
     ],
     toEditor: toPartialLeastSquaresEditor,
     createPatch: patchPartialLeastSquaresDocument,
+  },
+  discriminant: {
+    describe: (document, _dataset, t) => [
+      { key: "group", label: t("multivariate.discriminant.group"), value: document.definition.group.name },
+      { key: "predictors", label: t("multivariate.pls.predictors"), value: document.definition.predictors.map(f => f.name).join(", ") },
+    ],
+    toEditor: toDiscriminantEditor,
+    createPatch: patchDiscriminantDocument,
   },
   principalComponents: {
     describe: (document, _dataset, t) => [
@@ -162,6 +172,9 @@ export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["partialLeastSquares"], dataset: DatasetMeta | null, translate: Translate,
 ): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
+  document: AnalysisDocumentByKind["discriminant"], dataset: DatasetMeta | null, translate: Translate,
+): AnalysisSummaryEntry[];
+export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["principalComponents"], dataset: DatasetMeta | null, translate: Translate,
 ): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
@@ -208,6 +221,7 @@ export function describeAnalysisDocument(
   translate: Translate,
 ): AnalysisSummaryEntry[] {
   if (document.analysisKind === "partialLeastSquares") return analysisEditorRegistry.partialLeastSquares.describe(document, dataset, translate);
+  if (document.analysisKind === "discriminant") return analysisEditorRegistry.discriminant.describe(document, dataset, translate);
   if (document.analysisKind === "principalComponents") return analysisEditorRegistry.principalComponents.describe(document, dataset, translate);
   if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.describe(document, dataset, translate);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.describe(document, dataset, translate);
@@ -228,6 +242,7 @@ export function describeAnalysisDocument(
 }
 
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["partialLeastSquares"]): PartialLeastSquaresEditorItem;
+export function toAnalysisEditorItem(document: AnalysisDocumentByKind["discriminant"]): DiscriminantEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["principalComponents"]): PrincipalComponentsEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["multivariateCorrelation"]): MultivariateCorrelationEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["ocCurve"]): OcCurveEditorItem;
@@ -251,6 +266,7 @@ export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind[AnalysisKind],
 ): AnalysisEditorItemByKind[AnalysisKind] {
   if (document.analysisKind === "partialLeastSquares") return analysisEditorRegistry.partialLeastSquares.toEditor(document);
+  if (document.analysisKind === "discriminant") return analysisEditorRegistry.discriminant.toEditor(document);
   if (document.analysisKind === "principalComponents") return analysisEditorRegistry.principalComponents.toEditor(document);
   if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.toEditor(document);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.toEditor(document);
@@ -271,6 +287,7 @@ export function toAnalysisEditorItem(
 }
 
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["partialLeastSquares"], submitted: PartialLeastSquaresEditorItem, updatedAt: string): AnalysisDocumentPatch;
+export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["discriminant"], submitted: DiscriminantEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["principalComponents"], submitted: PrincipalComponentsEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["multivariateCorrelation"], submitted: MultivariateCorrelationEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["ocCurve"], submitted: OcCurveEditorItem, updatedAt: string): AnalysisDocumentPatch;
@@ -304,6 +321,7 @@ export function createAnalysisEditorPatch(
   updatedAt: string,
 ): AnalysisDocumentPatch {
   if (document.analysisKind === "partialLeastSquares") return analysisEditorRegistry.partialLeastSquares.createPatch(document, submitted as PartialLeastSquaresEditorItem, updatedAt);
+  if (document.analysisKind === "discriminant") return analysisEditorRegistry.discriminant.createPatch(document, submitted as DiscriminantEditorItem, updatedAt);
   if (document.analysisKind === "principalComponents") return analysisEditorRegistry.principalComponents.createPatch(document, submitted as PrincipalComponentsEditorItem, updatedAt);
   if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.createPatch(document, submitted as MultivariateCorrelationEditorItem, updatedAt);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.createPatch(document, submitted as OcCurveEditorItem, updatedAt);

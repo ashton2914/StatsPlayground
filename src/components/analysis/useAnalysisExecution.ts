@@ -12,6 +12,7 @@ import type { ControlChartRequest, ControlChartResponse } from "@/types/controlC
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 import type { OcCurveRequest, OcCurveResponse } from "@/types/ocCurve";
 import type { PartialLeastSquaresRequest, PartialLeastSquaresResponse } from "@/types/partialLeastSquares";
+import type { DiscriminantRequest, DiscriminantResponse } from "@/types/discriminant";
 import type { PrincipalComponentsRequest, PrincipalComponentsResponse } from "@/types/principalComponents";
 import type { MultivariateCorrelationRequest, MultivariateCorrelationResponse } from "@/types/multivariateCorrelation";
 import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
@@ -122,6 +123,7 @@ function analysisExecutionRequestIdentity(
   request: AnalysisExecutionRequestByKind[AnalysisKind] | null,
 ): string | null {
   if (item.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.requestIdentity(request as PartialLeastSquaresRequest | null);
+  if (item.analysisKind === "discriminant") return analysisExecutors.discriminant.requestIdentity(request as DiscriminantRequest | null);
   if (item.analysisKind === "principalComponents") return analysisExecutors.principalComponents.requestIdentity(request as PrincipalComponentsRequest | null);
   if (item.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.requestIdentity(request as MultivariateCorrelationRequest | null);
   if (item.analysisKind === "ocCurve") return analysisExecutors.ocCurve.requestIdentity(request as OcCurveRequest | null);
@@ -143,6 +145,7 @@ function analysisExecutionRequestIdentity(
 
 function analysisDefinitionFingerprint(item: AnalysisDocument): string {
   if (item.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.fingerprint(item);
+  if (item.analysisKind === "discriminant") return analysisExecutors.discriminant.fingerprint(item);
   if (item.analysisKind === "principalComponents") return analysisExecutors.principalComponents.fingerprint(item);
   if (item.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.fingerprint(item);
   if (item.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(item);
@@ -324,6 +327,8 @@ export function createAnalysisExecutionController(
 
         const result = item.analysisKind === "partialLeastSquares"
           ? await analysisExecutors.partialLeastSquares.compute(options, request as PartialLeastSquaresRequest)
+          : item.analysisKind === "discriminant"
+          ? await analysisExecutors.discriminant.compute(options, request as DiscriminantRequest)
           : item.analysisKind === "principalComponents"
           ? await analysisExecutors.principalComponents.compute(options, request as PrincipalComponentsRequest)
           : item.analysisKind === "multivariateCorrelation"
@@ -381,6 +386,8 @@ export function createAnalysisExecutionController(
 
         const responseMatches = item.analysisKind === "partialLeastSquares"
           ? analysisExecutors.partialLeastSquares.responseMatches(result as PartialLeastSquaresResponse, request as PartialLeastSquaresRequest)
+          : item.analysisKind === "discriminant"
+          ? analysisExecutors.discriminant.responseMatches(result as DiscriminantResponse, request as DiscriminantRequest)
           : item.analysisKind === "principalComponents"
           ? analysisExecutors.principalComponents.responseMatches(result as PrincipalComponentsResponse, request as PrincipalComponentsRequest)
           : item.analysisKind === "multivariateCorrelation"
@@ -423,7 +430,7 @@ export function createAnalysisExecutionController(
             datasetId: running.datasetId,
             configRevision: running.configRevision,
             request,
-            error: item.analysisKind === "partialLeastSquares" ? analysisExecutors.partialLeastSquares.responseIdentityError : item.analysisKind === "principalComponents" ? analysisExecutors.principalComponents.responseIdentityError : item.analysisKind === "multivariateCorrelation" ? analysisExecutors.multivariateCorrelation.responseIdentityError : item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.responseIdentityError : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.responseIdentityError : item.analysisKind === "pareto" ? analysisExecutors.pareto.responseIdentityError : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
+            error: item.analysisKind === "partialLeastSquares" ? analysisExecutors.partialLeastSquares.responseIdentityError : item.analysisKind === "discriminant" ? analysisExecutors.discriminant.responseIdentityError : item.analysisKind === "principalComponents" ? analysisExecutors.principalComponents.responseIdentityError : item.analysisKind === "multivariateCorrelation" ? analysisExecutors.multivariateCorrelation.responseIdentityError : item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.responseIdentityError : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.responseIdentityError : item.analysisKind === "pareto" ? analysisExecutors.pareto.responseIdentityError : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
               ? analysisExecutors.distribution.responseIdentityError
               : item.analysisKind === "fitYByX"
                 ? analysisExecutors.fitYByX.responseIdentityError
@@ -454,7 +461,7 @@ export function createAnalysisExecutionController(
           datasetId: pending.datasetId,
           configRevision: pending.configRevision,
           request,
-          error: item.analysisKind === "partialLeastSquares" ? analysisExecutors.partialLeastSquares.normalizeError(error) : item.analysisKind === "principalComponents" ? analysisExecutors.principalComponents.normalizeError(error) : item.analysisKind === "multivariateCorrelation" ? analysisExecutors.multivariateCorrelation.normalizeError(error) : item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.normalizeError(error) : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.normalizeError(error) : item.analysisKind === "pareto" ? analysisExecutors.pareto.normalizeError(error) : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
+          error: item.analysisKind === "partialLeastSquares" ? analysisExecutors.partialLeastSquares.normalizeError(error) : item.analysisKind === "discriminant" ? analysisExecutors.discriminant.normalizeError(error) : item.analysisKind === "principalComponents" ? analysisExecutors.principalComponents.normalizeError(error) : item.analysisKind === "multivariateCorrelation" ? analysisExecutors.multivariateCorrelation.normalizeError(error) : item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.normalizeError(error) : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.normalizeError(error) : item.analysisKind === "pareto" ? analysisExecutors.pareto.normalizeError(error) : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
             ? analysisExecutors.distribution.normalizeError(error)
             : item.analysisKind === "fitYByX"
               ? analysisExecutors.fitYByX.normalizeError(error)
@@ -476,6 +483,7 @@ export async function resolveAnalysisExecutionDependencies(
   dependencies?: UseAnalysisExecutionRuntime,
 ): Promise<AnalysisExecutionDependencies> {
   if (item.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.resolveDependencies(dependencies);
+  if (item.analysisKind === "discriminant") return analysisExecutors.discriminant.resolveDependencies(dependencies);
   if (item.analysisKind === "principalComponents") return analysisExecutors.principalComponents.resolveDependencies(dependencies);
   if (item.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.resolveDependencies(dependencies);
   if (item.analysisKind === "ocCurve") return analysisExecutors.ocCurve.resolveDependencies(dependencies);
@@ -578,6 +586,7 @@ export function useAnalysisExecution(
   const runProcessScreening = dependencies?.runProcessScreening;
   const runOcCurve = dependencies?.runOcCurve;
   const runPartialLeastSquares = dependencies?.runPartialLeastSquares;
+  const runDiscriminant = dependencies?.runDiscriminant;
   const runPrincipalComponents = dependencies?.runPrincipalComponents;
   const runMultivariateCorrelation = dependencies?.runMultivariateCorrelation;
   const getCurrentAnalysis = dependencies?.getCurrentAnalysis;
@@ -608,6 +617,7 @@ export function useAnalysisExecution(
           runProcessScreening,
           runOcCurve,
           runPartialLeastSquares,
+          runDiscriminant,
           runPrincipalComponents,
           runMultivariateCorrelation,
           getDatasetGeneration,
@@ -635,6 +645,8 @@ export function useAnalysisExecution(
             request: null,
             error: item.analysisKind === "partialLeastSquares"
               ? analysisExecutors.partialLeastSquares.normalizeError(error)
+              : item.analysisKind === "discriminant"
+              ? analysisExecutors.discriminant.normalizeError(error)
               : item.analysisKind === "principalComponents"
               ? analysisExecutors.principalComponents.normalizeError(error)
               : item.analysisKind === "multivariateCorrelation"
@@ -677,6 +689,7 @@ export function useAnalysisExecution(
     runProcessScreening,
     runOcCurve,
     runPartialLeastSquares,
+    runDiscriminant,
     runPrincipalComponents,
     runMultivariateCorrelation,
     datasetSignal,

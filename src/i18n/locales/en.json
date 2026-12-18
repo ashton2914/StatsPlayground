@@ -1,5 +1,15 @@
 {
   "multivariate": {
+    "discriminant": {
+      "title":"Discriminant Analysis", "group":"Group", "priors":"Priors", "equal":"Equal", "empirical":"Training frequencies", "custom":"Custom",
+      "invalid":"Choose one categorical group and continuous predictors. Enter each class label once with positive priors summing to one.",
+      "summary":"Training accuracy {{accuracy}}, error {{error}} ({{n}} labeled rows). Prediction only: {{unknown}}; excluded: {{excluded}}.",
+      "training":"Training confusion matrix", "cv":"Validation confusion matrix", "accuracy":"Accuracy", "error":"Error", "truth":"Actual", "predicted":"Predicted",
+      "tie":"* Equal highest scores: the first class in the displayed order wins.", "means":"Class means and priors", "canonical":"Canonical separation by predicted class",
+      "probability":"QDA: predicted class and probability", "classified":"Full-model classifications", "heldOut":"Out-of-fold classifications",
+      "functions":"Discriminant functions", "precision":"Inverse covariance matrices",
+      "notes":"Within-class normality is assumed. LDA pools covariance; QDA subtracts ½ xᵀΣ⁻¹x from each linear function using the class covariance. Color shows predicted class; size shows posterior probability. Validation refits each fold. Unlabeled rows never count toward accuracy."
+    },
     "pls": {
       "title":"Partial Least Squares", "predictors":"Predictors (X)", "responses":"Responses (Y)", "scaleX":"Scale X", "scaleY":"Scale Y",
       "validation":"Validation", "none":"None", "kFold":"K-fold", "leaveOneOut":"Leave one out", "folds":"Folds", "seed":"Seed",

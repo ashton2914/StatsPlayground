@@ -26,6 +26,12 @@ export const analysisKindDescriptors = {
     locale: { title: "multivariate.pls.title" },
     capabilities: { graphEditing: false, reportEmbedding: true },
   },
+  discriminant: {
+    identity: { analysisKind: "discriminant", definitionKind: "discriminant" },
+    schema: { document: 1, presentation: 1, layout: "discriminant-v1" },
+    locale: { title: "multivariate.discriminant.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   principalComponents: {
     identity: { analysisKind: "principalComponents", definitionKind: "principalComponents" },
     schema: { document: 1, presentation: 1, layout: "principal-components-v1" },

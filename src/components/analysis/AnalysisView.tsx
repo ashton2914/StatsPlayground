@@ -87,6 +87,9 @@ export function AnalysisView({
   if (item.analysisKind === "partialLeastSquares") {
     return <analysisViewRegistry.partialLeastSquares item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
   }
+  if (item.analysisKind === "discriminant") {
+    return <analysisViewRegistry.discriminant item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
   if (item.analysisKind === "principalComponents") {
     return <analysisViewRegistry.principalComponents item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
   }

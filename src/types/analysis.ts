@@ -5,6 +5,7 @@ import type { ParetoDefinition, ParetoPresentation } from "./pareto";
 import type { ProcessScreeningDefinition, ProcessScreeningPresentation } from "./processScreening";
 import type { OcCurveDefinition, OcCurvePresentation } from "./ocCurve";
 import type { PartialLeastSquaresDefinition, PartialLeastSquaresPresentation } from "./partialLeastSquares";
+import type { DiscriminantDefinition, DiscriminantPresentation } from "./discriminant";
 import type { PrincipalComponentsDefinition, PrincipalComponentsPresentation } from "./principalComponents";
 import type { MultivariateCorrelationDefinition, MultivariateCorrelationPresentation } from "./multivariateCorrelation";
 
@@ -22,7 +23,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "principalComponents";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "discriminant" | "principalComponents";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -51,6 +52,7 @@ export type AnalysisPresentation =
   | ProcessScreeningPresentation
   | OcCurvePresentation
   | PartialLeastSquaresPresentation
+  | DiscriminantPresentation
   | PrincipalComponentsPresentation
   | MultivariateCorrelationPresentation
   | HypothesisTestAnalysisPresentation;
@@ -151,6 +153,7 @@ export type AnalysisDocument =
   | ProcessScreeningAnalysisDocument
   | OcCurveAnalysisDocument
   | PartialLeastSquaresAnalysisDocument
+  | DiscriminantAnalysisDocument
   | PrincipalComponentsAnalysisDocument
   | MultivariateCorrelationAnalysisDocument;
 
@@ -158,6 +161,13 @@ export interface PartialLeastSquaresAnalysisDocument {
   schemaVersion: 1; documentType: "analysis"; analysisKind: "partialLeastSquares";
   id: string; name: string; configRevision: number; source: { datasetId: string };
   definition: PartialLeastSquaresDefinition; presentation: PartialLeastSquaresPresentation;
+  createdAt: string; updatedAt: string;
+}
+
+export interface DiscriminantAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "discriminant";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: DiscriminantDefinition; presentation: DiscriminantPresentation;
   createdAt: string; updatedAt: string;
 }
 

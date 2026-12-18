@@ -1,5 +1,14 @@
 {
   "multivariate": {
+    "discriminant": {
+      "title":"Phân tích phân biệt", "group":"Nhóm", "priors":"Xác suất tiên nghiệm", "equal":"Bằng nhau", "empirical":"Tần suất huấn luyện", "custom":"Tùy chỉnh",
+      "invalid":"Chọn một nhóm phân loại và các biến dự báo liên tục. Nhập mỗi nhãn một lần với xác suất tiên nghiệm dương có tổng bằng một.",
+      "summary":"Độ chính xác huấn luyện {{accuracy}}, tỷ lệ lỗi {{error}} ({{n}} hàng có nhãn). Chỉ dự báo: {{unknown}}; bị loại: {{excluded}}.",
+      "training":"Ma trận nhầm lẫn huấn luyện", "cv":"Ma trận nhầm lẫn kiểm định", "accuracy":"Độ chính xác", "error":"Tỷ lệ lỗi", "truth":"Thực tế", "predicted":"Dự báo",
+      "tie":"* Khi điểm cao nhất bằng nhau, chọn lớp đầu tiên theo thứ tự hiển thị.", "means":"Trung bình lớp và xác suất tiên nghiệm", "canonical":"Phân tách chính tắc theo lớp dự báo",
+      "probability":"QDA: lớp dự báo và xác suất", "classified":"Phân loại theo mô hình đầy đủ", "heldOut":"Phân loại ngoài phần huấn luyện", "functions":"Hàm phân biệt", "precision":"Ma trận nghịch đảo hiệp phương sai",
+      "notes":"Giả định phân phối chuẩn trong mỗi lớp. LDA dùng hiệp phương sai gộp; QDA trừ ½ xᵀΣ⁻¹x khỏi hàm tuyến tính theo hiệp phương sai từng lớp. Màu chỉ lớp dự báo, kích thước chỉ xác suất hậu nghiệm. Mỗi phần được khớp lại khi kiểm định. Không tính hàng thiếu nhãn vào độ chính xác."
+    },
     "pls": {
       "title":"Hồi quy bình phương tối thiểu từng phần", "predictors":"Biến dự báo (X)", "responses":"Biến đáp ứng (Y)", "scaleX":"Chuẩn hóa X", "scaleY":"Chuẩn hóa Y",
       "validation":"Kiểm định chéo", "none":"Không", "kFold":"K phần", "leaveOneOut":"Loại từng hàng", "folds":"Số phần", "seed":"Hạt giống",

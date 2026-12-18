@@ -16,6 +16,7 @@ interface ReportToolbarProps {
   paretoOptions?: readonly ReportLinkOption[];
   ocCurveOptions?: readonly ReportLinkOption[];
   partialLeastSquaresOptions?: readonly ReportLinkOption[];
+  discriminantOptions?: readonly ReportLinkOption[];
   principalComponentsOptions?: readonly ReportLinkOption[];
   multivariateCorrelationOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
@@ -54,6 +55,7 @@ export function ReportToolbar({
   paretoOptions = [],
   ocCurveOptions = [],
   partialLeastSquaresOptions = [],
+  discriminantOptions = [],
   principalComponentsOptions = [],
   multivariateCorrelationOptions = [],
   tabulateOptions,
@@ -100,6 +102,7 @@ export function ReportToolbar({
 
   const groupedOptions = useMemo(() => [
     { kind: "partialLeastSquares" as const, label: t("multivariate.pls.title"), items: partialLeastSquaresOptions },
+    { kind: "discriminant" as const, label: t("multivariate.discriminant.title"), items: discriminantOptions },
     { kind: "principalComponents" as const, label: t("multivariate.pca.title"), items: principalComponentsOptions },
     { kind: "multivariateCorrelation" as const, label: t("multivariate.correlation.title"), items: multivariateCorrelationOptions },
     { kind: "ocCurve" as const, label: t("ocCurve.title"), items: ocCurveOptions },
@@ -111,7 +114,7 @@ export function ReportToolbar({
     { kind: "hypothesisTest" as const, label: t("report.group.hypothesisTest", { defaultValue: "Hypothesis Test" }), items: hypothesisTestOptions },
     { kind: "tabulate" as const, label: t("report.group.tabulate", { defaultValue: "Tabulate" }), items: tabulateOptions },
     { kind: "distribution" as const, label: t("report.group.distribution", { defaultValue: "Distributions" }), items: distributionOptions },
-  ].filter((group) => group.items.length > 0), [distributionOptions, fitYByXOptions, graphOptions, hypothesisTestOptions, msaOptions, paretoOptions, ocCurveOptions, partialLeastSquaresOptions, principalComponentsOptions, multivariateCorrelationOptions, t, tableOptions, tabulateOptions]);
+  ].filter((group) => group.items.length > 0), [distributionOptions, fitYByXOptions, graphOptions, hypothesisTestOptions, msaOptions, paretoOptions, ocCurveOptions, discriminantOptions, partialLeastSquaresOptions, principalComponentsOptions, multivariateCorrelationOptions, t, tableOptions, tabulateOptions]);
 
   const setTextStyle = (value: string) => {
     if (value === "paragraph") {
