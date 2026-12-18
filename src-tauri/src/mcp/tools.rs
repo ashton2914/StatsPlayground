@@ -1696,6 +1696,7 @@ pub struct ControlChartAnalysisUpdateDraft {
 pub enum AnalysisCreateToolInput {
     ControlChart(ControlChartAnalysisCreateInput),
     OcCurve(OcCurveAnalysisCreateInput),
+    PrincipalComponents(MultivariateCreateInput<crate::models::principal_components::PrincipalComponentsDefinition>),
     MultivariateCorrelation(MultivariateCreateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
     ProcessScreening(ProcessScreeningAnalysisCreateInput),
     Distribution(DistributionAnalysisCreateInput),
@@ -1741,6 +1742,7 @@ pub struct HypothesisTestAnalysisUpdateInput {
 pub enum AnalysisUpdateToolInput {
     ControlChart(ControlChartAnalysisUpdateInput),
     OcCurve(OcCurveAnalysisUpdateInput),
+    PrincipalComponents(MultivariateUpdateInput<crate::models::principal_components::PrincipalComponentsDefinition>),
     MultivariateCorrelation(MultivariateUpdateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
     ProcessScreening(ProcessScreeningAnalysisUpdateInput),
     Distribution(DistributionAnalysisUpdateInput),
@@ -1804,6 +1806,7 @@ pub struct FitModelAnalysisDefinition {
 pub enum AnalysisDefinition {
     ControlChart(crate::models::control_chart::ControlChartDefinition),
     OcCurve(crate::models::oc_curve::OcCurveDefinition),
+    PrincipalComponents(crate::models::principal_components::PrincipalComponentsDefinition),
     MultivariateCorrelation(crate::models::multivariate_correlation::MultivariateCorrelationDefinition),
     ProcessScreening(crate::models::process_screening::ProcessScreeningDefinition),
     Distribution(DistributionAnalysisDefinition),
@@ -1909,6 +1912,7 @@ pub struct DatasetMeta {
 pub enum AnalysisKind {
     ControlChart,
     OcCurve,
+    PrincipalComponents,
     MultivariateCorrelation,
     ProcessScreening,
     Distribution,

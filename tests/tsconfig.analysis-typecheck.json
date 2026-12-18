@@ -27,6 +27,8 @@
     "./OcCurveHarness.tsx",
     "./ocCurve.spec.tsx",
     "./processScreening.test.ts",
+    "./principalComponents.test.ts",
+    "./PrincipalComponentsHarness.tsx",
     "./multivariateCorrelation.test.ts",
     "./MultivariateCorrelationHarness.tsx",
     "./MultivariateMenuHarness.tsx",

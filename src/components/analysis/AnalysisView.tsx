@@ -84,6 +84,9 @@ export function AnalysisView({
     );
   }
 
+  if (item.analysisKind === "principalComponents") {
+    return <analysisViewRegistry.principalComponents item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
   if (item.analysisKind === "multivariateCorrelation") {
     return <analysisViewRegistry.multivariateCorrelation item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
   }

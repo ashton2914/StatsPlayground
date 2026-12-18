@@ -246,6 +246,7 @@ export interface HypothesisTestAnalysisCreateDraft {
 }
 
 export type AnalysisCreateInputByKind = {
+  principalComponents: { analysisKind: "principalComponents"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/principalComponents").PrincipalComponentsDefinition; presentation?: import("@/types/principalComponents").PrincipalComponentsPresentation } };
   multivariateCorrelation: { analysisKind: "multivariateCorrelation"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
   ocCurve: { analysisKind: "ocCurve"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
   processScreening: { analysisKind: "processScreening"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/processScreening").ProcessScreeningDefinition; presentation?: import("@/types/processScreening").ProcessScreeningPresentation } };
@@ -303,6 +304,7 @@ export interface HypothesisTestAnalysisUpdateDraft {
 
 export type AnalysisUpdateInputByKind = {
   ocCurve: { analysisId: string; analysisKind: "ocCurve"; expectedConfigRevision: number; draft: { definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
+  principalComponents: { analysisId: string; analysisKind: "principalComponents"; expectedConfigRevision: number; draft: { definition: import("@/types/principalComponents").PrincipalComponentsDefinition; presentation?: import("@/types/principalComponents").PrincipalComponentsPresentation } };
   multivariateCorrelation: { analysisId: string; analysisKind: "multivariateCorrelation"; expectedConfigRevision: number; draft: { definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
   processScreening: { analysisId: string; analysisKind: "processScreening"; expectedConfigRevision: number; draft: { definition: import("@/types/processScreening").ProcessScreeningDefinition; presentation?: import("@/types/processScreening").ProcessScreeningPresentation } };
   pareto: { analysisId: string; analysisKind: "pareto"; expectedConfigRevision: number; draft: { definition: import("@/types/pareto").ParetoDefinition; presentation?: import("@/types/pareto").ParetoPresentation } };

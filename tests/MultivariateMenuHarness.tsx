@@ -8,6 +8,7 @@ import "@/App.css";
 export function MultivariateMenuHarness({ disabled = false }: { disabled?: boolean }) {
   const [action, setAction] = useState("");
   return <div><MenuBar><MenuDropdown label="Analyze">
-    <MultivariateMenu disabled={disabled} onCorrelation={() => setAction("multivariateCorrelation")} />
+    <MultivariateMenu disabled={disabled} onCorrelation={() => setAction("multivariateCorrelation")}
+      onPrincipalComponents={() => setAction("principalComponents")} />
   </MenuDropdown></MenuBar><output>{action}</output></div>;
 }

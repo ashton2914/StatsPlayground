@@ -4,6 +4,7 @@ import type { ControlChartDefinition, ControlChartPresentation } from "./control
 import type { ParetoDefinition, ParetoPresentation } from "./pareto";
 import type { ProcessScreeningDefinition, ProcessScreeningPresentation } from "./processScreening";
 import type { OcCurveDefinition, OcCurvePresentation } from "./ocCurve";
+import type { PrincipalComponentsDefinition, PrincipalComponentsPresentation } from "./principalComponents";
 import type { MultivariateCorrelationDefinition, MultivariateCorrelationPresentation } from "./multivariateCorrelation";
 
 import type { DistributionAnalysisConfig, DistributionItem } from "./distribution";
@@ -20,7 +21,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation" | "principalComponents";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -48,6 +49,7 @@ export type AnalysisPresentation =
   | ParetoPresentation
   | ProcessScreeningPresentation
   | OcCurvePresentation
+  | PrincipalComponentsPresentation
   | MultivariateCorrelationPresentation
   | HypothesisTestAnalysisPresentation;
 
@@ -146,7 +148,15 @@ export type AnalysisDocument =
   | ParetoAnalysisDocument
   | ProcessScreeningAnalysisDocument
   | OcCurveAnalysisDocument
+  | PrincipalComponentsAnalysisDocument
   | MultivariateCorrelationAnalysisDocument;
+
+export interface PrincipalComponentsAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "principalComponents";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: PrincipalComponentsDefinition; presentation: PrincipalComponentsPresentation;
+  createdAt: string; updatedAt: string;
+}
 
 export interface MultivariateCorrelationAnalysisDocument {
   schemaVersion: 1; documentType: "analysis"; analysisKind: "multivariateCorrelation";

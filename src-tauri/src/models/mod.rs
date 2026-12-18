@@ -26,3 +26,4 @@ pub mod process_screening;
 pub mod oc_curve;
 pub mod multivariate;
 pub mod multivariate_correlation;
+pub mod principal_components;

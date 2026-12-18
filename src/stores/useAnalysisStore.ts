@@ -46,6 +46,11 @@ function applyAnalysisPatch(analysis: AnalysisDocument, patch: AnalysisDocumentP
     ...(patch.configRevision !== undefined ? { configRevision: patch.configRevision } : {}),
     ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
   };
+  if (analysis.analysisKind === "principalComponents") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "principalComponents" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "principal-components-v1" ? { presentation: patch.presentation } : {}) };
+  }
   if (analysis.analysisKind === "multivariateCorrelation") {
     return { ...analysis, ...shared,
       ...(patch.definition?.kind === "multivariateCorrelation" ? { definition: patch.definition } : {}),

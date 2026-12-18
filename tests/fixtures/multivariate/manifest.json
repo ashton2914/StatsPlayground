@@ -1,4 +1,10 @@
 {
+  "pca.json": {
+    "source": "Synthetic five-row, three-variable matrix X",
+    "reference": "NumPy 2.5.5",
+    "command": "np.linalg.eigvalsh(np.corrcoef(X.T))[::-1]; np.linalg.eigvalsh(np.cov(X.T))[::-1]",
+    "absoluteTolerance": 1e-10
+  },
   "correlation.json": {
     "source": "Synthetic observations; six joint ties and one discordant pair",
     "reference": "SciPy 1.18.1",

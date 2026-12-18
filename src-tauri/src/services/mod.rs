@@ -114,5 +114,8 @@ mod oc_curve_tests;
 mod msa_tests;
 #[cfg(test)]
 mod multivariate_correlation_tests;
+#[cfg(test)]
+mod principal_components_tests;
 pub mod multivariate_data;
 pub mod multivariate_correlation_service;
+pub mod principal_components_service;

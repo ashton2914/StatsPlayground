@@ -1,5 +1,17 @@
 {
   "multivariate": {
+    "pca": {
+      "title": "主成分分析", "basis": "分析基礎", "correlation": "相關矩陣（標準化）", "covariance": "共變異數矩陣（原始單位）",
+      "retention": "保留規則", "count": "主成分數", "target": "累積變異數目標 (%)",
+      "invalid": "請選取 2–64 個不同的連續變數，並指定有效的主成分數或大於 0% 且不超過 100% 的目標。",
+      "summary": "保留 {{retained}} 個主成分，解釋 {{variance}}% 的變異數。數值秩：{{rank}}。納入 {{included}} 列，排除 {{excluded}} 列。",
+      "deficient": "部分方向的數值變異數為零。已保留所有變數。", "single": "分數圖、負荷量圖和雙標圖至少需保留兩個主成分。",
+      "spectrum": "解釋變異量", "component": "主成分", "eigenvalue": "特徵值", "explained": "變異數 (%)", "cumulative": "累積 (%)",
+      "scree": "陡坡圖與累積變異數", "scorePlot": "分數圖", "loadingPlot": "負荷量圖", "biplot": "對稱雙標圖",
+      "coefficients": "主成分係數", "loadings": "相關負荷量", "scores": "各列分數",
+      "preprocessing": "前置處理", "variable": "變數", "row": "列 ID", "mean": "平均值", "scale": "除數", "missing": "遺漏值", "nonFinite": "非有限值",
+      "notes": "僅使用完整列。各變數中心化，相關矩陣分析另除以樣本標準差。係數 V 給出分數 ZV；負荷量為變數與分數的相關係數。特徵值為 d²/(N−1)。對稱雙標圖使用 U√D 和 V√D。符號任意。保留規則是描述性標準，並非顯著性檢定。"
+    },
     "title": "多變量分析", "variables": "變數", "method": "方法", "missing": "遺漏值", "nonFinite": "非有限值",
     "confidence": "信賴水準 (%)", "invalidDefinition": "請選取 2–64 個不同的連續變數，信賴水準須為 50%–99.9%。",
     "running": "正在計算…", "retry": "重試", "summary": "分析結論", "unavailable": "無法計算",

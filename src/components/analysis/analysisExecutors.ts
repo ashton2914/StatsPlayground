@@ -25,6 +25,7 @@ import type { MsaEmpShiftIdentity, MsaEmpShiftRequest, MsaEmpShiftResponse } fro
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 import type { OcCurveRequest, OcCurveResponse } from "@/types/ocCurve";
+import { isPrincipalComponentsResponse, type PrincipalComponentsRequest, type PrincipalComponentsResponse } from "@/types/principalComponents";
 import { isMultivariateCorrelationResponse, type MultivariateCorrelationRequest, type MultivariateCorrelationResponse } from "@/types/multivariateCorrelation";
 import { isOcCurveResponse } from "@/types/ocCurve";
 import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
@@ -51,6 +52,7 @@ function normalizeFitYByXReportError(error: unknown): string {
 }
 
 export interface AnalysisExecutionDependencies {
+  runPrincipalComponents?: (request: PrincipalComponentsRequest) => Promise<PrincipalComponentsResponse>;
   runMultivariateCorrelation?: (request: MultivariateCorrelationRequest) => Promise<MultivariateCorrelationResponse>;
   runOcCurve?: (request: OcCurveRequest) => Promise<OcCurveResponse>;
   getDatasetGeneration: DistributionReportDependencies["getDatasetGeneration"];
@@ -67,6 +69,7 @@ export interface AnalysisExecutionDependencies {
 }
 
 export type AnalysisExecutionRequestByKind = {
+  principalComponents: PrincipalComponentsRequest;
   multivariateCorrelation: MultivariateCorrelationRequest;
   ocCurve: OcCurveRequest;
   processScreening: ProcessScreeningRequest;
@@ -80,6 +83,7 @@ export type AnalysisExecutionRequestByKind = {
 };
 
 export type AnalysisExecutionResponseByKind = {
+  principalComponents: PrincipalComponentsResponse;
   multivariateCorrelation: MultivariateCorrelationResponse;
   ocCurve: OcCurveResponse;
   processScreening: ProcessScreeningResponse;
@@ -349,6 +353,38 @@ const hypothesisTestExecutor = {
 } satisfies AnalysisExecutor<"hypothesisTest">;
 
 export const analysisExecutors = {
+  principalComponents: {
+    createRequest: (document, generation) => ({
+      analysisKind: "principalComponents", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runPrincipalComponents) return {
+        getDatasetGeneration: overrides.getDatasetGeneration, runPrincipalComponents: overrides.runPrincipalComponents,
+      };
+      const [{ dataService }, { principalComponentsService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/principalComponentsService"),
+      ]);
+      return { getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runPrincipalComponents: overrides?.runPrincipalComponents ?? principalComponentsService.run };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runPrincipalComponents) throw new Error("PrincipalComponents compute dependency is unavailable.");
+      return dependencies.runPrincipalComponents(request);
+    },
+    responseMatches: isPrincipalComponentsResponse,
+    responseIdentityError: "PrincipalComponents response identity or result did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   multivariateCorrelation: {
     createRequest: (document, generation) => ({
       analysisKind: "multivariateCorrelation", analysisId: document.id, datasetId: document.source.datasetId,
@@ -591,6 +627,10 @@ export function hypothesisTestAnalysisDefinitionFingerprint(
 }
 
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["principalComponents"],
+  generation: number,
+): AnalysisExecutionRequestByKind["principalComponents"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["multivariateCorrelation"],
   generation: number,
 ): AnalysisExecutionRequestByKind["multivariateCorrelation"];
@@ -638,6 +678,7 @@ export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind[AnalysisKind],
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
+  if (document.analysisKind === "principalComponents") return analysisExecutors.principalComponents.createRequest(document, generation);
   if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.createRequest(document, generation);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.createRequest(document, generation);
   if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.createRequest(document, generation);

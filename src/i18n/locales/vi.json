@@ -1,5 +1,17 @@
 {
   "multivariate": {
+    "pca": {
+      "title": "Phân tích thành phần chính", "basis": "Cơ sở", "correlation": "Tương quan (chuẩn hóa)", "covariance": "Hiệp phương sai (đơn vị gốc)",
+      "retention": "Quy tắc giữ lại", "count": "Số thành phần", "target": "Mục tiêu phương sai tích lũy (%)",
+      "invalid": "Chọn 2–64 biến liên tục khác nhau và số thành phần hợp lệ hoặc mục tiêu trên 0% đến 100%.",
+      "summary": "{{retained}} thành phần giải thích {{variance}}% phương sai. Hạng số: {{rank}}. Số hàng dùng: {{included}}; bị loại: {{excluded}}.",
+      "deficient": "Một số hướng có phương sai bằng không về mặt số học. Giữ nguyên mọi biến.", "single": "Cần giữ lại ít nhất hai thành phần để vẽ điểm, tải và biểu đồ kép.",
+      "spectrum": "Phương sai giải thích", "component": "Thành phần", "eigenvalue": "Trị riêng", "explained": "Phương sai (%)", "cumulative": "Tích lũy (%)",
+      "scree": "Biểu đồ trị riêng và phương sai tích lũy", "scorePlot": "Biểu đồ điểm", "loadingPlot": "Biểu đồ tải", "biplot": "Biểu đồ kép đối xứng",
+      "coefficients": "Hệ số thành phần", "loadings": "Tải tương quan", "scores": "Điểm từng hàng",
+      "preprocessing": "Tiền xử lý", "variable": "Biến", "row": "ID hàng", "mean": "Trung bình", "scale": "Số chia", "missing": "Thiếu", "nonFinite": "Không hữu hạn",
+      "notes": "Chỉ dùng hàng đầy đủ. Trừ trung bình và chia cho độ lệch chuẩn mẫu nếu dùng tương quan. Hệ số V cho điểm ZV; tải là tương quan với điểm. Trị riêng bằng d²/(N−1). Biểu đồ kép đối xứng dùng U√D và V√D. Dấu tùy ý. Quy tắc giữ lại chỉ mô tả, không phải kiểm định ý nghĩa."
+    },
     "title": "Đa biến", "variables": "Biến", "method": "Phương pháp", "missing": "Giá trị thiếu", "nonFinite": "Giá trị không hữu hạn",
     "confidence": "Mức tin cậy (%)", "invalidDefinition": "Chọn 2–64 biến liên tục khác nhau và mức tin cậy từ 50 đến 99,9%.",
     "running": "Đang tính…", "retry": "Thử lại", "summary": "Kết luận", "unavailable": "Không khả dụng",

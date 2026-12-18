@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  principalComponents: {
+    identity: { analysisKind: "principalComponents", definitionKind: "principalComponents" },
+    schema: { document: 1, presentation: 1, layout: "principal-components-v1" },
+    locale: { title: "multivariate.pca.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   multivariateCorrelation: {
     identity: { analysisKind: "multivariateCorrelation", definitionKind: "multivariateCorrelation" },
     schema: { document: 1, presentation: 1, layout: "multivariate-correlation-v1" },

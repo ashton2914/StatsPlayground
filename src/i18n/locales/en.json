@@ -1,5 +1,18 @@
 {
   "multivariate": {
+    "pca": {
+      "title": "Principal Component Analysis", "basis": "Basis", "correlation": "Correlation (standardized)", "covariance": "Covariance (original units)",
+      "retention": "Retention", "count": "Components", "target": "Cumulative variance target (%)",
+      "invalid": "Select 2–64 distinct continuous variables and specify a valid count or a target above 0% and at most 100%.",
+      "summary": "{{retained}} components explain {{variance}}% of variance. Numerical rank: {{rank}}. Rows included: {{included}}; excluded: {{excluded}}.",
+      "deficient": "Some directions have zero numerical variance. All variables were kept.",
+      "single": "Two retained components are required for the score plot, loading plot and biplot.",
+      "spectrum": "Variance explained", "component": "Component", "eigenvalue": "Eigenvalue", "explained": "Variance (%)", "cumulative": "Cumulative (%)",
+      "scree": "Scree and cumulative variance", "scorePlot": "Score plot", "loadingPlot": "Loading plot", "biplot": "Symmetric biplot",
+      "coefficients": "Component coefficients", "loadings": "Correlation loadings", "scores": "Row scores",
+      "preprocessing": "Preprocessing", "variable": "Variable", "row": "Row ID", "mean": "Mean", "scale": "Divisor", "missing": "Missing", "nonFinite": "Non-finite",
+      "notes": "Complete rows only. Center each variable and divide by its sample SD for correlation PCA. Coefficients V give scores ZV; loadings are correlations with scores. Eigenvalues are d²/(N−1). Symmetric biplot: U√D and V√D. Signs are arbitrary. Retention is descriptive, not a significance test."
+    },
     "title": "Multivariate", "variables": "Variables", "method": "Method", "missing": "Missing values", "nonFinite": "Non-finite values",
     "confidence": "Confidence level (%)", "invalidDefinition": "Select 2–64 distinct continuous columns and enter a confidence level from 50 to 99.9%.",
     "running": "Calculating…", "retry": "Retry", "summary": "Findings", "unavailable": "Unavailable",

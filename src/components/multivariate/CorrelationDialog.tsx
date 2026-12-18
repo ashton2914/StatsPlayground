@@ -1,23 +1,30 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { MultivariateCorrelationEditorItem } from "@/components/analysis/adapters/multivariateCorrelationAnalysisAdapter";
 import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
 import { inferFieldType } from "@/graphCore/types";
 import { dataService } from "@/services/dataService";
 import type { DatasetMeta } from "@/types/data";
 import type { MultivariateField } from "@/types/multivariate";
-import { createMultivariateCorrelationDefinition, isMultivariateCorrelationDefinition } from "@/types/multivariateCorrelation";
+import { createMultivariateCorrelationDefinition, isMultivariateCorrelationDefinition, type MultivariateCorrelationDefinition } from "@/types/multivariateCorrelation";
 import { MultivariateRoles } from "./MultivariateRoles";
 import "./multivariate.css";
 
-export function CorrelationDialog({ dataset, defaultName, initialValue, onCancel, onSubmit }: {
-  dataset: DatasetMeta; defaultName: string; initialValue?: MultivariateCorrelationEditorItem;
-  onCancel: () => void; onSubmit: (name: string, value: MultivariateCorrelationEditorItem) => Promise<void>;
+type Editor<D> = { sourceDatasetId: string; definition: D };
+export interface NumericDialogProps<D> {
+  dataset: DatasetMeta; defaultName: string; initialValue?: Editor<D>;
+  onCancel: () => void; onSubmit: (name: string, value: Editor<D>) => Promise<void>;
+}
+
+export function NumericDialog<D extends { variables: MultivariateField[] }>({
+  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children,
+}: NumericDialogProps<D> & {
+  create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
+  title: string; invalid: string; children: (definition: D, setDefinition: (d: D) => void, disabled: boolean) => ReactNode;
 }) {
   const { t } = useTranslation();
   const titleId = useId(), form = useRef<HTMLFormElement>(null), submitting = useRef(false);
-  const [definition, setDefinition] = useState(() => initialValue ? structuredClone(initialValue.definition) : createMultivariateCorrelationDefinition([]));
+  const [definition, setDefinition] = useState(() => initialValue ? structuredClone(initialValue.definition) : create([]));
   const [fields, setFields] = useState<MultivariateField[]>([]), [name, setName] = useState(defaultName);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -31,7 +38,7 @@ export function CorrelationDialog({ dataset, defaultName, initialValue, onCancel
           ? [{ columnId: column.columnId, name: column.name, type: "continuous" }] : [];
       });
       setFields(numeric);
-      if (!initialValue) setDefinition((current) => current.variables.length ? current : createMultivariateCorrelationDefinition(numeric.slice(0, 2)));
+      if (!initialValue) setDefinition((current) => current.variables.length ? current : create(numeric.slice(0, 2)));
       setLoading(false);
     }).catch((e: unknown) => { if (active) { setError(String(e)); setLoading(false); } });
     return () => { active = false; };
@@ -41,7 +48,7 @@ export function CorrelationDialog({ dataset, defaultName, initialValue, onCancel
     form.current?.querySelector<HTMLElement>("input:not(:disabled),button:not(:disabled)")?.focus();
     return () => previous?.focus();
   }, []);
-  const valid = isMultivariateCorrelationDefinition(definition) && definition.variables.every((f) =>
+  const valid = validate(definition) && definition.variables.every((f) =>
     fields.some((available) => available.columnId === f.columnId && available.name === f.name));
   return <div className="sp-dialog-overlay">
     <form ref={form} className="sp-dialog sp-multivariate-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}
@@ -62,27 +69,14 @@ export function CorrelationDialog({ dataset, defaultName, initialValue, onCancel
         catch (e: unknown) { setError(String(e)); }
         finally { submitting.current = false; setBusy(false); }
       }}>
-      <div className="sp-dialog-title" id={titleId}>{t("multivariate.correlation.title")}</div>
+      <div className="sp-dialog-title" id={titleId}>{title}</div>
       <div className="sp-dialog-body">
         <Field label={t("msa.name")}><TextField value={name} onChange={(e) => setName(e.target.value)} disabled={busy || !!initialValue} required /></Field>
         {loading && <p role="status">{t("common.loading")}</p>}
         <MultivariateRoles fields={fields} selected={definition.variables} label={t("multivariate.variables")} disabled={busy || loading}
           onChange={(variables) => setDefinition({ ...definition, variables })} />
-        <Select label={t("multivariate.method")} value={definition.method} disabled={busy || loading}
-          onChange={(e) => { const method = e.target.value; if (method === "pearson" || method === "spearman" || method === "kendall") setDefinition({ ...definition, method }); }}>
-          {(["pearson", "spearman", "kendall"] as const).map((method) => <option value={method} key={method}>{t(`multivariate.correlation.methods.${method}`)}</option>)}
-        </Select>
-        <Select label={t("multivariate.missing")} value={definition.missingPolicy} disabled={busy || loading}
-          onChange={(e) => { const missingPolicy = e.target.value; if (missingPolicy === "pairwise" || missingPolicy === "listwise") setDefinition({ ...definition, missingPolicy }); }}>
-          {(["pairwise", "listwise"] as const).map((policy) => <option key={policy} value={policy}>{t(`multivariate.correlation.${policy}`)}</option>)}
-        </Select>
-        <Select label={t("multivariate.correlation.adjustment")} value={definition.pAdjustment} disabled={busy || loading}
-          onChange={(e) => { const pAdjustment = e.target.value; if (pAdjustment === "none" || pAdjustment === "holm") setDefinition({ ...definition, pAdjustment }); }}>
-          <option value="none">{t("multivariate.correlation.unadjusted")}</option><option value="holm">{t("multivariate.correlation.holm")}</option>
-        </Select>
-        <NumberField label={t("multivariate.confidence")} value={definition.confidenceLevel ? Number((definition.confidenceLevel * 100).toFixed(8)) : ""} min={50} max={99.9} step={0.1} disabled={busy || loading}
-          onValueChange={(value) => setDefinition({ ...definition, confidenceLevel: value === null ? 0 : value / 100 })} />
-        {!loading && !valid && <p role="alert">{t("multivariate.invalidDefinition")}</p>}
+        {children(definition, setDefinition, busy || loading)}
+        {!loading && !valid && <p role="alert">{invalid}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
       <div className="sp-dialog-footer">
@@ -91,4 +85,27 @@ export function CorrelationDialog({ dataset, defaultName, initialValue, onCancel
       </div>
     </form>
   </div>;
+}
+
+export function CorrelationDialog(props: NumericDialogProps<MultivariateCorrelationDefinition>) {
+  const { t } = useTranslation();
+  return <NumericDialog {...props} title={t("multivariate.correlation.title")} invalid={t("multivariate.invalidDefinition")}
+    create={createMultivariateCorrelationDefinition} validate={isMultivariateCorrelationDefinition}>
+    {(definition, setDefinition, disabled) => <>
+        <Select label={t("multivariate.method")} value={definition.method} disabled={disabled}
+          onChange={(e) => { const method = e.target.value; if (method === "pearson" || method === "spearman" || method === "kendall") setDefinition({ ...definition, method }); }}>
+          {(["pearson", "spearman", "kendall"] as const).map((method) => <option value={method} key={method}>{t(`multivariate.correlation.methods.${method}`)}</option>)}
+        </Select>
+        <Select label={t("multivariate.missing")} value={definition.missingPolicy} disabled={disabled}
+          onChange={(e) => { const missingPolicy = e.target.value; if (missingPolicy === "pairwise" || missingPolicy === "listwise") setDefinition({ ...definition, missingPolicy }); }}>
+          {(["pairwise", "listwise"] as const).map((policy) => <option key={policy} value={policy}>{t(`multivariate.correlation.${policy}`)}</option>)}
+        </Select>
+        <Select label={t("multivariate.correlation.adjustment")} value={definition.pAdjustment} disabled={disabled}
+          onChange={(e) => { const pAdjustment = e.target.value; if (pAdjustment === "none" || pAdjustment === "holm") setDefinition({ ...definition, pAdjustment }); }}>
+          <option value="none">{t("multivariate.correlation.unadjusted")}</option><option value="holm">{t("multivariate.correlation.holm")}</option>
+        </Select>
+        <NumberField label={t("multivariate.confidence")} value={definition.confidenceLevel ? Number((definition.confidenceLevel * 100).toFixed(8)) : ""} min={50} max={99.9} step={0.1} disabled={disabled}
+          onValueChange={(value) => setDefinition({ ...definition, confidenceLevel: value === null ? 0 : value / 100 })} />
+    </>}
+  </NumericDialog>;
 }

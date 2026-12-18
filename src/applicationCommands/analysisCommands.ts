@@ -10,6 +10,8 @@ import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation 
 import { createProcessScreeningDocument } from "@/components/analysis/adapters/processScreeningAnalysisAdapter";
 import { createProcessScreeningDefinition, isProcessScreeningDefinition, type ProcessScreeningDefinition, type ProcessScreeningPresentation } from "@/types/processScreening";
 import { createOcCurveDocument } from "@/components/analysis/adapters/ocCurveAnalysisAdapter";
+import { createPrincipalComponentsDocument } from "@/components/analysis/adapters/principalComponentsAnalysisAdapter";
+import { createPrincipalComponentsDefinition, isPrincipalComponentsDefinition, type PrincipalComponentsDefinition, type PrincipalComponentsPresentation } from "@/types/principalComponents";
 import { createMultivariateCorrelationDocument } from "@/components/analysis/adapters/multivariateCorrelationAnalysisAdapter";
 import { createMultivariateCorrelationDefinition, isMultivariateCorrelationDefinition, type MultivariateCorrelationDefinition, type MultivariateCorrelationPresentation } from "@/types/multivariateCorrelation";
 import { createOcCurveDefinition, isOcCurveDefinition, type OcCurveDefinition, type OcCurvePresentation } from "@/types/ocCurve";
@@ -179,6 +181,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "principalComponents") return `${i18n.t("multivariate.pca.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "multivariateCorrelation") return `${i18n.t("multivariate.correlation.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "ocCurve") return `${i18n.t("ocCurve.title")} ${items.filter((i) => i.analysisKind === "ocCurve").length + 1}`;
   if (kind === "processScreening") return `${i18n.t("processScreening.title")} ${items.filter((i) => i.analysisKind === "processScreening").length + 1}`;
@@ -270,6 +273,14 @@ function validateOcCurveDraft(definition: OcCurveDefinition, presentation: OcCur
   }
 }
 
+function validatePrincipalComponentsDraft(definition: PrincipalComponentsDefinition, presentation: PrincipalComponentsPresentation | undefined): void {
+  if (!isPrincipalComponentsDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "principal-components-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.pca.invalid"));
+  }
+}
+
 function validateMultivariateCorrelationDraft(definition: MultivariateCorrelationDefinition, presentation: MultivariateCorrelationPresentation | undefined): void {
   if (!isMultivariateCorrelationDefinition(definition) || presentation !== undefined && (!presentation
     || presentation.schemaVersion !== 1 || presentation.layout !== "multivariate-correlation-v1"
@@ -279,6 +290,7 @@ function validateMultivariateCorrelationDraft(definition: MultivariateCorrelatio
 }
 
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "principalComponents") return analysisExecutors.principalComponents.fingerprint(document);
   if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.fingerprint(document);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(document);
   if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.fingerprint(document);
@@ -659,6 +671,13 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  principalComponents: {
+    async create(input, context) {
+      validatePrincipalComponentsDraft(input.draft.definition, input.draft.presentation);
+      return createPrincipalComponentsDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   multivariateCorrelation: {
     async create(input, context) {
       validateMultivariateCorrelationDraft(input.draft.definition, input.draft.presentation);
@@ -797,6 +816,13 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  principalComponents: {
+    buildNext(current, input, updatedAt) {
+      validatePrincipalComponentsDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
   multivariateCorrelation: {
     buildNext(current, input, updatedAt) {
       validateMultivariateCorrelationDraft(input.draft.definition, input.draft.presentation);
@@ -1376,6 +1402,23 @@ export const analysisCommandSchemas = (() => {
     },
     additionalProperties: false,
   });
+  const pcaDefinition = objectSchema({
+    required: ["kind", "variables", "basis", "retention"],
+    properties: {
+      kind: { type: "string", const: "principalComponents" },
+      variables: arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+        properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+        additionalProperties: false }), { minItems: 2, maxItems: 64 }),
+      basis: enumSchema(["correlation", "covariance"]),
+      retention: { type: "object", oneOf: [
+        objectSchema({ required: ["type", "count"], properties: { type: { type: "string", const: "count" }, count: { type: "integer", minimum: 1, maximum: 64 } }, additionalProperties: false }),
+        objectSchema({ required: ["type", "percent"], properties: { type: { type: "string", const: "cumulativeVariance" }, percent: numberSchema({ minimum: 0, maximum: 100 }) }, additionalProperties: false }),
+      ] },
+    }, additionalProperties: false,
+  });
+  const pcaPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "principal-components-v1" },
+  }, additionalProperties: false });
   const correlationDefinition = objectSchema({
     required: ["kind", "variables", "method", "missingPolicy", "confidenceLevel", "pAdjustment"],
     properties: {
@@ -1391,6 +1434,18 @@ export const analysisCommandSchemas = (() => {
     schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "multivariate-correlation-v1" },
   }, additionalProperties: false });
   return {
+    principalComponents: {
+      analysisKind: "principalComponents", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "principalComponents" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: pcaDefinition, presentation: pcaPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "principalComponents" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: pcaDefinition, presentation: pcaPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
     multivariateCorrelation: {
       analysisKind: "multivariateCorrelation", supportsGraphPresentation: false, supportsReportEmbedding: true,
       create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
@@ -1609,6 +1664,20 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  principalComponents: {
+    analysisKind: "principalComponents",
+    create: { analysisKind: "principalComponents", sourceDatasetId: "dataset-1",
+      draft: { definition: createPrincipalComponentsDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "principalComponents",
+      draft: { definition: { ...createPrincipalComponentsDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), basis: "covariance" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
   multivariateCorrelation: {
     analysisKind: "multivariateCorrelation",
     create: { analysisKind: "multivariateCorrelation", sourceDatasetId: "dataset-1",

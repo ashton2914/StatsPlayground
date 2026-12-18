@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "principalComponents",
+      "documentSchemaVersion": 1,
+      "definitionKind": "principalComponents",
+      "presentation": { "schemaVersion": 1, "layout": "principal-components-v1" }
+    },
+    {
       "analysisKind": "multivariateCorrelation",
       "documentSchemaVersion": 1,
       "definitionKind": "multivariateCorrelation",

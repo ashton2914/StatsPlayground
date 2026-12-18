@@ -1,5 +1,17 @@
 {
   "multivariate": {
+    "pca": {
+      "title": "主成分分析", "basis": "分析基础", "correlation": "相关矩阵（标准化）", "covariance": "协方差矩阵（原始单位）",
+      "retention": "保留规则", "count": "主成分数", "target": "累计方差目标 (%)",
+      "invalid": "请选择 2–64 个不同的连续变量，并指定有效的主成分数或大于 0% 且不超过 100% 的目标。",
+      "summary": "保留 {{retained}} 个主成分，解释 {{variance}}% 的方差。数值秩：{{rank}}。纳入 {{included}} 行，排除 {{excluded}} 行。",
+      "deficient": "部分方向的数值方差为零。已保留所有变量。", "single": "得分图、载荷图和双标图需要至少保留两个主成分。",
+      "spectrum": "方差解释率", "component": "主成分", "eigenvalue": "特征值", "explained": "方差 (%)", "cumulative": "累计 (%)",
+      "scree": "碎石图与累计方差", "scorePlot": "得分图", "loadingPlot": "载荷图", "biplot": "对称双标图",
+      "coefficients": "主成分系数", "loadings": "相关载荷", "scores": "各行得分",
+      "preprocessing": "预处理", "variable": "变量", "row": "行 ID", "mean": "均值", "scale": "除数", "missing": "缺失值", "nonFinite": "非有限值",
+      "notes": "仅使用完整行。各变量中心化，相关矩阵分析还需除以样本标准差。系数 V 给出得分 ZV；载荷为变量与得分的相关系数。特征值为 d²/(N−1)。对称双标图使用 U√D 和 V√D。符号任意。保留规则是描述性标准，不是显著性检验。"
+    },
     "title": "多变量分析", "variables": "变量", "method": "方法", "missing": "缺失值", "nonFinite": "非有限值",
     "confidence": "置信水平 (%)", "invalidDefinition": "请选择 2–64 个不同的连续变量，置信水平须为 50%–99.9%。",
     "running": "正在计算…", "retry": "重试", "summary": "分析结论", "unavailable": "不可用",

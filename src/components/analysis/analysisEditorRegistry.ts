@@ -26,11 +26,13 @@ import { toControlChartEditor, patchControlChartDocument, type ControlChartEdito
 import { toParetoEditor, patchParetoDocument, type ParetoEditorItem } from "./adapters/paretoAnalysisAdapter";
 import { toProcessScreeningEditor, patchProcessScreeningDocument, type ProcessScreeningEditorItem } from "./adapters/processScreeningAnalysisAdapter";
 import { toOcCurveEditor, patchOcCurveDocument, type OcCurveEditorItem } from "./adapters/ocCurveAnalysisAdapter";
+import { toPrincipalComponentsEditor, patchPrincipalComponentsDocument, type PrincipalComponentsEditorItem } from "./adapters/principalComponentsAnalysisAdapter";
 import { toMultivariateCorrelationEditor, patchMultivariateCorrelationDocument, type MultivariateCorrelationEditorItem } from "./adapters/multivariateCorrelationAnalysisAdapter";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 export type AnalysisEditorItemByKind = {
+  principalComponents: PrincipalComponentsEditorItem;
   multivariateCorrelation: MultivariateCorrelationEditorItem;
   ocCurve: OcCurveEditorItem;
   processScreening: ProcessScreeningEditorItem;
@@ -58,6 +60,14 @@ interface AnalysisEditorPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisEditorRegistry = {
+  principalComponents: {
+    describe: (document, _dataset, t) => [
+      { key: "variables", label: t("multivariate.variables"), value: document.definition.variables.map((f) => f.name).join(", ") },
+      { key: "basis", label: t("multivariate.pca.basis"), value: t(`multivariate.pca.${document.definition.basis}`) },
+    ],
+    toEditor: toPrincipalComponentsEditor,
+    createPatch: patchPrincipalComponentsDocument,
+  },
   multivariateCorrelation: {
     describe: (document, _dataset, t) => [
       { key: "variables", label: t("multivariate.variables"), value: document.definition.variables.map((f) => f.name).join(", ") },
@@ -139,6 +149,9 @@ export const analysisEditorRegistry = {
 } satisfies { [Kind in AnalysisKind]: AnalysisEditorPolicy<Kind> | null };
 
 export function describeAnalysisDocument(
+  document: AnalysisDocumentByKind["principalComponents"], dataset: DatasetMeta | null, translate: Translate,
+): AnalysisSummaryEntry[];
+export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["multivariateCorrelation"], dataset: DatasetMeta | null, translate: Translate,
 ): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
@@ -181,6 +194,7 @@ export function describeAnalysisDocument(
   dataset: DatasetMeta | null,
   translate: Translate,
 ): AnalysisSummaryEntry[] {
+  if (document.analysisKind === "principalComponents") return analysisEditorRegistry.principalComponents.describe(document, dataset, translate);
   if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.describe(document, dataset, translate);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.describe(document, dataset, translate);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.describe(document, dataset, translate);
@@ -199,6 +213,7 @@ export function describeAnalysisDocument(
   return analysisEditorRegistry.hypothesisTest.describe(document, dataset, translate);
 }
 
+export function toAnalysisEditorItem(document: AnalysisDocumentByKind["principalComponents"]): PrincipalComponentsEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["multivariateCorrelation"]): MultivariateCorrelationEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["ocCurve"]): OcCurveEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["processScreening"]): ProcessScreeningEditorItem;
@@ -220,6 +235,7 @@ export function toAnalysisEditorItem(
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind[AnalysisKind],
 ): AnalysisEditorItemByKind[AnalysisKind] {
+  if (document.analysisKind === "principalComponents") return analysisEditorRegistry.principalComponents.toEditor(document);
   if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.toEditor(document);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.toEditor(document);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.toEditor(document);
@@ -238,6 +254,7 @@ export function toAnalysisEditorItem(
   return analysisEditorRegistry.hypothesisTest.toEditor(document);
 }
 
+export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["principalComponents"], submitted: PrincipalComponentsEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["multivariateCorrelation"], submitted: MultivariateCorrelationEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["ocCurve"], submitted: OcCurveEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["processScreening"], submitted: ProcessScreeningEditorItem, updatedAt: string): AnalysisDocumentPatch;
@@ -269,6 +286,7 @@ export function createAnalysisEditorPatch(
   submitted: AnalysisEditorItemByKind[AnalysisKind],
   updatedAt: string,
 ): AnalysisDocumentPatch {
+  if (document.analysisKind === "principalComponents") return analysisEditorRegistry.principalComponents.createPatch(document, submitted as PrincipalComponentsEditorItem, updatedAt);
   if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.createPatch(document, submitted as MultivariateCorrelationEditorItem, updatedAt);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.createPatch(document, submitted as OcCurveEditorItem, updatedAt);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.createPatch(document, submitted as ProcessScreeningEditorItem, updatedAt);
