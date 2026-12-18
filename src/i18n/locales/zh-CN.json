@@ -1,4 +1,31 @@
 {
+  "multivariate": {
+    "title": "多变量分析", "variables": "变量", "method": "方法", "missing": "缺失值", "nonFinite": "非有限值",
+    "confidence": "置信水平 (%)", "invalidDefinition": "请选择 2–64 个不同的连续变量，置信水平须为 50%–99.9%。",
+    "running": "正在计算…", "retry": "重试", "summary": "分析结论", "unavailable": "不可用",
+    "previous": "上一页", "next": "下一页", "page": "第 {{first}}–{{last}} 项，共 {{total}} 项", "sampled": "系统抽样", "notSampled": "全部符合条件的行",
+    "correlation": {
+      "title": "相关性分析", "methods": { "pearson": "皮尔逊 r", "spearman": "斯皮尔曼 ρ", "kendall": "肯德尔 τ-b" },
+      "pairwise": "成对删除", "listwise": "整行删除", "adjustment": "多重比较", "unadjusted": "不校正", "holm": "Holm 校正",
+      "summary": "共 {{rows}} 行，所有变量均完整的有 {{complete}} 行。共 {{pairs}} 对变量。",
+      "evidence": "{{left}} 与 {{right}} 的相关系数为 {{coefficient}}（{{inference}}）。",
+      "significant": "显著", "notSignificant": "不显著",
+      "association": "正负号表示方向，越接近 ±1 关联越强。相关不代表因果，统计显著也不等于实际重要。",
+      "coefficients": "相关系数", "counts": "有效配对数", "heatmap": "相关性热图", "inference": "成对推断",
+      "columns": { "pair": "变量", "coefficient": "相关系数", "n": "样本量", "p": "双侧 p 值", "adjustedP": "判定用 p 值", "interval": "置信区间", "decision": "判定" },
+      "scatterplots": "散点图矩阵", "displaySubset": "绘图变量（选 2–4 个）", "displayNotice": "绘图数据：{{count}} 行（{{sampled}}）。各图仅使用有效配对，统计计算使用全部符合条件的数据。",
+      "warnings": {
+        "unadjustedTests": "p 值未校正：检验多对变量会增加假阳性风险。",
+        "pairwiseNotPsd": "各变量对可能使用不同观测值，矩阵不一定为半正定。",
+        "approximateRankInference": "秩相关检验的 p 值为近似值。", "tiedRanks": "存在并列秩，请谨慎解释近似结果。",
+        "smallRankSample": "部分变量对的观测数少于 30，秩检验近似值可能不可靠。", "unavailablePairs": "部分相关系数不可用，原因见系数矩阵。"
+      },
+      "reasons": { "insufficient": "有效配对不足两个", "constant": "变量为常量", "numericalFailure": "数值计算失败", "insufficientInference": "N < 3", "insufficientInterval": "N < 4", "rankIntervalDeferred": "仅限皮尔逊" },
+      "methodNotes": "皮尔逊检验线性相关，假设观测独立且服从二元正态分布。斯皮尔曼使用平均秩和 t 近似；肯德尔 τ-b 使用并列秩校正的正态近似。",
+      "intervalNotes": "N > 3 时用 Fisher z 计算 {{confidence}}% 皮尔逊区间。完全相关时显示极限端点。α = 1 − 置信水平；可选 Holm 校正。",
+      "limits": "不填补排除值。Holm 校正计入所有变量对，包括无法检验的变量对。"
+    }
+  },
   "engineeringContext": {
     "title": "工程上下文",
     "source": "来源表",

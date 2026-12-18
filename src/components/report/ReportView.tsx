@@ -26,6 +26,7 @@ interface ReportViewProps {
   msaOptions?: readonly ReportLinkOption[];
   paretoOptions?: readonly ReportLinkOption[];
   ocCurveOptions?: readonly ReportLinkOption[];
+  multivariateCorrelationOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
   distributionOptions: readonly ReportLinkOption[];
   onMarkdownChange: (markdown: string) => void;
@@ -42,6 +43,7 @@ export function ReportView({
   msaOptions,
   paretoOptions,
   ocCurveOptions,
+  multivariateCorrelationOptions,
   tabulateOptions,
   distributionOptions,
   onMarkdownChange,
@@ -108,6 +110,7 @@ export function ReportView({
           msaOptions={msaOptions}
           paretoOptions={paretoOptions}
           ocCurveOptions={ocCurveOptions}
+          multivariateCorrelationOptions={multivariateCorrelationOptions}
           tabulateOptions={tabulateOptions}
           distributionOptions={distributionOptions}
         />

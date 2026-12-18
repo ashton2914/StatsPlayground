@@ -26,10 +26,12 @@ import { toControlChartEditor, patchControlChartDocument, type ControlChartEdito
 import { toParetoEditor, patchParetoDocument, type ParetoEditorItem } from "./adapters/paretoAnalysisAdapter";
 import { toProcessScreeningEditor, patchProcessScreeningDocument, type ProcessScreeningEditorItem } from "./adapters/processScreeningAnalysisAdapter";
 import { toOcCurveEditor, patchOcCurveDocument, type OcCurveEditorItem } from "./adapters/ocCurveAnalysisAdapter";
+import { toMultivariateCorrelationEditor, patchMultivariateCorrelationDocument, type MultivariateCorrelationEditorItem } from "./adapters/multivariateCorrelationAnalysisAdapter";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 export type AnalysisEditorItemByKind = {
+  multivariateCorrelation: MultivariateCorrelationEditorItem;
   ocCurve: OcCurveEditorItem;
   processScreening: ProcessScreeningEditorItem;
   pareto: ParetoEditorItem;
@@ -56,6 +58,15 @@ interface AnalysisEditorPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisEditorRegistry = {
+  multivariateCorrelation: {
+    describe: (document, _dataset, t) => [
+      { key: "variables", label: t("multivariate.variables"), value: document.definition.variables.map((f) => f.name).join(", ") },
+      { key: "method", label: t("multivariate.method"), value: t(`multivariate.correlation.methods.${document.definition.method}`) },
+      { key: "missing", label: t("multivariate.missing"), value: t(`multivariate.correlation.${document.definition.missingPolicy}`) },
+    ],
+    toEditor: toMultivariateCorrelationEditor,
+    createPatch: patchMultivariateCorrelationDocument,
+  },
   ocCurve: {
     describe: (document, _dataset, t) => [
       { key: "model", label: t("ocCurve.model"), value: t(`ocCurve.models.${document.definition.model.type}`) },
@@ -128,6 +139,9 @@ export const analysisEditorRegistry = {
 } satisfies { [Kind in AnalysisKind]: AnalysisEditorPolicy<Kind> | null };
 
 export function describeAnalysisDocument(
+  document: AnalysisDocumentByKind["multivariateCorrelation"], dataset: DatasetMeta | null, translate: Translate,
+): AnalysisSummaryEntry[];
+export function describeAnalysisDocument(
   document: AnalysisDocumentByKind["ocCurve"], dataset: DatasetMeta | null, translate: Translate,
 ): AnalysisSummaryEntry[];
 export function describeAnalysisDocument(
@@ -167,6 +181,7 @@ export function describeAnalysisDocument(
   dataset: DatasetMeta | null,
   translate: Translate,
 ): AnalysisSummaryEntry[] {
+  if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.describe(document, dataset, translate);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.describe(document, dataset, translate);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.describe(document, dataset, translate);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.describe(document, dataset, translate);
@@ -184,6 +199,7 @@ export function describeAnalysisDocument(
   return analysisEditorRegistry.hypothesisTest.describe(document, dataset, translate);
 }
 
+export function toAnalysisEditorItem(document: AnalysisDocumentByKind["multivariateCorrelation"]): MultivariateCorrelationEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["ocCurve"]): OcCurveEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["processScreening"]): ProcessScreeningEditorItem;
 export function toAnalysisEditorItem(document: AnalysisDocumentByKind["pareto"]): ParetoEditorItem;
@@ -204,6 +220,7 @@ export function toAnalysisEditorItem(
 export function toAnalysisEditorItem(
   document: AnalysisDocumentByKind[AnalysisKind],
 ): AnalysisEditorItemByKind[AnalysisKind] {
+  if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.toEditor(document);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.toEditor(document);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.toEditor(document);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.toEditor(document);
@@ -221,6 +238,7 @@ export function toAnalysisEditorItem(
   return analysisEditorRegistry.hypothesisTest.toEditor(document);
 }
 
+export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["multivariateCorrelation"], submitted: MultivariateCorrelationEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["ocCurve"], submitted: OcCurveEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["processScreening"], submitted: ProcessScreeningEditorItem, updatedAt: string): AnalysisDocumentPatch;
 export function createAnalysisEditorPatch(document: AnalysisDocumentByKind["pareto"], submitted: ParetoEditorItem, updatedAt: string): AnalysisDocumentPatch;
@@ -251,6 +269,7 @@ export function createAnalysisEditorPatch(
   submitted: AnalysisEditorItemByKind[AnalysisKind],
   updatedAt: string,
 ): AnalysisDocumentPatch {
+  if (document.analysisKind === "multivariateCorrelation") return analysisEditorRegistry.multivariateCorrelation.createPatch(document, submitted as MultivariateCorrelationEditorItem, updatedAt);
   if (document.analysisKind === "ocCurve") return analysisEditorRegistry.ocCurve.createPatch(document, submitted as OcCurveEditorItem, updatedAt);
   if (document.analysisKind === "processScreening") return analysisEditorRegistry.processScreening.createPatch(document, submitted as ProcessScreeningEditorItem, updatedAt);
   if (document.analysisKind === "pareto") return analysisEditorRegistry.pareto.createPatch(document, submitted as ParetoEditorItem, updatedAt);

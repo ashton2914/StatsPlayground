@@ -46,6 +46,11 @@ function applyAnalysisPatch(analysis: AnalysisDocument, patch: AnalysisDocumentP
     ...(patch.configRevision !== undefined ? { configRevision: patch.configRevision } : {}),
     ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
   };
+  if (analysis.analysisKind === "multivariateCorrelation") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "multivariateCorrelation" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "multivariate-correlation-v1" ? { presentation: patch.presentation } : {}) };
+  }
   if (analysis.analysisKind === "ocCurve") {
     return { ...analysis, ...shared,
       ...(patch.definition?.kind === "ocCurve" ? { definition: patch.definition } : {}),

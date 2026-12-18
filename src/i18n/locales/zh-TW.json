@@ -1,4 +1,31 @@
 {
+  "multivariate": {
+    "title": "多變量分析", "variables": "變數", "method": "方法", "missing": "遺漏值", "nonFinite": "非有限值",
+    "confidence": "信賴水準 (%)", "invalidDefinition": "請選取 2–64 個不同的連續變數，信賴水準須為 50%–99.9%。",
+    "running": "正在計算…", "retry": "重試", "summary": "分析結論", "unavailable": "無法計算",
+    "previous": "上一頁", "next": "下一頁", "page": "第 {{first}}–{{last}} 項，共 {{total}} 項", "sampled": "系統抽樣", "notSampled": "所有符合條件的列",
+    "correlation": {
+      "title": "相關分析", "methods": { "pearson": "皮爾森 r", "spearman": "史皮爾曼 ρ", "kendall": "肯德爾 τ-b" },
+      "pairwise": "成對刪除", "listwise": "整列刪除", "adjustment": "多重比較", "unadjusted": "不校正", "holm": "Holm 校正",
+      "summary": "共 {{rows}} 列，所有變數均完整的有 {{complete}} 列。共 {{pairs}} 對變數。",
+      "evidence": "{{left}} 與 {{right}} 的相關係數為 {{coefficient}}（{{inference}}）。",
+      "significant": "顯著", "notSignificant": "不顯著",
+      "association": "正負號表示方向，越接近 ±1 關聯越強。相關不代表因果，統計顯著也不等於實際重要。",
+      "coefficients": "相關係數", "counts": "有效配對數", "heatmap": "相關熱圖", "inference": "成對推論",
+      "columns": { "pair": "變數", "coefficient": "相關係數", "n": "樣本數", "p": "雙尾 p 值", "adjustedP": "判定用 p 值", "interval": "信賴區間", "decision": "判定" },
+      "scatterplots": "散佈圖矩陣", "displaySubset": "繪圖變數（選 2–4 個）", "displayNotice": "繪圖資料：{{count}} 列（{{sampled}}）。各圖僅使用有效配對，統計計算使用所有符合條件的資料。",
+      "warnings": {
+        "unadjustedTests": "p 值未校正：檢定多對變數會增加偽陽性風險。",
+        "pairwiseNotPsd": "各變數對可能使用不同觀測值，矩陣不一定為半正定。",
+        "approximateRankInference": "等級相關檢定的 p 值為近似值。", "tiedRanks": "存在同分等級，請謹慎解讀近似結果。",
+        "smallRankSample": "部分變數對的觀測數少於 30，等級檢定近似值可能不可靠。", "unavailablePairs": "部分相關係數無法計算，原因見係數矩陣。"
+      },
+      "reasons": { "insufficient": "有效配對不足兩個", "constant": "變數為常數", "numericalFailure": "數值計算失敗", "insufficientInference": "N < 3", "insufficientInterval": "N < 4", "rankIntervalDeferred": "僅限皮爾森" },
+      "methodNotes": "皮爾森檢定線性相關，假設觀測獨立且服從二元常態分配。史皮爾曼使用平均等級與 t 近似；肯德爾 τ-b 使用同分校正的常態近似。",
+      "intervalNotes": "N > 3 時用 Fisher z 計算 {{confidence}}% 皮爾森區間。完全相關時顯示極限端點。α = 1 − 信賴水準；可選 Holm 校正。",
+      "limits": "不填補排除值。Holm 校正計入所有變數對，包括無法檢定的變數對。"
+    }
+  },
   "engineeringContext": {
     "title": "工程脈絡",
     "source": "來源表",

@@ -1,4 +1,31 @@
 {
+  "multivariate": {
+    "title": "Multivariate", "variables": "Variables", "method": "Method", "missing": "Missing values", "nonFinite": "Non-finite values",
+    "confidence": "Confidence level (%)", "invalidDefinition": "Select 2–64 distinct continuous columns and enter a confidence level from 50 to 99.9%.",
+    "running": "Calculating…", "retry": "Retry", "summary": "Findings", "unavailable": "Unavailable",
+    "previous": "Previous", "next": "Next", "page": "{{first}}–{{last}} of {{total}}", "sampled": "systematic sample", "notSampled": "all eligible rows",
+    "correlation": {
+      "title": "Correlation Analysis", "methods": { "pearson": "Pearson r", "spearman": "Spearman ρ", "kendall": "Kendall τ-b" },
+      "pairwise": "Complete pairs", "listwise": "Complete rows", "adjustment": "Multiple comparisons", "unadjusted": "None", "holm": "Holm",
+      "summary": "{{rows}} rows; {{complete}} complete across all variables. {{pairs}} unique pairs.",
+      "evidence": "{{left}} and {{right}}: coefficient {{coefficient}} ({{inference}}).",
+      "significant": "Significant", "notSignificant": "Not significant",
+      "association": "The sign gives direction. Values closer to ±1 indicate stronger association, not causation. Significance alone does not establish practical importance.",
+      "coefficients": "Correlation coefficients", "counts": "Pair counts", "heatmap": "Correlation heatmap", "inference": "Pairwise inference",
+      "columns": { "pair": "Variables", "coefficient": "Coefficient", "n": "N", "p": "Two-sided p", "adjustedP": "Decision p", "interval": "Confidence interval", "decision": "Decision" },
+      "scatterplots": "Scatterplot matrix", "displaySubset": "Plot variables (choose 2–4)", "displayNotice": "Plot source: {{count}} rows ({{sampled}}). Each plot uses available pairs. Statistics use all eligible data.",
+      "warnings": {
+        "unadjustedTests": "Unadjusted p-values: testing many pairs increases the chance of false positives.",
+        "pairwiseNotPsd": "Pairs can have different observations. This matrix may not be positive semidefinite.",
+        "approximateRankInference": "Rank-test p-values are approximate.", "tiedRanks": "Ties are present; interpret rank approximations cautiously.",
+        "smallRankSample": "Some pairs have fewer than 30 observations. Rank approximations may be unreliable.", "unavailablePairs": "Some correlations are unavailable. See the coefficient matrix for reasons."
+      },
+      "reasons": { "insufficient": "Fewer than two pairs", "constant": "Constant variable", "numericalFailure": "Numerical failure", "insufficientInference": "N < 3", "insufficientInterval": "N < 4", "rankIntervalDeferred": "Pearson only" },
+      "methodNotes": "Pearson tests linear association assuming independent bivariate normal observations. Spearman uses average ranks and a t approximation. Kendall τ-b uses a tie-corrected normal approximation.",
+      "intervalNotes": "{{confidence}}% Pearson intervals use Fisher z for N > 3. Perfect associations show their limiting endpoints. Decisions use α = 1 − confidence, with Holm adjustment when selected.",
+      "limits": "Excluded values are not imputed. Holm counts all unique pairs, including pairs with unavailable tests."
+    }
+  },
   "engineeringContext": {
     "title": "Engineering context",
     "source": "Source table",

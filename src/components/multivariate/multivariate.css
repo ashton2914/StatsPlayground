@@ -1,0 +1,5 @@
+.sp-multivariate-dialog { width: min(580px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+.sp-multivariate-dialog .sp-dialog-body { overflow-y: auto; }
+.sp-multivariate-roles { display: flex; flex-wrap: wrap; gap: 8px 16px; max-height: 180px; overflow: auto; min-width: 0; border: 1px solid var(--border-default); }
+.sp-multivariate-scatter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; min-width: 0; }
+.sp-multivariate-scatter > * { min-width: 0; }

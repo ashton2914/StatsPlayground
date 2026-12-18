@@ -40,6 +40,7 @@ mod tests {
     fn command_classes() -> HashMap<&'static str, CommandClass> {
         HashMap::from([
             ("commands::oc_curve_commands::run_oc_curve", CommandClass::ReadOnly),
+            ("commands::multivariate_correlation_commands::run_multivariate_correlation", CommandClass::ReadOnly),
             // Explicit benchmark builds/runtime configuration own these artifacts.
             ("commands::project_ui_probe_commands::project_ui_probe_configuration",CommandClass::ProbeControl),
             ("commands::project_ui_probe_commands::project_ui_probe_begin",CommandClass::ProbeControl),

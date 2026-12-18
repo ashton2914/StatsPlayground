@@ -1,0 +1,94 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { MultivariateCorrelationEditorItem } from "@/components/analysis/adapters/multivariateCorrelationAnalysisAdapter";
+import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
+import { inferFieldType } from "@/graphCore/types";
+import { dataService } from "@/services/dataService";
+import type { DatasetMeta } from "@/types/data";
+import type { MultivariateField } from "@/types/multivariate";
+import { createMultivariateCorrelationDefinition, isMultivariateCorrelationDefinition } from "@/types/multivariateCorrelation";
+import { MultivariateRoles } from "./MultivariateRoles";
+import "./multivariate.css";
+
+export function CorrelationDialog({ dataset, defaultName, initialValue, onCancel, onSubmit }: {
+  dataset: DatasetMeta; defaultName: string; initialValue?: MultivariateCorrelationEditorItem;
+  onCancel: () => void; onSubmit: (name: string, value: MultivariateCorrelationEditorItem) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const titleId = useId(), form = useRef<HTMLFormElement>(null), submitting = useRef(false);
+  const [definition, setDefinition] = useState(() => initialValue ? structuredClone(initialValue.definition) : createMultivariateCorrelationDefinition([]));
+  const [fields, setFields] = useState<MultivariateField[]>([]), [name, setName] = useState(defaultName);
+  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    void Promise.all([dataService.getColumnDescriptors(dataset.id), dataService.getColumnDisplayProps(dataset.id)]).then(([columns, props]) => {
+      if (!active) return;
+      const numeric = columns.flatMap((column, i): MultivariateField[] => {
+        const role = props.find((p) => p.colIndex === i)?.extras?.role;
+        return inferFieldType(column.sqlType) === "continuous" && (role === undefined || role === "continuous")
+          ? [{ columnId: column.columnId, name: column.name, type: "continuous" }] : [];
+      });
+      setFields(numeric);
+      if (!initialValue) setDefinition((current) => current.variables.length ? current : createMultivariateCorrelationDefinition(numeric.slice(0, 2)));
+      setLoading(false);
+    }).catch((e: unknown) => { if (active) { setError(String(e)); setLoading(false); } });
+    return () => { active = false; };
+  }, [dataset.id, dataset.generation, dataset.updatedAt]);
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    form.current?.querySelector<HTMLElement>("input:not(:disabled),button:not(:disabled)")?.focus();
+    return () => previous?.focus();
+  }, []);
+  const valid = isMultivariateCorrelationDefinition(definition) && definition.variables.every((f) =>
+    fields.some((available) => available.columnId === f.columnId && available.name === f.name));
+  return <div className="sp-dialog-overlay">
+    <form ref={form} className="sp-dialog sp-multivariate-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") { e.stopPropagation(); if (!submitting.current) onCancel(); }
+        if (e.key === "Tab") {
+          const nodes = form.current?.querySelectorAll<HTMLElement>("input:not(:disabled),select:not(:disabled),button:not(:disabled)");
+          if (!nodes?.length) return;
+          if (e.shiftKey && document.activeElement === nodes[0]) { e.preventDefault(); nodes[nodes.length - 1].focus(); }
+          else if (!e.shiftKey && document.activeElement === nodes[nodes.length - 1]) { e.preventDefault(); nodes[0].focus(); }
+        }
+      }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (submitting.current || loading || !valid || !name.trim()) return;
+        submitting.current = true; setBusy(true); setError(null);
+        try { await onSubmit(name.trim(), { sourceDatasetId: dataset.id, definition }); }
+        catch (e: unknown) { setError(String(e)); }
+        finally { submitting.current = false; setBusy(false); }
+      }}>
+      <div className="sp-dialog-title" id={titleId}>{t("multivariate.correlation.title")}</div>
+      <div className="sp-dialog-body">
+        <Field label={t("msa.name")}><TextField value={name} onChange={(e) => setName(e.target.value)} disabled={busy || !!initialValue} required /></Field>
+        {loading && <p role="status">{t("common.loading")}</p>}
+        <MultivariateRoles fields={fields} selected={definition.variables} label={t("multivariate.variables")} disabled={busy || loading}
+          onChange={(variables) => setDefinition({ ...definition, variables })} />
+        <Select label={t("multivariate.method")} value={definition.method} disabled={busy || loading}
+          onChange={(e) => { const method = e.target.value; if (method === "pearson" || method === "spearman" || method === "kendall") setDefinition({ ...definition, method }); }}>
+          {(["pearson", "spearman", "kendall"] as const).map((method) => <option value={method} key={method}>{t(`multivariate.correlation.methods.${method}`)}</option>)}
+        </Select>
+        <Select label={t("multivariate.missing")} value={definition.missingPolicy} disabled={busy || loading}
+          onChange={(e) => { const missingPolicy = e.target.value; if (missingPolicy === "pairwise" || missingPolicy === "listwise") setDefinition({ ...definition, missingPolicy }); }}>
+          {(["pairwise", "listwise"] as const).map((policy) => <option key={policy} value={policy}>{t(`multivariate.correlation.${policy}`)}</option>)}
+        </Select>
+        <Select label={t("multivariate.correlation.adjustment")} value={definition.pAdjustment} disabled={busy || loading}
+          onChange={(e) => { const pAdjustment = e.target.value; if (pAdjustment === "none" || pAdjustment === "holm") setDefinition({ ...definition, pAdjustment }); }}>
+          <option value="none">{t("multivariate.correlation.unadjusted")}</option><option value="holm">{t("multivariate.correlation.holm")}</option>
+        </Select>
+        <NumberField label={t("multivariate.confidence")} value={definition.confidenceLevel ? Number((definition.confidenceLevel * 100).toFixed(8)) : ""} min={50} max={99.9} step={0.1} disabled={busy || loading}
+          onValueChange={(value) => setDefinition({ ...definition, confidenceLevel: value === null ? 0 : value / 100 })} />
+        {!loading && !valid && <p role="alert">{t("multivariate.invalidDefinition")}</p>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+      <div className="sp-dialog-footer">
+        <Button type="button" disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
+        <Button type="submit" variant="primary" disabled={busy || loading || !valid || !name.trim()}>{t(busy ? "multivariate.running" : "common.apply")}</Button>
+      </div>
+    </form>
+  </div>;
+}

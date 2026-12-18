@@ -183,11 +183,8 @@ fn kendall_tau_b_from_pairs(pairs: &[(f64, f64)]) -> Result<f64, CorrelationFail
     let mut y_for_inversions: Vec<f64> = sorted_pairs.iter().map(|(_, y)| *y).collect();
     let discordant = count_inversions(&mut y_for_inversions);
 
-    let concordant = n0
-        .saturating_sub(ties_x)
-        .saturating_sub(ties_y)
-        .saturating_add(ties_xy)
-        .saturating_sub(discordant);
+    // Joint ties were already removed with ties_x; subtract only y-exclusive ties.
+    let concordant = n0 - ties_x - (ties_y - ties_xy) - discordant;
 
     let numerator = concordant as f64 - discordant as f64;
     let denominator = (((n0 - ties_x) as f64) * ((n0 - ties_y) as f64)).sqrt();

@@ -1594,6 +1594,39 @@ pub struct ProcessScreeningAnalysisUpdateDraft {
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateCreateInput<D> {
+    pub source_dataset_id: String,
+    pub draft: MultivariateCreateDraft<D>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateCreateDraft<D> {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: D,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateUpdateInput<D> {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: MultivariateUpdateDraft<D>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateUpdateDraft<D> {
+    pub definition: D,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OcCurveAnalysisCreateInput {
     pub source_dataset_id: String,
     pub draft: OcCurveAnalysisCreateDraft,
@@ -1663,6 +1696,7 @@ pub struct ControlChartAnalysisUpdateDraft {
 pub enum AnalysisCreateToolInput {
     ControlChart(ControlChartAnalysisCreateInput),
     OcCurve(OcCurveAnalysisCreateInput),
+    MultivariateCorrelation(MultivariateCreateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
     ProcessScreening(ProcessScreeningAnalysisCreateInput),
     Distribution(DistributionAnalysisCreateInput),
     FitYByX(FitYByXAnalysisCreateInput),
@@ -1707,6 +1741,7 @@ pub struct HypothesisTestAnalysisUpdateInput {
 pub enum AnalysisUpdateToolInput {
     ControlChart(ControlChartAnalysisUpdateInput),
     OcCurve(OcCurveAnalysisUpdateInput),
+    MultivariateCorrelation(MultivariateUpdateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
     ProcessScreening(ProcessScreeningAnalysisUpdateInput),
     Distribution(DistributionAnalysisUpdateInput),
     FitYByX(FitYByXAnalysisUpdateInput),
@@ -1769,6 +1804,7 @@ pub struct FitModelAnalysisDefinition {
 pub enum AnalysisDefinition {
     ControlChart(crate::models::control_chart::ControlChartDefinition),
     OcCurve(crate::models::oc_curve::OcCurveDefinition),
+    MultivariateCorrelation(crate::models::multivariate_correlation::MultivariateCorrelationDefinition),
     ProcessScreening(crate::models::process_screening::ProcessScreeningDefinition),
     Distribution(DistributionAnalysisDefinition),
     FitYByX(FitYByXAnalysisDefinition),
@@ -1873,6 +1909,7 @@ pub struct DatasetMeta {
 pub enum AnalysisKind {
     ControlChart,
     OcCurve,
+    MultivariateCorrelation,
     ProcessScreening,
     Distribution,
     FitYByX,

@@ -1,0 +1,8 @@
+{
+  "correlation.json": {
+    "source": "Synthetic observations; six joint ties and one discordant pair",
+    "reference": "SciPy 1.18.1",
+    "command": "scipy.stats.kendalltau(x, y, variant='b', method='asymptotic', alternative='two-sided')",
+    "absoluteTolerance": 1e-10
+  }
+}

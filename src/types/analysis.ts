@@ -4,6 +4,7 @@ import type { ControlChartDefinition, ControlChartPresentation } from "./control
 import type { ParetoDefinition, ParetoPresentation } from "./pareto";
 import type { ProcessScreeningDefinition, ProcessScreeningPresentation } from "./processScreening";
 import type { OcCurveDefinition, OcCurvePresentation } from "./ocCurve";
+import type { MultivariateCorrelationDefinition, MultivariateCorrelationPresentation } from "./multivariateCorrelation";
 
 import type { DistributionAnalysisConfig, DistributionItem } from "./distribution";
 import type { EmbeddedGraphConfig } from "./graphBuilder";
@@ -19,7 +20,7 @@ import type {
   HypothesisTestAnalysisPresentation,
 } from "./hypothesisTest";
 
-export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve";
+export type AnalysisKind = "distribution" | "fitYByX" | "fitModel" | "hypothesisTest" | "msa" | "controlChart" | "pareto" | "processScreening" | "ocCurve" | "multivariateCorrelation";
 
 export interface DistributionAnalysisPresentation {
   schemaVersion: 1;
@@ -47,6 +48,7 @@ export type AnalysisPresentation =
   | ParetoPresentation
   | ProcessScreeningPresentation
   | OcCurvePresentation
+  | MultivariateCorrelationPresentation
   | HypothesisTestAnalysisPresentation;
 
 export interface DistributionAnalysisDefinition {
@@ -143,7 +145,15 @@ export type AnalysisDocument =
   | ControlChartAnalysisDocument
   | ParetoAnalysisDocument
   | ProcessScreeningAnalysisDocument
-  | OcCurveAnalysisDocument;
+  | OcCurveAnalysisDocument
+  | MultivariateCorrelationAnalysisDocument;
+
+export interface MultivariateCorrelationAnalysisDocument {
+  schemaVersion: 1; documentType: "analysis"; analysisKind: "multivariateCorrelation";
+  id: string; name: string; configRevision: number; source: { datasetId: string };
+  definition: MultivariateCorrelationDefinition; presentation: MultivariateCorrelationPresentation;
+  createdAt: string; updatedAt: string;
+}
 
 export interface OcCurveAnalysisDocument {
   schemaVersion: 1; documentType: "analysis"; analysisKind: "ocCurve";

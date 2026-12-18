@@ -246,6 +246,7 @@ export interface HypothesisTestAnalysisCreateDraft {
 }
 
 export type AnalysisCreateInputByKind = {
+  multivariateCorrelation: { analysisKind: "multivariateCorrelation"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
   ocCurve: { analysisKind: "ocCurve"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
   processScreening: { analysisKind: "processScreening"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/processScreening").ProcessScreeningDefinition; presentation?: import("@/types/processScreening").ProcessScreeningPresentation } };
   pareto: { analysisKind: "pareto"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/pareto").ParetoDefinition; presentation?: import("@/types/pareto").ParetoPresentation } };
@@ -302,6 +303,7 @@ export interface HypothesisTestAnalysisUpdateDraft {
 
 export type AnalysisUpdateInputByKind = {
   ocCurve: { analysisId: string; analysisKind: "ocCurve"; expectedConfigRevision: number; draft: { definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
+  multivariateCorrelation: { analysisId: string; analysisKind: "multivariateCorrelation"; expectedConfigRevision: number; draft: { definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
   processScreening: { analysisId: string; analysisKind: "processScreening"; expectedConfigRevision: number; draft: { definition: import("@/types/processScreening").ProcessScreeningDefinition; presentation?: import("@/types/processScreening").ProcessScreeningPresentation } };
   pareto: { analysisId: string; analysisKind: "pareto"; expectedConfigRevision: number; draft: { definition: import("@/types/pareto").ParetoDefinition; presentation?: import("@/types/pareto").ParetoPresentation } };
   controlChart: { analysisId: string; analysisKind: "controlChart"; expectedConfigRevision: number; draft: { definition: import("@/types/controlChart").ControlChartDefinition; presentation?: import("@/types/controlChart").ControlChartPresentation } };

@@ -25,6 +25,7 @@ import type { MsaEmpShiftIdentity, MsaEmpShiftRequest, MsaEmpShiftResponse } fro
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 import type { OcCurveRequest, OcCurveResponse } from "@/types/ocCurve";
+import { isMultivariateCorrelationResponse, type MultivariateCorrelationRequest, type MultivariateCorrelationResponse } from "@/types/multivariateCorrelation";
 import { isOcCurveResponse } from "@/types/ocCurve";
 import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
 import { cloneValue } from "@/utils/cloneValue";
@@ -50,6 +51,7 @@ function normalizeFitYByXReportError(error: unknown): string {
 }
 
 export interface AnalysisExecutionDependencies {
+  runMultivariateCorrelation?: (request: MultivariateCorrelationRequest) => Promise<MultivariateCorrelationResponse>;
   runOcCurve?: (request: OcCurveRequest) => Promise<OcCurveResponse>;
   getDatasetGeneration: DistributionReportDependencies["getDatasetGeneration"];
   compute?: DistributionReportDependencies["compute"];
@@ -65,6 +67,7 @@ export interface AnalysisExecutionDependencies {
 }
 
 export type AnalysisExecutionRequestByKind = {
+  multivariateCorrelation: MultivariateCorrelationRequest;
   ocCurve: OcCurveRequest;
   processScreening: ProcessScreeningRequest;
   pareto: ParetoRequest;
@@ -77,6 +80,7 @@ export type AnalysisExecutionRequestByKind = {
 };
 
 export type AnalysisExecutionResponseByKind = {
+  multivariateCorrelation: MultivariateCorrelationResponse;
   ocCurve: OcCurveResponse;
   processScreening: ProcessScreeningResponse;
   pareto: ParetoResponse;
@@ -345,6 +349,38 @@ const hypothesisTestExecutor = {
 } satisfies AnalysisExecutor<"hypothesisTest">;
 
 export const analysisExecutors = {
+  multivariateCorrelation: {
+    createRequest: (document, generation) => ({
+      analysisKind: "multivariateCorrelation", analysisId: document.id, datasetId: document.source.datasetId,
+      generation, configRevision: document.configRevision, definition: cloneValue(document.definition),
+      requestFingerprint: JSON.stringify(stableDistributionReportValue({
+        analysisKind: document.analysisKind, analysisId: document.id,
+        configRevision: document.configRevision, source: document.source, definition: document.definition,
+      })),
+    }),
+    fingerprint: (document) => JSON.stringify(stableDistributionReportValue({
+      analysisKind: document.analysisKind, analysisId: document.id,
+      configRevision: document.configRevision, source: document.source, definition: document.definition,
+    })),
+    requestIdentity: (request) => request == null ? null : JSON.stringify(stableDistributionReportValue(request)),
+    resolveDependencies: async (overrides) => {
+      if (overrides?.getDatasetGeneration && overrides.runMultivariateCorrelation) return {
+        getDatasetGeneration: overrides.getDatasetGeneration, runMultivariateCorrelation: overrides.runMultivariateCorrelation,
+      };
+      const [{ dataService }, { multivariateCorrelationService }] = await Promise.all([
+        import("../../services/dataService"), import("../../services/multivariateCorrelationService"),
+      ]);
+      return { getDatasetGeneration: overrides?.getDatasetGeneration ?? dataService.getDatasetGeneration,
+        runMultivariateCorrelation: overrides?.runMultivariateCorrelation ?? multivariateCorrelationService.run };
+    },
+    compute: (dependencies, request) => {
+      if (!dependencies.runMultivariateCorrelation) throw new Error("Correlation compute dependency is unavailable.");
+      return dependencies.runMultivariateCorrelation(request);
+    },
+    responseMatches: isMultivariateCorrelationResponse,
+    responseIdentityError: "Correlation response identity or result did not match the request.",
+    normalizeError: (error) => error instanceof Error ? error.message : String(error),
+  },
   ocCurve: {
     createRequest: (document, generation) => ({
       analysisKind: "ocCurve", analysisId: document.id, datasetId: document.source.datasetId,
@@ -555,6 +591,10 @@ export function hypothesisTestAnalysisDefinitionFingerprint(
 }
 
 export function createAnalysisExecutionRequest(
+  document: AnalysisDocumentByKind["multivariateCorrelation"],
+  generation: number,
+): AnalysisExecutionRequestByKind["multivariateCorrelation"];
+export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind["ocCurve"],
   generation: number,
 ): AnalysisExecutionRequestByKind["ocCurve"];
@@ -598,6 +638,7 @@ export function createAnalysisExecutionRequest(
   document: AnalysisDocumentByKind[AnalysisKind],
   generation: number,
 ): AnalysisExecutionRequestByKind[AnalysisKind] {
+  if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.createRequest(document, generation);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.createRequest(document, generation);
   if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.createRequest(document, generation);
   if (document.analysisKind === "pareto") return analysisExecutors.pareto.createRequest(document, generation);

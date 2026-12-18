@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "multivariateCorrelation",
+      "documentSchemaVersion": 1,
+      "definitionKind": "multivariateCorrelation",
+      "presentation": { "schemaVersion": 1, "layout": "multivariate-correlation-v1" }
+    },
+    {
       "analysisKind": "ocCurve",
       "documentSchemaVersion": 1,
       "definitionKind": "ocCurve",

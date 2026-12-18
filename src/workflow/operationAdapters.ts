@@ -240,6 +240,7 @@ export const tableTransformOperationAdapter: WorkflowOperationAdapter<BoundTable
 
 function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
   if (analysis.analysisKind === "ocCurve") return tableRequirement([]);
+  if (analysis.analysisKind === "multivariateCorrelation") return tableRequirement(analysis.definition.variables.map((v) => v.name));
   if (analysis.analysisKind === "processScreening") {
     return tableRequirement([...analysis.definition.responses, ...(analysis.definition.order ? [analysis.definition.order] : [])].map((f) => f.name));
   }
@@ -425,6 +426,7 @@ function reportDependencyRef(dependency: ReportDependency): ProjectDocumentRef {
     || dependency.kind === "msa"
     || dependency.kind === "pareto"
     || dependency.kind === "ocCurve"
+    || dependency.kind === "multivariateCorrelation"
   ) {
     return { kind: "analysis", id: dependency.documentId };
   }
@@ -438,6 +440,7 @@ function reportDependencyPayload(dependency: ReportDependency): LineagePort["pay
     || dependency.kind === "msa"
     || dependency.kind === "pareto"
     || dependency.kind === "ocCurve"
+    || dependency.kind === "multivariateCorrelation"
     ? "analysis"
     : dependency.kind;
 }

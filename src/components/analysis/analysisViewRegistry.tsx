@@ -17,6 +17,7 @@ import { ControlChartAnalysisResults } from "./renderers/ControlChartAnalysisRes
 import { ParetoAnalysisResults } from "./renderers/ParetoAnalysisResults";
 import { ProcessScreeningAnalysisResults } from "./renderers/ProcessScreeningAnalysisResults";
 import { OcCurveAnalysisResults } from "./renderers/OcCurveAnalysisResults";
+import { MultivariateCorrelationAnalysisResults } from "./renderers/MultivariateCorrelationAnalysisResults";
 import type { UseAnalysisExecutionRuntime } from "./useAnalysisExecution";
 
 export interface AnalysisViewRuntime extends UseAnalysisExecutionRuntime {
@@ -38,6 +39,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
 }
 
 export const analysisViewRegistry = {
+  multivariateCorrelation: MultivariateCorrelationAnalysisResults,
   ocCurve: OcCurveAnalysisResults,
   processScreening: ProcessScreeningAnalysisResults,
   pareto: ParetoAnalysisResults,

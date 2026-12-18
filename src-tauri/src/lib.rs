@@ -168,6 +168,7 @@ pub fn run() {
             commands::control_chart_commands::inspect_control_chart_selection,
             commands::pareto_commands::run_pareto,
             commands::oc_curve_commands::run_oc_curve,
+            commands::multivariate_correlation_commands::run_multivariate_correlation,
             commands::process_screening_commands::run_process_screening,
             commands::tabulate_commands::prepare_tabulate_session,
             commands::tabulate_commands::get_tabulate_session_status,

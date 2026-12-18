@@ -11,6 +11,7 @@ import type { MsaRequest, MsaResponse } from "@/types/msa";
 import type { ControlChartRequest, ControlChartResponse } from "@/types/controlChart";
 import type { ParetoRequest, ParetoResponse } from "@/types/pareto";
 import type { OcCurveRequest, OcCurveResponse } from "@/types/ocCurve";
+import type { MultivariateCorrelationRequest, MultivariateCorrelationResponse } from "@/types/multivariateCorrelation";
 import type { ProcessScreeningRequest, ProcessScreeningResponse } from "@/types/processScreening";
 
 import {
@@ -118,6 +119,7 @@ function analysisExecutionRequestIdentity(
   item: AnalysisDocument,
   request: AnalysisExecutionRequestByKind[AnalysisKind] | null,
 ): string | null {
+  if (item.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.requestIdentity(request as MultivariateCorrelationRequest | null);
   if (item.analysisKind === "ocCurve") return analysisExecutors.ocCurve.requestIdentity(request as OcCurveRequest | null);
   if (item.analysisKind === "processScreening") return analysisExecutors.processScreening.requestIdentity(request as ProcessScreeningRequest | null);
   if (item.analysisKind === "pareto") return analysisExecutors.pareto.requestIdentity(request as ParetoRequest | null);
@@ -136,6 +138,7 @@ function analysisExecutionRequestIdentity(
 }
 
 function analysisDefinitionFingerprint(item: AnalysisDocument): string {
+  if (item.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.fingerprint(item);
   if (item.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(item);
   if (item.analysisKind === "processScreening") return analysisExecutors.processScreening.fingerprint(item);
   if (item.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(item);
@@ -313,7 +316,9 @@ export function createAnalysisExecutionController(
           request,
         } as AnalysisExecutionState, runningFence);
 
-        const result = item.analysisKind === "ocCurve"
+        const result = item.analysisKind === "multivariateCorrelation"
+          ? await analysisExecutors.multivariateCorrelation.compute(options, request as MultivariateCorrelationRequest)
+          : item.analysisKind === "ocCurve"
           ? await analysisExecutors.ocCurve.compute(options, request as OcCurveRequest)
           : item.analysisKind === "processScreening"
           ? await analysisExecutors.processScreening.compute(options, request as ProcessScreeningRequest)
@@ -364,7 +369,9 @@ export function createAnalysisExecutionController(
           return;
         }
 
-        const responseMatches = item.analysisKind === "ocCurve"
+        const responseMatches = item.analysisKind === "multivariateCorrelation"
+          ? analysisExecutors.multivariateCorrelation.responseMatches(result as MultivariateCorrelationResponse, request as MultivariateCorrelationRequest)
+          : item.analysisKind === "ocCurve"
           ? analysisExecutors.ocCurve.responseMatches(result as OcCurveResponse, request as OcCurveRequest)
           : item.analysisKind === "processScreening"
           ? analysisExecutors.processScreening.responseMatches(result as ProcessScreeningResponse, request as ProcessScreeningRequest)
@@ -402,7 +409,7 @@ export function createAnalysisExecutionController(
             datasetId: running.datasetId,
             configRevision: running.configRevision,
             request,
-            error: item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.responseIdentityError : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.responseIdentityError : item.analysisKind === "pareto" ? analysisExecutors.pareto.responseIdentityError : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
+            error: item.analysisKind === "multivariateCorrelation" ? analysisExecutors.multivariateCorrelation.responseIdentityError : item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.responseIdentityError : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.responseIdentityError : item.analysisKind === "pareto" ? analysisExecutors.pareto.responseIdentityError : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.responseIdentityError : item.analysisKind === "msa" ? analysisExecutors.msa.responseIdentityError : item.analysisKind === "distribution"
               ? analysisExecutors.distribution.responseIdentityError
               : item.analysisKind === "fitYByX"
                 ? analysisExecutors.fitYByX.responseIdentityError
@@ -433,7 +440,7 @@ export function createAnalysisExecutionController(
           datasetId: pending.datasetId,
           configRevision: pending.configRevision,
           request,
-          error: item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.normalizeError(error) : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.normalizeError(error) : item.analysisKind === "pareto" ? analysisExecutors.pareto.normalizeError(error) : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
+          error: item.analysisKind === "multivariateCorrelation" ? analysisExecutors.multivariateCorrelation.normalizeError(error) : item.analysisKind === "ocCurve" ? analysisExecutors.ocCurve.normalizeError(error) : item.analysisKind === "processScreening" ? analysisExecutors.processScreening.normalizeError(error) : item.analysisKind === "pareto" ? analysisExecutors.pareto.normalizeError(error) : item.analysisKind === "controlChart" ? analysisExecutors.controlChart.normalizeError(error) : item.analysisKind === "msa" ? analysisExecutors.msa.normalizeError(error) : item.analysisKind === "distribution"
             ? analysisExecutors.distribution.normalizeError(error)
             : item.analysisKind === "fitYByX"
               ? analysisExecutors.fitYByX.normalizeError(error)
@@ -454,6 +461,7 @@ export async function resolveAnalysisExecutionDependencies(
   item: AnalysisDocument,
   dependencies?: UseAnalysisExecutionRuntime,
 ): Promise<AnalysisExecutionDependencies> {
+  if (item.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.resolveDependencies(dependencies);
   if (item.analysisKind === "ocCurve") return analysisExecutors.ocCurve.resolveDependencies(dependencies);
   if (item.analysisKind === "processScreening") return analysisExecutors.processScreening.resolveDependencies(dependencies);
   if (item.analysisKind === "pareto") return analysisExecutors.pareto.resolveDependencies(dependencies);
@@ -553,6 +561,7 @@ export function useAnalysisExecution(
   const runPareto = dependencies?.runPareto;
   const runProcessScreening = dependencies?.runProcessScreening;
   const runOcCurve = dependencies?.runOcCurve;
+  const runMultivariateCorrelation = dependencies?.runMultivariateCorrelation;
   const getCurrentAnalysis = dependencies?.getCurrentAnalysis;
   const getCurrentDataset = dependencies?.getCurrentDataset;
   const getDatasetGeneration = dependencies?.getDatasetGeneration;
@@ -580,6 +589,7 @@ export function useAnalysisExecution(
           runPareto,
           runProcessScreening,
           runOcCurve,
+          runMultivariateCorrelation,
           getDatasetGeneration,
         });
         if (!mounted) return;
@@ -603,7 +613,9 @@ export function useAnalysisExecution(
             datasetId: dataset.id,
             configRevision: item.configRevision,
             request: null,
-            error: item.analysisKind === "ocCurve"
+            error: item.analysisKind === "multivariateCorrelation"
+              ? analysisExecutors.multivariateCorrelation.normalizeError(error)
+              : item.analysisKind === "ocCurve"
               ? analysisExecutors.ocCurve.normalizeError(error)
               : item.analysisKind === "processScreening"
               ? analysisExecutors.processScreening.normalizeError(error)
@@ -640,6 +652,7 @@ export function useAnalysisExecution(
     runPareto,
     runProcessScreening,
     runOcCurve,
+    runMultivariateCorrelation,
     datasetSignal,
     fingerprint,
     getCurrentAnalysis,

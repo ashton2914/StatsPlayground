@@ -86,7 +86,7 @@ function validateReportDependencies(
     if (item.kind === "tabulate" && tabulateIds.has(item.documentId)) {
       continue;
     }
-    if ((item.kind === "distribution" || item.kind === "fitYByX" || item.kind === "hypothesisTest" || item.kind === "msa" || item.kind === "pareto" || item.kind === "ocCurve")
+    if ((item.kind === "distribution" || item.kind === "fitYByX" || item.kind === "hypothesisTest" || item.kind === "msa" || item.kind === "pareto" || item.kind === "ocCurve" || item.kind === "multivariateCorrelation")
       && analyses.some((analysis) => analysis.id === item.documentId && analysis.analysisKind === item.kind)) {
       continue;
     }

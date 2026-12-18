@@ -20,6 +20,12 @@ export interface AnalysisKindDescriptor<Kind extends AnalysisKind> {
 }
 
 export const analysisKindDescriptors = {
+  multivariateCorrelation: {
+    identity: { analysisKind: "multivariateCorrelation", definitionKind: "multivariateCorrelation" },
+    schema: { document: 1, presentation: 1, layout: "multivariate-correlation-v1" },
+    locale: { title: "multivariate.correlation.title" },
+    capabilities: { graphEditing: false, reportEmbedding: true },
+  },
   ocCurve: {
     identity: { analysisKind: "ocCurve", definitionKind: "ocCurve" },
     schema: { document: 1, presentation: 1, layout: "oc-curve-v1" },

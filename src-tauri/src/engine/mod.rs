@@ -1,4 +1,5 @@
 pub mod correlation;
+pub mod multivariate_correlation;
 pub mod distribution_executor;
 pub mod duckdb_engine;
 pub mod database_storage;

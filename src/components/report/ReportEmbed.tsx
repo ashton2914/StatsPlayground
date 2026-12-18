@@ -20,6 +20,7 @@ import type {
   MsaAnalysisDocument,
   ParetoAnalysisDocument,
   OcCurveAnalysisDocument,
+  MultivariateCorrelationAnalysisDocument,
 } from "@/types/analysis";
 import type { DistributionItem } from "@/types/distribution";
 import type { GraphBuilderItem } from "@/types/graphBuilder";
@@ -48,6 +49,9 @@ const MsaAnalysisReportEmbed = lazy(async () => ({
 const ParetoAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./ParetoAnalysisReportEmbed")).ParetoAnalysisReportEmbed,
 }));
+const MultivariateCorrelationAnalysisReportEmbed = lazy(async () => ({
+  default: (await import("./MultivariateCorrelationAnalysisReportEmbed")).MultivariateCorrelationAnalysisReportEmbed,
+}));
 const OcCurveAnalysisReportEmbed = lazy(async () => ({
   default: (await import("./OcCurveAnalysisReportEmbed")).OcCurveAnalysisReportEmbed,
 }));
@@ -66,6 +70,7 @@ function renderLazyEmbed(children: ReactNode): ReactNode {
 }
 
 type ReportResolvedItemByKind = {
+  multivariateCorrelation: MultivariateCorrelationAnalysisDocument;
   ocCurve: OcCurveAnalysisDocument;
   pareto: ParetoAnalysisDocument;
   msa: MsaAnalysisDocument;
@@ -119,6 +124,7 @@ export interface ReportEmbedProps {
 }
 
 export interface ReportEmbedRuntime {
+  multivariateCorrelation?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   ocCurve?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   pareto?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
   msa?: import("@/components/analysis/useAnalysisExecution").UseAnalysisExecutionRuntime;
@@ -151,6 +157,11 @@ export function resolveReportDependency(
   const analyses = snapshot?.analyses ?? useAnalysisStore.getState().items;
   const tabulates = snapshot?.tabulates ?? useTabulateStore.getState().items;
   const distributions = snapshot?.distributions ?? useDistributionStore.getState().items;
+  if (dependency.kind === "multivariateCorrelation") {
+    const item = analyses.find((a): a is MultivariateCorrelationAnalysisDocument => a.id === dependency.documentId && analysisReportPolicies.multivariateCorrelation.accepts(a));
+    const dataset = item ? findDataset(item.source.datasetId, datasets) : undefined;
+    return item && dataset ? { status: "resolved", source: { kind: "multivariateCorrelation", name: item.name, item, dataset } } : { status: "missing", dependency };
+  }
   if (dependency.kind === "ocCurve") {
     const item = analyses.find((a): a is OcCurveAnalysisDocument => a.id === dependency.documentId && a.analysisKind === "ocCurve");
     const dataset = item ? findDataset(item.source.datasetId, datasets) : undefined;
@@ -306,6 +317,7 @@ function useReportDependencyResolution(dependency: ReportDependency): ReportDepe
 
 function kindLabel(kind: ReportDependency["kind"], t: (key: string, values?: Record<string, string>) => string): string {
   if (kind === "ocCurve") return t("ocCurve.title");
+  if (kind === "multivariateCorrelation") return t("multivariate.correlation.title");
   if (kind === "pareto") return t("pareto.title");
   return t(`report.group.${kind}`, {
     defaultValue:
@@ -362,6 +374,7 @@ class ReportEmbedBoundary extends Component<{
 
 function renderResolvedEmbed(source: ReportResolvedSource, runtime: ReportEmbedRuntime | undefined): ReactNode {
   if (source.kind === "ocCurve") return renderLazyEmbed(<OcCurveAnalysisReportEmbed source={source} runtime={runtime?.ocCurve} />);
+  if (source.kind === "multivariateCorrelation") return renderLazyEmbed(<MultivariateCorrelationAnalysisReportEmbed source={source} runtime={runtime?.multivariateCorrelation} />);
   if (source.kind === "pareto") return renderLazyEmbed(<ParetoAnalysisReportEmbed source={source} runtime={runtime?.pareto} />);
   if (source.kind === "msa") return renderLazyEmbed(<MsaAnalysisReportEmbed source={source} runtime={runtime?.msa} />);
   if (source.kind === "table") {

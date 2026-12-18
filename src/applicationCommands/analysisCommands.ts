@@ -10,6 +10,8 @@ import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation 
 import { createProcessScreeningDocument } from "@/components/analysis/adapters/processScreeningAnalysisAdapter";
 import { createProcessScreeningDefinition, isProcessScreeningDefinition, type ProcessScreeningDefinition, type ProcessScreeningPresentation } from "@/types/processScreening";
 import { createOcCurveDocument } from "@/components/analysis/adapters/ocCurveAnalysisAdapter";
+import { createMultivariateCorrelationDocument } from "@/components/analysis/adapters/multivariateCorrelationAnalysisAdapter";
+import { createMultivariateCorrelationDefinition, isMultivariateCorrelationDefinition, type MultivariateCorrelationDefinition, type MultivariateCorrelationPresentation } from "@/types/multivariateCorrelation";
 import { createOcCurveDefinition, isOcCurveDefinition, type OcCurveDefinition, type OcCurvePresentation } from "@/types/ocCurve";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
 import type {
@@ -177,6 +179,7 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "multivariateCorrelation") return `${i18n.t("multivariate.correlation.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
   if (kind === "ocCurve") return `${i18n.t("ocCurve.title")} ${items.filter((i) => i.analysisKind === "ocCurve").length + 1}`;
   if (kind === "processScreening") return `${i18n.t("processScreening.title")} ${items.filter((i) => i.analysisKind === "processScreening").length + 1}`;
   if (kind === "pareto") return `${i18n.t("pareto.title")} ${items.filter((i) => i.analysisKind === "pareto").length + 1}`;
@@ -267,7 +270,16 @@ function validateOcCurveDraft(definition: OcCurveDefinition, presentation: OcCur
   }
 }
 
+function validateMultivariateCorrelationDraft(definition: MultivariateCorrelationDefinition, presentation: MultivariateCorrelationPresentation | undefined): void {
+  if (!isMultivariateCorrelationDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "multivariate-correlation-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.invalidDefinition"));
+  }
+}
+
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.fingerprint(document);
   if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(document);
   if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.fingerprint(document);
   if (document.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(document);
@@ -647,6 +659,13 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  multivariateCorrelation: {
+    async create(input, context) {
+      validateMultivariateCorrelationDraft(input.draft.definition, input.draft.presentation);
+      return createMultivariateCorrelationDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
   ocCurve: {
     async create(input, context) {
       validateOcCurveDraft(input.draft.definition, input.draft.presentation);
@@ -778,6 +797,13 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  multivariateCorrelation: {
+    buildNext(current, input, updatedAt) {
+      validateMultivariateCorrelationDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
   ocCurve: {
     buildNext(current, input, updatedAt) {
       validateOcCurveDraft(input.draft.definition, input.draft.presentation);
@@ -1350,7 +1376,33 @@ export const analysisCommandSchemas = (() => {
     },
     additionalProperties: false,
   });
+  const correlationDefinition = objectSchema({
+    required: ["kind", "variables", "method", "missingPolicy", "confidenceLevel", "pAdjustment"],
+    properties: {
+      kind: { type: "string", const: "multivariateCorrelation" },
+      variables: arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+        properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+        additionalProperties: false }), { minItems: 2, maxItems: 64 }),
+      method: enumSchema(["pearson", "spearman", "kendall"]), missingPolicy: enumSchema(["pairwise", "listwise"]),
+      confidenceLevel: numberSchema({ minimum: 0.5, maximum: 0.999 }), pAdjustment: enumSchema(["none", "holm"]),
+    }, additionalProperties: false,
+  });
+  const correlationPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "multivariate-correlation-v1" },
+  }, additionalProperties: false });
   return {
+    multivariateCorrelation: {
+      analysisKind: "multivariateCorrelation", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "multivariateCorrelation" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: correlationDefinition, presentation: correlationPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "multivariateCorrelation" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: correlationDefinition, presentation: correlationPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
     ocCurve: {
       analysisKind: "ocCurve", supportsGraphPresentation: false, supportsReportEmbedding: true,
       create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
@@ -1557,6 +1609,20 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  multivariateCorrelation: {
+    analysisKind: "multivariateCorrelation",
+    create: { analysisKind: "multivariateCorrelation", sourceDatasetId: "dataset-1",
+      draft: { definition: createMultivariateCorrelationDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "multivariateCorrelation",
+      draft: { definition: { ...createMultivariateCorrelationDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), method: "spearman" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
   ocCurve: {
     analysisKind: "ocCurve",
     create: { analysisKind: "ocCurve", sourceDatasetId: "dataset-1", draft: { definition: createOcCurveDefinition() } },
