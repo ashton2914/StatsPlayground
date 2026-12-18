@@ -23,7 +23,7 @@ const item = createMultivariateCorrelationDocument("corr", "Correlation study", 
 }, "now");
 
 export function MultivariateCorrelationHarness({ mode = "view", fail = false, dark = false, locale = "en" }: {
-  mode?: "view" | "dialog"; fail?: boolean; dark?: boolean; locale?: string;
+  mode?: "view" | "dialog" | "replaced"; fail?: boolean; dark?: boolean; locale?: string;
 }) {
   const [ready, setReady] = useState(false), [open, setOpen] = useState(true), [submitted, setSubmitted] = useState("");
   const runtime = useMemo<UseAnalysisExecutionRuntime>(() => ({
@@ -57,6 +57,8 @@ export function MultivariateCorrelationHarness({ mode = "view", fail = false, da
   return mode === "view" ? <AnalysisView item={item} dataset={dataset} runtime={runtime} />
     : <div><button onClick={() => setOpen(true)}>Open correlation</button>
       {open && <CorrelationDialog dataset={dataset} defaultName="Correlation study" onCancel={() => setOpen(false)}
+        initialValue={mode === "replaced" ? { sourceDatasetId: dataset.id,
+          definition: createMultivariateCorrelationDefinition([{ ...fields[0], columnId: "deleted" },fields[1]]) } : undefined}
         onSubmit={async (_name, value) => {
           if (fail) throw new Error("Cannot save this project");
           setSubmitted(JSON.stringify(value.definition)); setOpen(false);

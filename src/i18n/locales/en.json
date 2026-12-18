@@ -1,5 +1,6 @@
 {
   "multivariate": {
+    "worksheetScope": "Analysis uses the full worksheet. Table and Graph Builder filters do not apply.",
     "factor": {
       "title": "Factor Analysis",
       "invalid": "Select 3–64 distinct continuous variables and a positive factor count with nonnegative model degrees of freedom.",

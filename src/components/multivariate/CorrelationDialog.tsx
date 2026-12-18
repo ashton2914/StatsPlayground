@@ -92,6 +92,7 @@ export function RoleDialog<D>({
       <div className="sp-dialog-title" id={titleId}>{title}</div>
       <div className="sp-dialog-body">
         <Field label={t("msa.name")}><TextField value={name} onChange={(e) => setName(e.target.value)} disabled={busy || !!initialValue} required /></Field>
+        <p>{t("multivariate.worksheetScope")}</p>
         {loading && <p role="status">{t("common.loading")}</p>}
         {children(definition, setDefinition, busy || loading, fields)}
         {!loading && !valid && <p role="alert">{invalid}</p>}

@@ -3,6 +3,7 @@ import { MultivariateCorrelationHarness } from "./MultivariateCorrelationHarness
 
 test("selects roles and persists correlation method, missingness and multiplicity", async ({ mount }) => {
   const c = await mount(<MultivariateCorrelationHarness mode="dialog" />);
+  await expect(c.getByText(/Table and Graph Builder filters do not apply/)).toBeVisible();
   await expect(c.getByRole("checkbox", { name: "Length", exact: true })).toBeChecked();
   await expect(c.getByRole("checkbox", { name: "Label", exact: true })).toHaveCount(0);
   await c.getByLabel("Method", { exact: true }).selectOption("kendall");
@@ -13,6 +14,20 @@ test("selects roles and persists correlation method, missingness and multiplicit
   const definition = JSON.parse(await c.getByLabel("Submitted definition").innerText());
   expect(definition).toMatchObject({ method: "kendall", missingPolicy: "listwise", pAdjustment: "holm",
     variables: [{ columnId: "a", name: "Length" }, { columnId: "b", name: "Width" }] });
+});
+
+test("a replaced column requires explicit removal and reselection", async ({ mount }) => {
+  const c = await mount(<MultivariateCorrelationHarness mode="replaced" />);
+  const apply = c.getByRole("button", { name: "Apply", exact: true });
+  await expect(apply).toBeDisabled();
+  const missing = c.getByRole("checkbox", { name: "Missing column: Length" });
+  await expect(missing).toBeChecked();
+  await missing.click();
+  await expect(missing).toHaveCount(0);
+  await c.getByRole("checkbox", { name: "Length", exact: true }).check();
+  await apply.click();
+  await expect(c.getByLabel("Submitted definition")).toContainText('"columnId":"a"');
+  await expect(c.getByLabel("Submitted definition")).not.toContainText('"deleted"');
 });
 
 test("failed Apply retains authored roles and settings", async ({ mount }) => {

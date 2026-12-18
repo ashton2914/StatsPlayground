@@ -14,4 +14,6 @@ Use **Edit inputs** to change the study. Saving a project retains column identit
 
 The worksheet snapshot accepts at most 64 numeric columns, 100,000 rows and 2,000,000 numeric cells. Larger inputs require explicitly selecting a smaller study. No fitting subsample or imputation is applied. Check excluded rows, prediction-only rows and validation status before interpreting a result. Training accuracy and error are not estimates of held-out performance.
 
+Analysis uses the source worksheet, not the Table or Graph Builder view filter. To restrict the population, create a worksheet containing only the desired rows before fitting.
+
 These workflows cover core methods, not every option or default of other statistical packages. See the linked guides for numerical conventions and limitations.

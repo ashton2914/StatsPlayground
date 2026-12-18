@@ -66,6 +66,22 @@ fn near(actual: Option<f64>, expected: f64) {
 }
 
 #[test]
+fn nonfinite_group_labels_are_not_class_names() {
+    let (state, request) = fixture(&[
+        [Some(1.), Some(f64::NAN), None],
+        [Some(2.), Some(f64::INFINITY), None],
+        [Some(3.), Some(7.), None],
+    ]);
+    let fields = request.definition.variables;
+    let mut group = fields[1].clone();
+    group.field_type = "nominal".into();
+    let db = state.db.lock().unwrap();
+    let snapshot = read_numeric_snapshot(&db, "corr", 0, &fields[..1], Some(&group)).unwrap();
+    let labels = snapshot.group_labels.unwrap();
+    assert_eq!(labels[..2], [None, None]);
+    assert!(labels[2].is_some());
+}
+#[test]
 fn multivariate_correlation_overlapping_ties() {
     #[derive(serde::Deserialize)]
     struct Reference {

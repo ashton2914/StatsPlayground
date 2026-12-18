@@ -1,5 +1,6 @@
 {
   "multivariate": {
+    "worksheetScope": "Phân tích dùng toàn bộ trang tính. Bộ lọc của Bảng và Trình tạo biểu đồ không áp dụng.",
     "factor": {
       "title": "Phân tích nhân tố",
       "invalid": "Chọn 3–64 biến liên tục khác nhau và số nhân tố nguyên dương sao cho bậc tự do không âm.",

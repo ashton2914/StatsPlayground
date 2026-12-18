@@ -66,6 +66,17 @@ fn check(q: usize) {
     assert!((model.vip.iter().map(|v| v * v).sum::<f64>() - 3.).abs() < 1e-9);
 }
 #[test]
+fn dominant_response_is_not_chosen_by_column_order() {
+    let x = DMatrix::from_column_slice(4, 2, &[-1., -1., 1., 1., -1., 1., -1., 1.]);
+    let mut y = x.clone();
+    y.column_mut(1).scale_mut(10.);
+    for j in [1, 0] {
+        let model = fit(&x, &y, false, false, 1, 1000).unwrap();
+        assert!((model.coefficients[(1, j)] - 10.).abs() < 1e-10);
+        y.swap_columns(0, 1);
+    }
+}
+#[test]
 fn single_response_nipals_reference() {
     check(1)
 }

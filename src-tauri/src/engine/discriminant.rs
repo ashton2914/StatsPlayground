@@ -36,7 +36,9 @@ impl Study<'_> {
         for &i in indices {
             let class = self.truth[i].ok_or_else(|| invalid("Training rows need labels"))?;
             counts[class] += 1;
-            means[class] += &self.values[i];
+            // Incremental means keep identical decimal observations exact.
+            let change = (&self.values[i] - &means[class]) / counts[class] as f64;
+            means[class] += change;
             center += &self.values[i];
         }
         center /= indices.len() as f64;
@@ -48,7 +50,6 @@ impl Study<'_> {
                     self.names.join(", ")
                 )));
             }
-            means[j] /= counts[j] as f64;
         }
         let priors = match self.priors {
             Priors::Equal => vec![1. / g as f64; g],

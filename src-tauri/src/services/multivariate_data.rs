@@ -64,10 +64,15 @@ pub fn read_numeric_snapshot(
         })
         .collect::<Vec<_>>();
     if let Some(field) = group {
-        expressions.push(format!(
-            "CAST({} AS VARCHAR)",
-            DuckDbEngine::quote_identifier(&field.name)
-        ));
+        let column = DuckDbEngine::quote_identifier(&field.name);
+        let numeric = metadata
+            .iter()
+            .any(|(name, ty)| name == &field.name && is_numeric_type(ty));
+        expressions.push(if numeric {
+            format!("CASE WHEN isfinite({column}::DOUBLE) THEN CAST({column} AS VARCHAR) END")
+        } else {
+            format!("CAST({column} AS VARCHAR)")
+        });
     }
     let table = DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(dataset_id));
     // Interpolate only metadata-validated, quoted identifiers; no user SQL expressions.

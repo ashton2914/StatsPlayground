@@ -32,6 +32,27 @@ fn data() -> NumericSnapshot {
 }
 const LOO: ValidationDefinition = ValidationDefinition::LeaveOneOut;
 #[test]
+fn constant_decimal_classes_in_holdout_disable_validation() {
+    let mut d = data();
+    d.columns[0] = vec![
+        Some(0.1),
+        Some(0.1),
+        Some(0.1),
+        Some(0.2),
+        Some(0.2),
+        Some(0.2),
+        Some(0.2),
+    ];
+    d.group_labels = Some(
+        ["A", "A", "A", "A", "B", "B", "B"]
+            .map(|s| Some(s.into()))
+            .to_vec(),
+    );
+    let r = compute(&d, &["X"], Method::Lda, &Priors::Equal, &LOO).unwrap();
+    assert!(r.validation.is_none() && r.validation_error.is_some());
+    assert!(r.rows.iter().all(|row| row.validated.is_none()));
+}
+#[test]
 fn lda_reference_numeric_group_labels_preserved() {
     let r = compute(&data(), &["X"], Method::Lda, &Priors::Equal, &LOO).unwrap();
     assert_eq!(r.groups, ["01", "2"]);

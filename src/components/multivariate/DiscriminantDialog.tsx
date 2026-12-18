@@ -20,9 +20,10 @@ export function DiscriminantDialog(props:NumericDialogProps<DiscriminantDefiniti
         set({...d,priors:{type:"custom",probabilitiesByGroup:Object.fromEntries(next)}});
       };
       return <>
-        <Select label={title("group")} value={d.group.columnId} disabled={disabled} onChange={e=>{
+        <Select label={title("group")} value={fields.some(f=>f.columnId===d.group.columnId && f.name===d.group.name && f.type===d.group.type) ? d.group.columnId : ""} disabled={disabled} onChange={e=>{
           const group=fields.find(f=>f.columnId===e.target.value);if(group)set({...d,group});
         }}>
+          <option value="" disabled>{d.group.name ? t("tableTransform.missingColumn",{column:d.group.name}) : title("group")}</option>
           {fields.filter(f=>f.type!=="continuous").map(f=><option key={f.columnId} value={f.columnId}>{f.name}</option>)}
         </Select>
         <MultivariateRoles label={t("multivariate.pls.predictors")} fields={fields.filter(f=>f.type==="continuous")}

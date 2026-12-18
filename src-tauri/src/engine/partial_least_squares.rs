@@ -84,11 +84,23 @@ pub(crate) fn fit(
     for a in 0..k {
         let cross = e.transpose() * &f;
         let tolerance = f64::EPSILON * n.max(p) as f64 * ssx.sqrt() * ssy.sqrt();
-        let mut w = cross
-            .column_iter()
-            .find(|c| c.norm() > tolerance)
-            .ok_or_else(exhausted)?
-            .normalize();
+        // A single response can be exactly orthogonal to the dominant
+        // direction. Seed multi-response NIPALS from the full cross-product.
+        let mut w = if q == 1 {
+            cross
+                .column(0)
+                .try_normalize(tolerance)
+                .ok_or_else(exhausted)?
+        } else {
+            let svd = cross
+                .clone()
+                .try_svd(true, false, f64::EPSILON, iterations.max(1))
+                .ok_or_else(|| AppError::Stats("PLS initialization did not converge".into()))?;
+            if svd.singular_values[0] <= tolerance {
+                return Err(exhausted());
+            }
+            svd.u.ok_or_else(exhausted)?.column(0).into_owned()
+        };
         let mut converged = false;
         for _ in 0..iterations {
             let direction = cross.transpose() * &w;
