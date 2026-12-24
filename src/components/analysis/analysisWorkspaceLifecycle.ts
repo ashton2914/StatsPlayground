@@ -135,6 +135,16 @@ export function createWorkspaceAnalysisGraphConfigPatch(
   if (document.analysisKind === "fitModel") {
     throw new Error("Fit Model graphs are not editable");
   }
+  if (document.analysisKind === "msa") throw new Error("MSA graphs are not editable");
+  if (document.analysisKind === "controlChart") throw new Error("Control charts are not editable in Graph Builder");
+  if (document.analysisKind === "partialLeastSquares") throw new Error("PartialLeastSquares plots are not editable in Graph Builder");
+  if (document.analysisKind === "discriminant") throw new Error("Discriminant plots are not editable in Graph Builder");
+  if (document.analysisKind === "factorAnalysis") throw new Error("FactorAnalysis plots are not editable in Graph Builder");
+  if (document.analysisKind === "principalComponents") throw new Error("PrincipalComponents plots are not editable in Graph Builder");
+  if (document.analysisKind === "multivariateCorrelation") throw new Error("Correlation plots are not editable in Graph Builder");
+  if (document.analysisKind === "ocCurve") throw new Error("OC curves are not editable in Graph Builder");
+  if (document.analysisKind === "pareto") throw new Error("Pareto charts are not editable in Graph Builder");
+  if (document.analysisKind === "processScreening") throw new Error("Process Screening charts are not editable in Graph Builder");
   if (document.analysisKind === "hypothesisTest") {
     throw new Error("Hypothesis Test graphs are not editable");
   }

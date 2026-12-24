@@ -125,7 +125,7 @@ impl<'a> ProjectCatalog<'a> {
                 if summary.id.trim().is_empty() || summary.id.len() > 256 || summary.revision == 0 {
                     return Err(invalid("project_catalog_invalid"));
                 }
-                if summary.analysis_kind.as_deref().is_some_and(|kind| summary.kind != ProjectDocumentKind::Analysis || !["distribution","fitYByX","fitModel","hypothesisTest"].contains(&kind)) { return Err(invalid("project_catalog_subtype_invalid")); }
+                if summary.analysis_kind.as_deref().is_some_and(|kind| summary.kind != ProjectDocumentKind::Analysis || !spprj_archive::is_supported_analysis_kind(kind)) { return Err(invalid("project_catalog_subtype_invalid")); }
                 validate_name(&summary.name)?;
                 validate_folder(&summary.folder)?;
                 if summary.kind == ProjectDocumentKind::Folder {
@@ -259,6 +259,7 @@ impl<'a> ProjectCatalog<'a> {
             conn.execute("DELETE FROM _project_directory WHERE id=?", [id])?;
         }
         for write in &patch.settings {
+            let mut engineering_context_values = None;
             let allowed = ["lineage", "logicalFolders", "snapshots", "dataLinkDrafts", "doeDocuments"].contains(&write.key.as_str())
                 || ["filter:", "display:", "workflowBinding:", "workflowRun:", "transformBinding:", "datalink:"].iter().any(|prefix| write.key.starts_with(prefix) && write.key.len() > prefix.len());
             if let Some(id) = write.key.strip_prefix("operationHistory:") {
@@ -271,12 +272,27 @@ impl<'a> ProjectCatalog<'a> {
                 {
                     return Err(invalid("project_operation_history_invalid"));
                 }
+            } else if let Some(identity) = write.key.strip_prefix("engineeringContext:") {
+                let (dataset, context_id) = identity.rsplit_once(':').ok_or_else(|| invalid("project_engineering_context_invalid"))?;
+                if context_id != "unclassified" && (context_id.len() != 64 || !context_id.bytes().all(|ch| ch.is_ascii_hexdigit())) {
+                    return Err(invalid("project_engineering_context_invalid"));
+                }
+                self.engine.get_dataset_meta(dataset)?;
+                let edits: crate::models::engineering_context::EngineeringContextEditWrite = serde_json::from_value(write.value.clone())
+                    .map_err(|_| invalid("project_engineering_context_invalid"))?;
+                if self.engine.get_dataset_generation(dataset)? != edits.source_generation {
+                    return Err(invalid("project_engineering_context_generation_stale"));
+                }
+                edits.values.validate()?;
+                engineering_context_values = Some(edits.values);
             } else if !allowed {
                 return Err(invalid("project_setting_unknown"));
             }
             let old: Option<u64> = conn.query_row("SELECT revision FROM _project_settings WHERE key=?", [&write.key], |r| r.get(0)).optional()?;
             if old != write.expected_revision { return Err(invalid("project_setting_revision_stale")); }
-            let value = if let Some(id) = write.key.strip_prefix("datalink:").filter(|_| !write.value.is_null()) {
+            let value = if let Some(values) = engineering_context_values {
+                encode(&values)?
+            } else if let Some(id) = write.key.strip_prefix("datalink:").filter(|_| !write.value.is_null()) {
                 let mut link: crate::models::data_link::SavedDataLink = serde_json::from_value(write.value.clone())
                     .map_err(|_| invalid("project_datalink_invalid"))?;
                 if link.version != 1 || link.name.trim().is_empty()
@@ -567,6 +583,39 @@ mod tests {
         let summary=reopened.with_engine(|engine| ProjectCatalog::new(engine).summary("analysis-1")).unwrap();
         let metadata=serde_json::to_value(summary).unwrap();
         assert_eq!(metadata["name"],"Renamed analysis");assert_eq!(metadata["analysisKind"],"distribution");
+    }
+
+    #[test]
+    fn engineering_context_project_settings_persist_reset_and_validate() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("engineering-context.spprj");
+        let db = ProjectDatabase::create(&path, false).unwrap();
+        db.with_engine(|engine| {
+            engine.create_empty_table("source", "Source", &["Measurement".into()], &["DOUBLE".into()])?;
+            Ok(())
+        }).unwrap();
+        let key = "engineeringContext:source:unclassified";
+        let patch = |expected_revision, value| ProjectRecordPatch {
+            settings: vec![ProjectSettingWrite { key:key.into(),expected_revision,value:json!({"sourceGeneration":0,"values":value}) }],
+            ..Default::default()
+        };
+        let values = json!({"partNumber":"001-A","description":"Housing","revisionNumber":"03","developmentStage":"EVT"});
+        commit(&db, "edit", &patch(None, values.clone())).unwrap();
+        let mut stale_source = patch(Some(1), values.clone());
+        stale_source.settings[0].value["sourceGeneration"] = json!(1);
+        assert!(commit(&db, "stale-source", &stale_source).unwrap_err().to_string().contains("generation_stale"));
+        assert!(commit(&db, "stale", &patch(None, values.clone())).is_err());
+        assert!(commit(&db, "unknown-field", &patch(Some(1), json!({"cause":"inferred"}))).is_err());
+        assert!(commit(&db, "oversize", &patch(Some(1), json!({"description":"x".repeat(257)}))).is_err());
+        db.prepare_close(db.epoch()).unwrap();
+        let reopened = ProjectDatabase::open(&path, false).unwrap();
+        let saved = reopened.with_engine(|engine| ProjectCatalog::new(engine).get_setting(key)).unwrap().unwrap();
+        assert_eq!(saved.1, values);
+        assert_eq!(saved.0, 1);
+        commit(&reopened, "reset", &patch(Some(1), json!({}))).unwrap();
+        let reset = reopened.with_engine(|engine| ProjectCatalog::new(engine).get_setting(key)).unwrap().unwrap();
+        assert_eq!(reset.1, json!({}));
+        assert_eq!(reset.0, 2);
     }
 
     #[test]

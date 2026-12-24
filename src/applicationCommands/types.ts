@@ -92,6 +92,7 @@ export interface TableListResult {
 
 export interface TableDescribeInput {
   datasetId: string;
+  engineeringContext?: { offset?: number; limit?: number };
   preview?: {
     offset?: number;
     limit: number;
@@ -101,6 +102,7 @@ export interface TableDescribeInput {
 export interface TableDescribeResult {
   dataset: TableListItem;
   generation: number;
+  engineeringContext?: import("@/types/engineeringContext").EngineeringContext;
   columns: Array<{
     colIndex: number;
     colName: string;
@@ -233,6 +235,7 @@ export type DistributionAnalysisCreateDraft = Omit<
   name?: string;
   analysis?: import("@/types/distribution").DistributionAnalysisConfig;
   graphs?: import("@/types/distribution").DistributionItem["graphs"];
+  presentation?: import("@/types/analysis").DistributionAnalysisPresentation;
 };
 
 export interface FitYByXAnalysisCreateDraft {
@@ -258,6 +261,16 @@ export interface HypothesisTestAnalysisCreateDraft {
 }
 
 export type AnalysisCreateInputByKind = {
+  partialLeastSquares: { analysisKind: "partialLeastSquares"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/partialLeastSquares").PartialLeastSquaresDefinition; presentation?: import("@/types/partialLeastSquares").PartialLeastSquaresPresentation } };
+  discriminant: { analysisKind: "discriminant"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/discriminant").DiscriminantDefinition; presentation?: import("@/types/discriminant").DiscriminantPresentation } };
+  factorAnalysis: { analysisKind: "factorAnalysis"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/factorAnalysis").FactorAnalysisDefinition; presentation?: import("@/types/factorAnalysis").FactorAnalysisPresentation } };
+  principalComponents: { analysisKind: "principalComponents"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/principalComponents").PrincipalComponentsDefinition; presentation?: import("@/types/principalComponents").PrincipalComponentsPresentation } };
+  multivariateCorrelation: { analysisKind: "multivariateCorrelation"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
+  ocCurve: { analysisKind: "ocCurve"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
+  processScreening: { analysisKind: "processScreening"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/processScreening").ProcessScreeningDefinition; presentation?: import("@/types/processScreening").ProcessScreeningPresentation } };
+  pareto: { analysisKind: "pareto"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/pareto").ParetoDefinition; presentation?: import("@/types/pareto").ParetoPresentation } };
+  controlChart: { analysisKind: "controlChart"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/controlChart").ControlChartDefinition; presentation?: import("@/types/controlChart").ControlChartPresentation } };
+  msa: { analysisKind: "msa"; sourceDatasetId: string; draft: { name?: string; definition: import("@/types/msa").MsaDefinition; presentation?: import("@/types/msa").MsaPresentation } };
   distribution: {
     analysisKind: "distribution";
     sourceDatasetId: string;
@@ -285,7 +298,7 @@ export type AnalysisCreateInput = AnalysisCreateInputByKind[import("@/types/anal
 export type DistributionAnalysisUpdateDraft = Omit<
   import("@/types/distribution").DistributionItem,
   "id" | "name" | "sourceDatasetId" | "createdAt"
->;
+> & { presentation?: import("@/types/analysis").DistributionAnalysisPresentation };
 
 export interface FitYByXAnalysisUpdateDraft {
   response: import("@/graphCore/types").FieldRef;
@@ -308,6 +321,16 @@ export interface HypothesisTestAnalysisUpdateDraft {
 }
 
 export type AnalysisUpdateInputByKind = {
+  ocCurve: { analysisId: string; analysisKind: "ocCurve"; expectedConfigRevision: number; draft: { definition: import("@/types/ocCurve").OcCurveDefinition; presentation?: import("@/types/ocCurve").OcCurvePresentation } };
+  partialLeastSquares: { analysisId: string; analysisKind: "partialLeastSquares"; expectedConfigRevision: number; draft: { definition: import("@/types/partialLeastSquares").PartialLeastSquaresDefinition; presentation?: import("@/types/partialLeastSquares").PartialLeastSquaresPresentation } };
+  discriminant: { analysisId: string; analysisKind: "discriminant"; expectedConfigRevision: number; draft: { definition: import("@/types/discriminant").DiscriminantDefinition; presentation?: import("@/types/discriminant").DiscriminantPresentation } };
+  factorAnalysis: { analysisId: string; analysisKind: "factorAnalysis"; expectedConfigRevision: number; draft: { definition: import("@/types/factorAnalysis").FactorAnalysisDefinition; presentation?: import("@/types/factorAnalysis").FactorAnalysisPresentation } };
+  principalComponents: { analysisId: string; analysisKind: "principalComponents"; expectedConfigRevision: number; draft: { definition: import("@/types/principalComponents").PrincipalComponentsDefinition; presentation?: import("@/types/principalComponents").PrincipalComponentsPresentation } };
+  multivariateCorrelation: { analysisId: string; analysisKind: "multivariateCorrelation"; expectedConfigRevision: number; draft: { definition: import("@/types/multivariateCorrelation").MultivariateCorrelationDefinition; presentation?: import("@/types/multivariateCorrelation").MultivariateCorrelationPresentation } };
+  processScreening: { analysisId: string; analysisKind: "processScreening"; expectedConfigRevision: number; draft: { definition: import("@/types/processScreening").ProcessScreeningDefinition; presentation?: import("@/types/processScreening").ProcessScreeningPresentation } };
+  pareto: { analysisId: string; analysisKind: "pareto"; expectedConfigRevision: number; draft: { definition: import("@/types/pareto").ParetoDefinition; presentation?: import("@/types/pareto").ParetoPresentation } };
+  controlChart: { analysisId: string; analysisKind: "controlChart"; expectedConfigRevision: number; draft: { definition: import("@/types/controlChart").ControlChartDefinition; presentation?: import("@/types/controlChart").ControlChartPresentation } };
+  msa: { analysisId: string; analysisKind: "msa"; expectedConfigRevision: number; draft: { definition: import("@/types/msa").MsaDefinition; presentation?: import("@/types/msa").MsaPresentation } };
   distribution: {
     analysisId: string;
     analysisKind: "distribution";
@@ -516,6 +539,10 @@ export type ApplicationCommandRegistry = {
   "analysis.create": { input: AnalysisCreateInput; data: AnalysisCommandResult };
   "analysis.update": { input: AnalysisUpdateInput; data: AnalysisCommandResult };
   "analysis.run": { input: AnalysisRunInput; data: AnalysisRunResult };
+  "analysis.msaShiftProfile": {
+    input: { analysisId:string; settings?:import("@/types/msaEmpShift").MsaEmpShiftSettings };
+    data: import("@/types/msaEmpShift").MsaEmpShiftResponse;
+  };
   "graph.create": { input: GraphCreateInput; data: GraphCommandResult };
   "graph.update": { input: GraphUpdateInput; data: GraphCommandResult };
   "report.create": { input: ReportCreateInput; data: ReportCommandResult };

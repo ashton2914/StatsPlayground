@@ -39,6 +39,12 @@ mod tests {
 
     fn command_classes() -> HashMap<&'static str, CommandClass> {
         HashMap::from([
+            ("commands::oc_curve_commands::run_oc_curve", CommandClass::ReadOnly),
+            ("commands::partial_least_squares_commands::run_partial_least_squares", CommandClass::ReadOnly),
+            ("commands::discriminant_commands::run_discriminant", CommandClass::ReadOnly),
+            ("commands::factor_analysis_commands::run_factor_analysis", CommandClass::ReadOnly),
+            ("commands::principal_components_commands::run_principal_components", CommandClass::ReadOnly),
+            ("commands::multivariate_correlation_commands::run_multivariate_correlation", CommandClass::ReadOnly),
             // Explicit benchmark builds/runtime configuration own these artifacts.
             ("commands::project_ui_probe_commands::project_ui_probe_configuration",CommandClass::ProbeControl),
             ("commands::project_ui_probe_commands::project_ui_probe_begin",CommandClass::ProbeControl),
@@ -437,6 +443,12 @@ mod tests {
                 "commands::hypothesis_test_commands::run_hypothesis_test",
                 CommandClass::ReadOnly,
             ),
+            (
+                "commands::msa_commands::run_msa",
+                CommandClass::ReadOnly,
+            ),
+            ("commands::msa_commands::run_msa_emp_shift", CommandClass::ReadOnly),
+            ("commands::msa_commands::cancel_msa_emp_shift", CommandClass::ReadOnly),
             (
                 "commands::tabulate_commands::prepare_tabulate_session",
                 CommandClass::ReadOnly,

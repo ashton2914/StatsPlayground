@@ -22,7 +22,7 @@ interface AnalysisViewProps {
   runtime?: AnalysisViewRuntime;
   canEditInputs?: boolean;
   onEditInputs?: () => void;
-  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void;
+  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void | Promise<void>;
   onDatasetChanged?: () => Promise<void>;
   onGraphConfigChange?: (
     role: AnalysisGraphRoleByKind[AnalysisDocument["analysisKind"]],
@@ -82,6 +82,37 @@ export function AnalysisView({
           : undefined}
       />
     );
+  }
+
+  if (item.analysisKind === "partialLeastSquares") {
+    return <analysisViewRegistry.partialLeastSquares item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "discriminant") {
+    return <analysisViewRegistry.discriminant item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "factorAnalysis") {
+    return <analysisViewRegistry.factorAnalysis item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "principalComponents") {
+    return <analysisViewRegistry.principalComponents item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "multivariateCorrelation") {
+    return <analysisViewRegistry.multivariateCorrelation item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "ocCurve") {
+    return <analysisViewRegistry.ocCurve item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "pareto") {
+    return <analysisViewRegistry.pareto item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "processScreening") {
+    return <analysisViewRegistry.processScreening item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "controlChart") {
+    return <analysisViewRegistry.controlChart item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} />;
+  }
+  if (item.analysisKind === "msa") {
+    return <analysisViewRegistry.msa item={item} dataset={dataset} runtime={runtime} canEditInputs={canEditInputs} onEditInputs={onEditInputs} onDefinitionChange={onDefinitionChange} />;
   }
 
   if (item.analysisKind === "fitModel") {

@@ -8,6 +8,7 @@ pub mod connection_profile_service;
 pub mod connection_credential_service;
 pub mod odbc_service;
 pub mod data_service;
+pub mod engineering_context_service;
 pub mod distribution_fit;
 pub mod distribution_kernel;
 pub mod distribution_service;
@@ -106,3 +107,28 @@ pub(crate) mod project_group_history;
 pub(crate) mod project_group_copy;
 
 pub(crate) mod project_group_transfer;
+pub mod msa_service;
+pub mod control_chart_service;
+pub mod pareto_service;
+pub mod process_screening_service;
+pub mod oc_curve_service;
+#[cfg(test)]
+mod oc_curve_tests;
+#[cfg(test)]
+mod msa_tests;
+#[cfg(test)]
+mod multivariate_correlation_tests;
+#[cfg(test)]
+mod principal_components_tests;
+#[cfg(test)]
+mod partial_least_squares_tests;
+#[cfg(test)]
+mod discriminant_tests;
+#[cfg(test)]
+mod factor_analysis_tests;
+pub mod multivariate_data;
+pub mod multivariate_correlation_service;
+pub mod factor_analysis_service;
+pub mod principal_components_service;
+pub mod partial_least_squares_service;
+pub mod discriminant_service;

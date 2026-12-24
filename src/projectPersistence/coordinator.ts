@@ -304,7 +304,7 @@ export function createProjectPersistenceCoordinator(deps: PersistenceDependencie
       return promise;
   }
 
-  async function recoverFailedRecord(entry:Entry):Promise<void> {
+  async function recoverFailedRecord(entry:Entry,through:number):Promise<void> {
     const context=entry.context!;
     active=entry;notify();
     try {
@@ -325,8 +325,17 @@ export function createProjectPersistenceCoordinator(deps: PersistenceDependencie
         ||!Number.isSafeInteger(resolution.committedRevision)||resolution.committedRevision<context.expectedRevision) {
         throw new Error("Invalid operation resolution");
       }
-      // The backend has fenced the old identity. Retain every draft and its
-      // document/setting revision; only the project-wide precondition refreshes.
+      // Only a confirmed cancellation permits replacing the rejected payload.
+      // Keep original document preconditions and never cross a mutation barrier.
+      while(entry.documents && entries[1]?.documents && entries[1].last<=through) {
+        const next=entries.splice(1,1)[0];
+        for(const [id,write] of next.documents!) {
+          const previous=entry.documents.get(id);
+          entry.documents.set(id,{...write,expectedRevision:previous?previous.expectedRevision:write.expectedRevision});
+        }
+        entry.last=next.last;
+        if(unsealed===next) {unsealed=null;clearTimer();}
+      }
       revision=Math.max(revision,resolution.committedRevision);
       entry.context=undefined;entry.readyAt=0;active=null;error=null;notify();
     } catch(reason) {
@@ -372,7 +381,7 @@ export function createProjectPersistenceCoordinator(deps: PersistenceDependencie
       if (!Number.isSafeInteger(through) || through < 0 || through > sequence) return Promise.reject(new Error("invalid persistence barrier"));
       const entry=entries[0];
       if(!recordRecovery&&error&&!externalProjectionError&&!active&&deps.resolveOperation&&entry?.context&&entry.first<=through&&entry.operation.command==="commit_project_records") {
-        recordRecovery=recoverFailedRecord(entry).finally(()=>{recordRecovery=null;});
+        recordRecovery=recoverFailedRecord(entry,through).finally(()=>{recordRecovery=null;});
       }
       return recordRecovery?recordRecovery.then(()=>flushPending(through)):flushPending(through);
     },

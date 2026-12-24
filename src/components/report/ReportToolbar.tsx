@@ -12,6 +12,14 @@ interface ReportToolbarProps {
   graphOptions: readonly ReportLinkOption[];
   fitYByXOptions: readonly ReportLinkOption[];
   hypothesisTestOptions: readonly ReportLinkOption[];
+  msaOptions?: readonly ReportLinkOption[];
+  paretoOptions?: readonly ReportLinkOption[];
+  ocCurveOptions?: readonly ReportLinkOption[];
+  partialLeastSquaresOptions?: readonly ReportLinkOption[];
+  discriminantOptions?: readonly ReportLinkOption[];
+  factorAnalysisOptions?: readonly ReportLinkOption[];
+  principalComponentsOptions?: readonly ReportLinkOption[];
+  multivariateCorrelationOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
   distributionOptions: readonly ReportLinkOption[];
 }
@@ -44,6 +52,14 @@ export function ReportToolbar({
   graphOptions,
   fitYByXOptions,
   hypothesisTestOptions,
+  msaOptions = [],
+  paretoOptions = [],
+  ocCurveOptions = [],
+  partialLeastSquaresOptions = [],
+  discriminantOptions = [],
+  factorAnalysisOptions = [],
+  principalComponentsOptions = [],
+  multivariateCorrelationOptions = [],
   tabulateOptions,
   distributionOptions,
 }: ReportToolbarProps) {
@@ -87,13 +103,21 @@ export function ReportToolbar({
   }, [isInsertOpen, isLinkOpen]);
 
   const groupedOptions = useMemo(() => [
+    { kind: "partialLeastSquares" as const, label: t("multivariate.pls.title"), items: partialLeastSquaresOptions },
+    { kind: "discriminant" as const, label: t("multivariate.discriminant.title"), items: discriminantOptions },
+    { kind: "factorAnalysis" as const, label: t("multivariate.factor.title"), items: factorAnalysisOptions },
+    { kind: "principalComponents" as const, label: t("multivariate.pca.title"), items: principalComponentsOptions },
+    { kind: "multivariateCorrelation" as const, label: t("multivariate.correlation.title"), items: multivariateCorrelationOptions },
+    { kind: "ocCurve" as const, label: t("ocCurve.title"), items: ocCurveOptions },
+    { kind: "pareto" as const, label: t("pareto.title"), items: paretoOptions },
+    { kind: "msa" as const, label: t("msa.title"), items: msaOptions },
     { kind: "table" as const, label: t("report.group.table", { defaultValue: "Tables" }), items: tableOptions },
     { kind: "graph" as const, label: t("report.group.graph", { defaultValue: "Graphs" }), items: graphOptions },
     { kind: "fitYByX" as const, label: t("report.group.fitYByX", { defaultValue: "Fit Y by X" }), items: fitYByXOptions },
     { kind: "hypothesisTest" as const, label: t("report.group.hypothesisTest", { defaultValue: "Hypothesis Test" }), items: hypothesisTestOptions },
     { kind: "tabulate" as const, label: t("report.group.tabulate", { defaultValue: "Tabulate" }), items: tabulateOptions },
     { kind: "distribution" as const, label: t("report.group.distribution", { defaultValue: "Distributions" }), items: distributionOptions },
-  ].filter((group) => group.items.length > 0), [distributionOptions, fitYByXOptions, graphOptions, hypothesisTestOptions, t, tableOptions, tabulateOptions]);
+  ].filter((group) => group.items.length > 0), [distributionOptions, fitYByXOptions, graphOptions, hypothesisTestOptions, msaOptions, paretoOptions, ocCurveOptions, factorAnalysisOptions, discriminantOptions, partialLeastSquaresOptions, principalComponentsOptions, multivariateCorrelationOptions, t, tableOptions, tabulateOptions]);
 
   const setTextStyle = (value: string) => {
     if (value === "paragraph") {

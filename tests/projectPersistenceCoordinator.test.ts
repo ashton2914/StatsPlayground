@@ -262,6 +262,47 @@ function fixture(overrides: Partial<PersistenceDependencies> = {}) {
   const retry=f.queue.flushThrough(f.queue.captureBarrier());await settle();assert.equal(((f.sent[1].operation.payload as ProjectRecordPatch).documents![0].document.body as {markdown:string}).markdown,"retained draft");assert.deepEqual(f.sent[1].context,f.sent[0].context,"failed outcome resolution permits only immutable replay");await f.ack(1);await retry;await f.queue.close();
 }
 {
+  const f=fixture({resolveOperation:async(context)=>({status:"cancelled",operationId:context.operationId,epoch:7,committedRevision:10})});
+  f.queue.enqueueDocument(document("invalid roles",null));
+  const failed=f.queue.flushThrough(f.queue.captureBarrier()).catch(error=>error);
+  await settle();f.sent[0].reply.reject(new Error("invalid document"));await failed;
+  f.queue.enqueueDocument(document("corrected roles",2));
+  const other=document("unrelated draft",null);
+  other.document.summary.id="other";other.document.body={...other.document.body as object,id:"other"};
+  f.queue.enqueueDocument(other);
+  const through=f.queue.captureBarrier();
+  const saved=f.queue.flushThrough(through);
+  await settle();
+  const writes=(f.sent[1].operation.payload as ProjectRecordPatch).documents!;
+  assert.equal((writes.find(write=>write.document.summary.id==="report")!.document.body as {markdown:string}).markdown,"corrected roles","a confirmed-cancelled rejected draft must use the user's correction");
+  assert.equal(writes.find(write=>write.document.summary.id==="report")!.expectedRevision,null,"the correction must retain the original create precondition");
+  assert.equal((writes.find(write=>write.document.summary.id==="other")!.document.body as {markdown:string}).markdown,"unrelated draft","unrelated pending documents must remain in the recovered batch");
+  assert.notEqual(f.sent[1].context.operationId,f.sent[0].context.operationId);
+  await f.ack(1);await saved;assert.equal(f.queue.snapshot().acknowledgedSequence,through);await f.queue.close();
+}
+{
+  const f=fixture({resolveOperation:async()=>{throw new Error("resolution unavailable");}});
+  f.queue.enqueueDocument(document("original draft"));
+  const failed=f.queue.flushThrough(f.queue.captureBarrier()).catch(error=>error);
+  await settle();f.sent[0].reply.reject(new Error("lost acknowledgement"));await failed;
+  f.queue.enqueueDocument(document("corrected draft"));
+  const saved=f.queue.flushThrough(f.queue.captureBarrier());await settle();
+  assert.deepEqual(f.sent[1].operation,f.sent[0].operation,"an uncertain outcome must replay the original payload despite a newer correction");
+  assert.deepEqual(f.sent[1].context,f.sent[0].context);
+  await f.ack(1);await settle();await f.ack(2);await saved;await f.queue.close();
+}
+{
+  const f=fixture({resolveOperation:async(context)=>({status:"cancelled",operationId:context.operationId,epoch:7,committedRevision:10})});
+  f.queue.enqueueDocument(document("original draft"));
+  const failed=f.queue.flushThrough(f.queue.captureBarrier()).catch(error=>error);
+  await settle();f.sent[0].reply.reject(new Error("invalid document"));await failed;
+  const mutation=f.queue.submit({command:"update_cells",payload:{datasetId:"table",updates:[]}});
+  f.queue.enqueueDocument(document("later correction"));
+  const saved=f.queue.flushThrough(f.queue.captureBarrier());await settle();
+  assert.equal(((f.sent[1].operation.payload as ProjectRecordPatch).documents![0].document.body as {markdown:string}).markdown,"original draft","recovery cannot move a document edit before an intervening mutation");
+  await f.ack(1);await f.ack(2);await mutation;await settle();await f.ack(3);await saved;await f.queue.close();
+}
+{
   let projections=0;
   const f=fixture({onCommit:()=>{if(++projections===1) throw new Error("external projection failed");}});
   const external:ProjectCommit<unknown>={operationId:"external",epoch:7,committedRevision:11,value:null,changedDocumentRevisions:[],changedDatasetGenerations:[]};

@@ -162,7 +162,7 @@ function ResponseFrame({
         {responseResult
           ? (
             <>
-              <AnalysisGraph
+              {item.presentation.launcher !== "processCapability" && <AnalysisGraph
                 title={t("graph.distribution", { defaultValue: "Distribution" })}
                 graphRole="distributionComposite"
                 data-analysis-block="graph"
@@ -200,9 +200,10 @@ function ResponseFrame({
                   },
                 }}
                 renderGraph={renderGraph}
-              />
+              />}
               <DistributionResponseReport
                 result={responseResult}
+                capabilityOnly={item.presentation.launcher === "processCapability"}
                 selectedFitDistributionId={selectedFitDistributionId}
                 onSelectedFitDistributionIdChange={setRequestedFitDistributionId}
                 renderProcessCapabilityGraph={(capability) => capability.chartData ? (

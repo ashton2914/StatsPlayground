@@ -302,6 +302,15 @@ export function createApplicationRuntime(
   );
 
   runtime.register(
+    "analysis.msaShiftProfile",
+    async (input,context) => {
+      await prepareNativeDocumentAccess({documentIds:[input.analysisId]});
+      return {changed:false,data:await analysisHandlers.shiftProfile(input,{signal:context.signal}),warnings:[]};
+    },
+    {mode:"read",risk:"low"},
+  );
+
+  runtime.register(
     "graph.create",
     async (input, context) => {
       await prepareNativeDocumentAccess({datasetIds:[input.sourceDatasetId]});

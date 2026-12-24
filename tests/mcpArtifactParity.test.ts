@@ -330,8 +330,8 @@ function newCounters(): OperationCounters {
     sqlToTable: 0,
     snapshotCreate: 0,
     exportCsv: 0,
-    analysisUpdate: { distribution: 0, fitYByX: 0, fitModel: 0, hypothesisTest: 0 },
-    analysisRun: { distribution: 0, fitYByX: 0, fitModel: 0, hypothesisTest: 0 },
+    analysisUpdate: { distribution: 0, fitYByX: 0, fitModel: 0, hypothesisTest: 0, msa: 0 },
+    analysisRun: { distribution: 0, fitYByX: 0, fitModel: 0, hypothesisTest: 0, msa: 0 },
   };
 }
 
@@ -750,7 +750,7 @@ async function runAnalysisLifecycle(
 ): Promise<void> {
   const folderAssignments: Record<string, string> = {};
 
-  for (const kind of Object.keys(analysisCommandFixtures) as AnalysisKind[]) {
+  for (const kind of canonicalAnalysisKinds) {
     const fixture = analysisCommandFixtures[kind];
     const createInput = {
       ...(fixture.create as AnalysisCreateInput),
@@ -1067,7 +1067,7 @@ async function verifyReopenRuntimeExecution(
   scenario.counters.reportUpdate += 1;
   await scenario.runtime.execute(fixtureEnvelopeToCommand(fixture, "report.update", "report.update"), actor);
 
-  for (const kind of Object.keys(analysisCommandFixtures) as AnalysisKind[]) {
+  for (const kind of canonicalAnalysisKinds) {
     const document = useAnalysisStore.getState().items.find((entry) => entry.analysisKind === kind);
     assert.ok(document, `Reopened ${kind} analysis must exist`);
     scenario.counters.analysisUpdate[kind] += 1;
@@ -1109,6 +1109,7 @@ async function verifyReopenRuntimeExecution(
 }
 
 const fixture = loadFixture();
+const canonicalAnalysisKinds = (fixture.canonicalSavePayload.analyses as Array<{analysisKind:AnalysisKind}>).map((item)=>item.analysisKind);
 const canonicalOpenProjectResult = loadCanonicalOpenResultFixture();
 assert.equal(fixture.projectionCases.length, 17, "Shared artifact parity fixture must include all 17 projection cases");
 

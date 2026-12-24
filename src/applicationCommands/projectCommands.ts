@@ -20,6 +20,7 @@ import type {
   TableListResult,
 } from "@/applicationCommands/types";
 import { dataService } from "@/services/dataService";
+import { assertEngineeringContextResponse, engineeringContextService } from "@/services/engineeringContextService";
 import type { SaveProjectRequest } from "@/services/projectService";
 import { useAnalysisStore } from "@/stores/useAnalysisStore";
 import { useDataStore } from "@/stores/useDataStore";
@@ -77,6 +78,7 @@ export interface ProjectCommandDependencies {
   getColumnDisplayProps: (datasetId: string) => Promise<ColumnDisplayProps[]>;
   getDatasetGeneration: (datasetId: string) => Promise<number>;
   queryTableWindow?: typeof dataService.queryTableWindow;
+  getEngineeringContext?: typeof engineeringContextService.read;
   buildSaveProjectRequest: (filePath?: string) => SaveProjectRequest;
   flushPendingHistory: () => Promise<void> | void;
   saveProjectCommand: (request: SaveProjectRequest) => Promise<ProjectSaveResult>;
@@ -316,6 +318,7 @@ export function createProjectCommandHandlers(
     getColumnDisplayProps: dataService.getColumnDisplayProps,
     getDatasetGeneration: dataService.getDatasetGeneration,
     queryTableWindow: dataService.queryTableWindow,
+    getEngineeringContext: engineeringContextService.read,
     buildSaveProjectRequest,
     flushPendingHistory: () => undefined,
     saveProjectCommand: async (request) => {
@@ -421,8 +424,11 @@ export function createProjectCommandHandlers(
 
   async function describeProjectTable(input: TableDescribeInput): Promise<TableDescribeResult> {
     const owner = dependencies.getPersistence?.();
+    const epoch = owner?.snapshot().epoch;
+    const project = input.engineeringContext ? dependencies.getProjectState().project : null;
     const assertCurrent = () => {
-      if (owner && dependencies.getPersistence?.() !== owner) {
+      if ((owner && (dependencies.getPersistence?.() !== owner || owner.snapshot().epoch !== epoch))
+        || (input.engineeringContext && !owner && dependencies.getProjectState().project !== project)) {
         throw new CommandExecutionError("project_required", "Project changed while describing a table");
       }
     };
@@ -442,6 +448,16 @@ export function createProjectCommandHandlers(
       }
       if (input.preview.offset != null && (!Number.isInteger(input.preview.offset) || input.preview.offset < 0)) {
         throw new CommandExecutionError("invalid_input", "preview.offset must be a non-negative integer");
+      }
+    }
+
+    if (input.engineeringContext) {
+      const { offset = 0, limit = 5 } = input.engineeringContext;
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 25) {
+        throw new CommandExecutionError("invalid_input", "engineeringContext.limit must be between 1 and 25");
+      }
+      if (!Number.isSafeInteger(offset) || offset < 0) {
+        throw new CommandExecutionError("invalid_input", "engineeringContext.offset must be a non-negative safe integer");
       }
     }
 
@@ -495,6 +511,17 @@ export function createProjectCommandHandlers(
       };
     }
 
+    if (input.engineeringContext) {
+      if (!dependencies.getEngineeringContext) {
+        throw new CommandExecutionError("execution_failed", "Engineering context extraction is unavailable");
+      }
+      const request = {
+        datasetId: input.datasetId, generation,
+        offset: input.engineeringContext.offset ?? 0, limit: input.engineeringContext.limit ?? 5,
+      };
+      output.engineeringContext = await dependencies.getEngineeringContext(request);
+      assertEngineeringContextResponse(output.engineeringContext, request);
+    }
     assertCurrent();
     return sanitizeValue(output);
   }

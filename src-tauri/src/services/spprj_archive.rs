@@ -4061,7 +4061,7 @@ fn parse_report_embed_line(line: &str) -> Option<ProjectDocumentRef> {
         "table" => ProjectDocumentKind::Table,
         "graph" => ProjectDocumentKind::Graph,
         "fitYByX" => ProjectDocumentKind::Analysis,
-        "hypothesisTest" => ProjectDocumentKind::Analysis,
+        "hypothesisTest" | "msa" | "pareto" | "ocCurve" | "multivariateCorrelation" | "partialLeastSquares" | "discriminant" | "factorAnalysis" | "principalComponents" => ProjectDocumentKind::Analysis,
         "tabulate" => ProjectDocumentKind::Tabulate,
         "distribution" => ProjectDocumentKind::Distribution,
         _ => return None,
@@ -5692,7 +5692,101 @@ struct AnalysisValidatorContract {
     validate_presentation: fn(&Map<String, Value>, &str) -> Result<(), AppError>,
 }
 
+pub(crate) fn is_supported_analysis_kind(kind: &str) -> bool {
+    ANALYSIS_VALIDATOR_CONTRACTS.iter().any(|contract| contract.analysis_kind == kind)
+}
+
 const ANALYSIS_VALIDATOR_CONTRACTS: &[AnalysisValidatorContract] = &[
+    AnalysisValidatorContract {
+        analysis_kind: "partialLeastSquares",
+        document_schema_version: 1,
+        definition_kind: "partialLeastSquares",
+        presentation_schema_version: 1,
+        presentation_layout: "partial-least-squares-v1",
+        validate_definition: validate_partial_least_squares_definition,
+        validate_presentation: validate_multivariate_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "discriminant",
+        document_schema_version: 1,
+        definition_kind: "discriminant",
+        presentation_schema_version: 1,
+        presentation_layout: "discriminant-v1",
+        validate_definition: validate_discriminant_definition,
+        validate_presentation: validate_multivariate_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "factorAnalysis",
+        document_schema_version: 1,
+        definition_kind: "factorAnalysis",
+        presentation_schema_version: 1,
+        presentation_layout: "factor-analysis-v1",
+        validate_definition: validate_factor_analysis_definition,
+        validate_presentation: validate_multivariate_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "principalComponents",
+        document_schema_version: 1,
+        definition_kind: "principalComponents",
+        presentation_schema_version: 1,
+        presentation_layout: "principal-components-v1",
+        validate_definition: validate_principal_components_definition,
+        validate_presentation: validate_multivariate_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "multivariateCorrelation",
+        document_schema_version: 1,
+        definition_kind: "multivariateCorrelation",
+        presentation_schema_version: 1,
+        presentation_layout: "multivariate-correlation-v1",
+        validate_definition: validate_multivariate_correlation_definition,
+        validate_presentation: validate_multivariate_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "ocCurve",
+        document_schema_version: 1,
+        definition_kind: "ocCurve",
+        presentation_schema_version: 1,
+        presentation_layout: "oc-curve-v1",
+        validate_definition: validate_oc_curve_definition,
+        validate_presentation: validate_oc_curve_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "processScreening",
+        document_schema_version: 1,
+        definition_kind: "processScreening",
+        presentation_schema_version: 1,
+        presentation_layout: "process-screening-v1",
+        validate_definition: validate_process_screening_definition,
+        validate_presentation: validate_process_screening_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "pareto",
+        document_schema_version: 1,
+        definition_kind: "pareto",
+        presentation_schema_version: 1,
+        presentation_layout: "pareto-v1",
+        validate_definition: validate_pareto_definition,
+        validate_presentation: validate_pareto_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "controlChart",
+        document_schema_version: 1,
+        definition_kind: "controlChart",
+        presentation_schema_version: 1,
+        presentation_layout: "control-chart-v1",
+        validate_definition: validate_control_chart_definition,
+        validate_presentation: validate_control_chart_presentation,
+    },
+    AnalysisValidatorContract {
+        analysis_kind: "msa",
+        document_schema_version: 1,
+        definition_kind: "msa",
+        presentation_schema_version: 1,
+        presentation_layout: "msa-v1",
+        validate_definition: validate_msa_analysis_definition,
+        validate_presentation: validate_msa_analysis_presentation,
+    },
     AnalysisValidatorContract {
         analysis_kind: "distribution",
         document_schema_version: 1,
@@ -5745,9 +5839,17 @@ const HYPOTHESIS_TEST_METHOD_IDS: &[&str] = &[
 ];
 
 fn validate_distribution_analysis_presentation(
-    _presentation: &Map<String, Value>,
-    _context: &str,
+    presentation: &Map<String, Value>,
+    context: &str,
 ) -> Result<(), AppError> {
+    if presentation
+        .get("launcher")
+        .is_some_and(|v| v.as_str() != Some("processCapability"))
+    {
+        return Err(AppError::FileIO(format!(
+            "{context} invalid Distribution launcher"
+        )));
+    }
     Ok(())
 }
 
@@ -6011,6 +6113,160 @@ fn validate_fit_model_analysis_definition(
         return Err(AppError::FileIO(format!(
             "{context} analysis definition.terms is missing a main effect"
         )));
+    }
+    Ok(())
+}
+
+fn validate_process_screening_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if !definition.contains_key("order") {
+        return Err(AppError::FileIO(format!("{context} missing Process Screening order role")));
+    }
+    let typed = serde_json::from_value::<crate::models::process_screening::ProcessScreeningDefinition>(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Process Screening definition: {e}")))?;
+    crate::services::process_screening_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Process Screening definition: {e}")))
+}
+
+fn validate_process_screening_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported Process Screening presentation field")));
+    }
+    Ok(())
+}
+
+fn validate_partial_least_squares_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid pls definition: {e}")))?;
+    crate::services::partial_least_squares_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid pls definition: {e}")))
+}
+
+fn validate_discriminant_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid discriminant definition: {e}")))?;
+    crate::services::discriminant_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid discriminant definition: {e}")))
+}
+
+fn validate_factor_analysis_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid factor definition: {e}")))?;
+    crate::services::factor_analysis_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid factor definition: {e}")))
+}
+
+fn validate_principal_components_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid pca definition: {e}")))?;
+    crate::services::principal_components_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid pca definition: {e}")))
+}
+
+fn validate_multivariate_correlation_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid correlation definition: {e}")))?;
+    crate::services::multivariate_correlation_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid correlation definition: {e}")))
+}
+
+fn validate_multivariate_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported multivariate presentation field")));
+    }
+    Ok(())
+}
+
+fn validate_oc_curve_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value::<crate::models::oc_curve::OcCurveDefinition>(
+        Value::Object(definition.clone()),
+    ).map_err(|e| AppError::FileIO(format!("{context} invalid OC definition: {e}")))?;
+    crate::services::oc_curve_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid OC definition: {e}")))
+}
+
+fn validate_oc_curve_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported OC presentation field")));
+    }
+    Ok(())
+}
+
+fn validate_pareto_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if !definition.contains_key("frequency") {
+        return Err(AppError::FileIO(format!("{context} missing Pareto frequency role")));
+    }
+    let typed = serde_json::from_value::<crate::models::pareto::ParetoDefinition>(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Pareto definition: {e}")))?;
+    crate::services::pareto_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid Pareto definition: {e}")))
+}
+
+fn validate_pareto_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported Pareto presentation field")));
+    }
+    Ok(())
+}
+
+fn validate_control_chart_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed = serde_json::from_value::<crate::models::control_chart::ControlChartDefinition>(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid control-chart definition: {e}")))?;
+    crate::services::control_chart_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid control-chart definition: {e}")))
+}
+
+fn validate_control_chart_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|k| !matches!(k.as_str(), "schemaVersion" | "layout")) {
+        return Err(AppError::FileIO(format!("{context} unsupported control-chart presentation field")));
+    }
+    Ok(())
+}
+
+fn validate_msa_analysis_definition(definition: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    let typed: crate::models::msa::MsaDefinition = serde_json::from_value(Value::Object(definition.clone()))
+        .map_err(|e| AppError::FileIO(format!("{context} invalid MSA definition: {e}")))?;
+    crate::services::msa_service::validate_definition(&typed)
+        .map_err(|e| AppError::FileIO(format!("{context} invalid MSA definition: {e}")))
+}
+
+fn validate_msa_analysis_presentation(presentation: &Map<String, Value>, context: &str) -> Result<(), AppError> {
+    if presentation.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "launcher" | "charts")) {
+        return Err(AppError::FileIO(format!("{context} unsupported MSA presentation field")));
+    }
+    if presentation.get("launcher").is_some_and(|value| !matches!(value.as_str(), Some("msa" | "variabilityGauge"))) {
+        return Err(AppError::FileIO(format!("{context} invalid MSA launcher")));
+    }
+    if let Some(charts) = presentation.get("charts") {
+        let charts = charts.as_object().ok_or_else(|| AppError::FileIO(format!("{context} invalid MSA chart preferences")))?;
+        for (key, value) in charts {
+            let valid = match key.as_str() {
+                "section" => value.as_str().is_some_and(|s| matches!(s, "overview" | "pattern" | "diagnostics")),
+                "percentage" => value.as_str().is_some_and(|s| matches!(s, "contributionPercent" | "studyPercent")),
+                "facet" | "operator" => value.as_str().is_some(),
+                "linearity" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
+                    matches!(name.as_str(), "rawObservations" | "fit" | "confidenceCurves" | "overallMeanBias" | "averageBias")
+                        && flag.is_boolean()
+                )),
+                "comparisons" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
+                    match name.as_str() {
+                        "centerLine" | "limits" | "shading" => flag.is_boolean(),
+                        "style" => flag.as_str().is_some_and(|style| matches!(style, "points" | "needles" | "connected")),
+                        _ => false,
+                    }
+                )),
+                "diagnostics" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
+                    matches!(name.as_str(), "centerLine" | "connectPoints" | "limits" | "limitLabels" | "shading" | "separators" | "rawObservations")
+                        && flag.is_boolean()
+                )),
+                "emp" => value.as_object().is_some_and(|options| options.iter().all(|(name, flag)|
+                    matches!(name.as_str(), "aiagLabels" | "discriminationRatio") && flag.is_boolean()
+                )),
+                _ => false,
+            };
+            if !valid {
+                return Err(AppError::FileIO(format!("{context} invalid MSA chart preference {key}")));
+            }
+        }
     }
     Ok(())
 }
@@ -10542,6 +10798,610 @@ mod tests {
                 Some(contract.presentation_layout)
             );
         }
+
+    }
+
+    #[test]
+    fn process_capability_presentation_accepts_legacy_and_validates_launcher() {
+        for presentation in [
+            json!({"schemaVersion":1,"layout":"distribution-v1"}),
+            json!({"schemaVersion":1,"layout":"distribution-v1","launcher":"processCapability"}),
+        ] {
+            validate_distribution_analysis_presentation(presentation.as_object().unwrap(), "capability").unwrap();
+        }
+        for launcher in [json!("invalid"), json!(null), json!(1), json!(true)] {
+            let presentation = json!({"schemaVersion":1,"layout":"distribution-v1","launcher":launcher});
+            assert!(validate_distribution_analysis_presentation(presentation.as_object().unwrap(), "capability").is_err());
+        }
+    }
+
+    #[test]
+    fn process_capability_archive_round_trip_preserves_focused_launcher() {
+        let mut analysis = analysis_doc("capability-1", "Process Capability");
+        analysis["presentation"]["launcher"] = json!("processCapability");
+        let bundle = super::build_bundle_with_workflows(
+            "Capability".into(), "4.0.0".into(), "2026-12-08T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+            vec![analysis.clone()], Vec::new(), Vec::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = temp_project_path("process-capability-round-trip");
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+    }
+
+    #[test]
+    fn process_screening_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"processScreening","id":"screen-1","name":"Screen",
+            "configRevision":2,"source":{"datasetId":"fixture"},
+            "definition":{"kind":"processScreening","responses":[{"name":"Length","type":"continuous"}],"order":null},
+            "presentation":{"schemaVersion":1,"layout":"process-screening-v1"},
+            "createdAt":"2026-12-09T00:00:00Z","updatedAt":"2026-12-09T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "synthetic screening").unwrap();
+        for (key, value) in [
+            ("kind", json!("controlChart")), ("result", json!({})), ("responses", json!([])),
+            ("responses", json!([{"name":"Length","type":"nominal"}])),
+            ("order", json!({"name":"Length","type":"continuous"})),
+        ] {
+            let mut bad = analysis.clone();
+            bad["definition"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid screening").is_err(), "{key}");
+        }
+        let mut bad = analysis.clone();
+        bad["presentation"]["result"] = json!({});
+        assert!(validate_analysis_value(&bad, "computed screening").is_err());
+        let bundle = super::build_bundle_with_workflows(
+            "Screening".into(), "4.0.0".into(), "2026-12-09T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("screening-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+    }
+
+    #[test]
+    fn partial_least_squares_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"partialLeastSquares","id":"corr","name":"Association",
+            "configRevision":2,"source":{"datasetId":"measurements"},
+            "definition":{"kind":"partialLeastSquares","algorithm":"nipals",
+                "predictors":[{"name":"A","columnId":"a","type":"continuous"}],
+                "responses":[{"name":"B","columnId":"b","type":"continuous"}],
+                "scaleX":true,"scaleY":true,"components":{"type":"fixed","count":1},"validation":{"type":"none"}},
+            "presentation":{"schemaVersion":1,"layout":"partial-least-squares-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "pls").unwrap();
+        for (key, value) in [("algorithm", json!("invalid")), ("result", json!({})), ("components", json!({"type":"fixed","count":3}))] {
+            let mut invalid = analysis.clone();
+            invalid["definition"][key] = value;
+            assert!(validate_analysis_value(&invalid, "invalid").is_err());
+        }
+        let line = "{{sp-embed kind=\"partialLeastSquares\" id=\"corr\"}}";
+        assert_eq!(parse_report_embed_line(line).unwrap().kind, ProjectDocumentKind::Analysis);
+        let report = report_doc("report-corr", "Association", line);
+        let bundle = super::build_bundle_with_workflows(
+            "PartialLeastSquares".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("corr-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+    }
+
+    #[test]
+    fn discriminant_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"discriminant","id":"corr","name":"Association",
+            "configRevision":2,"source":{"datasetId":"measurements"},
+            "definition":{"kind":"discriminant","predictors":[{"name":"A","columnId":"a","type":"continuous"}],
+                "group":{"name":"B","columnId":"b","type":"nominal"},
+                "method":"lda","priors":{"type":"equal"},"validation":{"type":"leaveOneOut"}},
+            "presentation":{"schemaVersion":1,"layout":"discriminant-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "discriminant").unwrap();
+        for (key, value) in [("method", json!("invalid")), ("result", json!({})), ("priors", json!({"type":"custom","probabilitiesByGroup":{"a":0.9,"b":0.4}}))] {
+            let mut invalid = analysis.clone();
+            invalid["definition"][key] = value;
+            assert!(validate_analysis_value(&invalid, "invalid").is_err());
+        }
+        let line = "{{sp-embed kind=\"discriminant\" id=\"corr\"}}";
+        assert_eq!(parse_report_embed_line(line).unwrap().kind, ProjectDocumentKind::Analysis);
+        let report = report_doc("report-corr", "Association", line);
+        let bundle = super::build_bundle_with_workflows(
+            "Discriminant".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("corr-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+    }
+
+    #[test]
+    fn factor_analysis_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"factorAnalysis","id":"corr","name":"Association",
+            "configRevision":2,"source":{"datasetId":"measurements"},
+            "definition":{"kind":"factorAnalysis","variables":[
+                {"name":"A","columnId":"a","type":"continuous"},{"name":"B","columnId":"b","type":"continuous"},
+                {"name":"C","columnId":"c","type":"continuous"}],
+                "extraction":"maximumLikelihood","rotation":"varimax","factorCount":1},
+            "presentation":{"schemaVersion":1,"layout":"factor-analysis-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "factor").unwrap();
+        for (key, value) in [("rotation", json!("invalid")), ("result", json!({})), ("factorCount", json!(2))] {
+            let mut invalid = analysis.clone();
+            invalid["definition"][key] = value;
+            assert!(validate_analysis_value(&invalid, "invalid").is_err());
+        }
+        let line = "{{sp-embed kind=\"factorAnalysis\" id=\"corr\"}}";
+        assert_eq!(parse_report_embed_line(line).unwrap().kind, ProjectDocumentKind::Analysis);
+        let report = report_doc("report-corr", "Association", line);
+        let bundle = super::build_bundle_with_workflows(
+            "FactorAnalysis".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("corr-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+    }
+
+    #[test]
+    fn principal_components_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"principalComponents","id":"corr","name":"Association",
+            "configRevision":2,"source":{"datasetId":"measurements"},
+            "definition":{"kind":"principalComponents","variables":[
+                {"name":"A","columnId":"a","type":"continuous"},{"name":"B","columnId":"b","type":"continuous"}],
+                "basis":"covariance","retention":{"type":"count","count":1}},
+            "presentation":{"schemaVersion":1,"layout":"principal-components-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "pca").unwrap();
+        for (key, value) in [("basis", json!("invalid")), ("result", json!({})), ("retention", json!({"type":"count","count":3}))] {
+            let mut invalid = analysis.clone();
+            invalid["definition"][key] = value;
+            assert!(validate_analysis_value(&invalid, "invalid").is_err());
+        }
+        let line = "{{sp-embed kind=\"principalComponents\" id=\"corr\"}}";
+        assert_eq!(parse_report_embed_line(line).unwrap().kind, ProjectDocumentKind::Analysis);
+        let report = report_doc("report-corr", "Association", line);
+        let bundle = super::build_bundle_with_workflows(
+            "PrincipalComponents".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("corr-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+    }
+
+    #[test]
+    fn multivariate_correlation_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"multivariateCorrelation","id":"corr","name":"Association",
+            "configRevision":2,"source":{"datasetId":"measurements"},
+            "definition":{"kind":"multivariateCorrelation","variables":[
+                {"name":"A","columnId":"a","type":"continuous"},{"name":"B","columnId":"b","type":"continuous"}],
+                "method":"kendall","missingPolicy":"listwise","pAdjustment":"holm","confidenceLevel":0.95},
+            "presentation":{"schemaVersion":1,"layout":"multivariate-correlation-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "correlation").unwrap();
+        for (key, value) in [("method", json!("invalid")), ("result", json!({})), ("confidenceLevel", json!(1))] {
+            let mut invalid = analysis.clone();
+            invalid["definition"][key] = value;
+            assert!(validate_analysis_value(&invalid, "invalid").is_err());
+        }
+        let line = "{{sp-embed kind=\"multivariateCorrelation\" id=\"corr\"}}";
+        assert_eq!(parse_report_embed_line(line).unwrap().kind, ProjectDocumentKind::Analysis);
+        let report = report_doc("report-corr", "Association", line);
+        let bundle = super::build_bundle_with_workflows(
+            "Correlation".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("corr-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+    }
+
+    #[test]
+    fn oc_curve_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"ocCurve","id":"oc-1","name":"Sampling",
+            "configRevision":2,"source":{"datasetId":"empty-context"},
+            "definition":{"kind":"ocCurve","model":{"type":"binomial"},
+                "plans":[{"id":"a","name":"A","sampleSize":50,"acceptanceNumber":1}],
+                "plotRange":{"lowerPercent":0,"upperPercent":10},"evaluationPoints":[],"riskPoints":null},
+            "presentation":{"schemaVersion":1,"layout":"oc-curve-v1"},
+            "createdAt":"2026-12-11T00:00:00Z","updatedAt":"2026-12-11T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "OC fixture").unwrap();
+        let mut finite = analysis.clone();
+        finite["definition"]["model"] = json!({"type":"hypergeometric","lotSize":1000});
+        finite["definition"]["evaluationPoints"] = json!([{"kind":"lotCount","value":10}]);
+        validate_analysis_value(&finite, "finite OC").unwrap();
+        for (key, value) in [
+            ("kind", json!("pareto")), ("result", json!({})),
+            ("model", json!({"type":"binomial","lotSize":1000})),
+            ("model", json!({"type":"hypergeometric","lotSize":1_000_001})),
+            ("evaluationPoints", json!([{"kind":"lotCount","value":1}])),
+            ("plans", json!([{"id":"a","name":"A","sampleSize":2,"acceptanceNumber":3}])),
+            ("plans", json!([{"id":"a","name":"A","sampleSize":1.5,"acceptanceNumber":0}])),
+        ] {
+            let mut bad = analysis.clone();
+            bad["definition"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid OC").is_err(), "{key}");
+        }
+        let mut bad = analysis.clone();
+        bad["definition"].as_object_mut().unwrap().remove("riskPoints");
+        assert!(validate_analysis_value(&bad, "missing OC nullable input").is_err());
+        for (key, value) in [("layout", json!("pareto-v1")), ("result", json!({}))] {
+            let mut bad = analysis.clone();
+            bad["presentation"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid OC presentation").is_err());
+        }
+        let report = report_doc("report-oc", "Sampling", "{{sp-embed kind=\"ocCurve\" id=\"oc-1\"}}");
+        let bundle = super::build_bundle_with_workflows(
+            "OC Curves".into(), "4.0.0".into(), "2026-12-11T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("oc-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+        assert_eq!(parse_report_embed_line("{{sp-embed kind=\"ocCurve\" id=\"oc-1\"}}").unwrap().kind, ProjectDocumentKind::Analysis);
+    }
+
+    #[test]
+    fn pareto_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"pareto","id":"pareto-1","name":"Defects",
+            "configRevision":2,"source":{"datasetId":"fixture"},
+            "definition":{"kind":"pareto","category":{"name":"Defect","type":"nominal"},
+                "frequency":{"name":"Count","type":"continuous"}},
+            "presentation":{"schemaVersion":1,"layout":"pareto-v1"},
+            "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
+        });
+        validate_analysis_value(&analysis, "Pareto fixture").unwrap();
+        let mut raw = analysis.clone();
+        raw["definition"]["frequency"] = Value::Null;
+        validate_analysis_value(&raw, "raw Pareto").unwrap();
+        for (key, value) in [
+            ("kind", json!("controlChart")), ("result", json!({})),
+            ("category", json!({"name":"Defect","type":"continuous"})),
+            ("frequency", json!({"name":"Defect","type":"continuous"})),
+            ("category", json!({"name":" ","type":"nominal"})),
+            ("frequency", json!({"name":"Count","type":"nominal"})),
+        ] {
+            let mut bad = analysis.clone();
+            bad["definition"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid Pareto").is_err(), "{key}");
+        }
+        for (key, value) in [("layout", json!("msa-v1")), ("result", json!({}))] {
+            let mut bad = analysis.clone();
+            bad["presentation"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid Pareto presentation").is_err());
+        }
+        let report = report_doc("report-1", "Priorities", "{{sp-embed kind=\"pareto\" id=\"pareto-1\"}}");
+        let bundle = super::build_bundle_with_workflows(
+            "Pareto".into(), "4.0.0".into(), "2026-12-07T00:00:00Z".into(),
+            Vec::new(), Vec::new(), Vec::new(), vec![report.clone()], Vec::new(), vec![analysis.clone()],
+            Vec::new(), Vec::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            &HashMap::new(), &HashMap::new(), &HashMap::new(), &HashMap::new(),
+            Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+        ).unwrap();
+        let path = std::env::temp_dir().join(format!("pareto-{}.spprj", uuid::Uuid::new_v4()));
+        write_project_archive(&bundle, path.to_str().unwrap()).unwrap();
+        let reopened = read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses, vec![analysis]);
+        assert_eq!(reopened.reports, vec![report]);
+        assert_eq!(parse_report_embed_line("{{sp-embed kind=\"pareto\" id=\"pareto-1\"}}").unwrap().kind, ProjectDocumentKind::Analysis);
+    }
+
+    #[test]
+    fn control_chart_archive_round_trip_and_definition_validation() {
+        let analysis = json!({
+            "schemaVersion":1,"documentType":"analysis","analysisKind":"controlChart","id":"spc-1","name":"SPC",
+            "configRevision":1,"source":{"datasetId":"fixture"},
+            "definition":{"kind":"controlChart","chartType":"imr","response":{"name":"Measurement","type":"continuous"},
+                "subgroup":null,"order":null,"sampleSizeColumn":null,"sampleSize":10},
+            "presentation":{"schemaVersion":1,"layout":"control-chart-v1"},
+            "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
+        });
+        validate_analysis_value(&analysis,"control-chart fixture").unwrap();
+        for chart in ["imr","xbarR","xbarS","run","p","np","c","u"] {
+            let mut item=analysis.clone();
+            item["definition"]["chartType"]=json!(chart);
+            if matches!(chart,"xbarR"|"xbarS") {
+                item["definition"]["subgroup"]=json!({"name":"Group","type":"nominal"});
+            }
+            validate_analysis_value(&item,"control-chart type").unwrap();
+        }
+        let legacy: crate::models::control_chart::ControlChartDefinition =
+            serde_json::from_value(analysis["definition"].clone()).unwrap();
+        assert!(serde_json::to_value(legacy).unwrap().get("memory").is_none());
+        let mut analyses = vec![analysis.clone()];
+        let mut shared = analysis.clone();
+        shared["id"] = json!("shared-xbar");
+        shared["name"] = json!("Shared X-bar diagnostics");
+        shared["definition"]["chartType"] = json!("xbarR");
+        shared["definition"]["subgroup"] = json!({"name":"Group","type":"nominal"});
+        shared["definition"]["spc"] = json!({
+            "rules":["beyond3","run9","trend6"],"measurement":"Diameter","units":"mm","source":"Synthetic",
+            "lsl":null,"usl":null,"metadata":[{"name":"Lot","type":"nominal"}],"showNavigator":false
+        });
+        validate_analysis_value(&shared, "shared X-bar settings").unwrap();
+        for (key, value) in [("lsl", json!(1)), ("rules", json!(["run9","run9"])),
+            ("rules", json!(["notARule"])), ("result", json!({}))] {
+            let mut bad = shared.clone();
+            bad["definition"]["spc"][key] = value;
+            assert!(validate_analysis_value(&bad, "invalid shared settings").is_err());
+        }
+        let mut conflict = analysis.clone();
+        conflict["definition"]["imr"] = shared["definition"]["spc"].clone();
+        conflict["definition"]["spc"] = shared["definition"]["spc"].clone();
+        assert!(validate_analysis_value(&conflict, "conflicting settings").is_err());
+        let mut unsupported = shared.clone();
+        unsupported["definition"]["chartType"] = json!("p");
+        unsupported["definition"]["subgroup"] = Value::Null;
+        assert!(validate_analysis_value(&unsupported, "unsupported attribute rules").is_err());
+        analyses.push(shared);
+        let mut enhanced = analysis.clone();
+        enhanced["id"] = json!("imr-enhanced");
+        enhanced["name"] = json!("I-MR diagnostics");
+        enhanced["definition"]["imr"] = json!({
+            "rules":["beyond3","run9","trend6"],"measurement":"Diameter","units":"mm","source":"Synthetic",
+            "lsl":9.0,"usl":11.0,"metadata":[{"name":"Lot","type":"nominal"}],"showNavigator":false
+        });
+        validate_analysis_value(&enhanced,"I-MR diagnostics").unwrap();
+        for (key,value) in [("lsl",json!(12)),("rules",json!(["run9","run9"])),
+            ("rules",json!(["unrecognized"])),("result",json!({})),("units",json!("x".repeat(257)))] {
+            let mut bad = enhanced.clone();
+            bad["definition"]["imr"][key] = value;
+            assert!(validate_analysis_value(&bad,"invalid I-MR settings").is_err(),"{key}");
+        }
+        let mut bad = enhanced.clone();
+        bad["definition"]["chartType"] = json!("run");
+        assert!(validate_analysis_value(&bad,"I-MR-only settings").is_err());
+        analyses.push(enhanced);
+        for (chart, settings) in [
+            ("ewma", json!({"method":"ewma","targetMean":50,"sigma":2.0539,"lambda":0.3,"limitMultiplier":3})),
+            ("cusum", json!({"method":"cusum","targetMean":325,"sigma":0.635,"referenceValue":0.5,"decisionInterval":6.6077})),
+        ] {
+            let mut item = analysis.clone();
+            item["id"] = json!(format!("spc-{chart}"));
+            item["name"] = json!(format!("SPC {chart}"));
+            item["definition"]["chartType"] = json!(chart);
+            item["definition"]["memory"] = settings;
+            validate_analysis_value(&item, "historical memory chart").unwrap();
+            for bad_settings in [json!(null), json!({}), json!({"method":"imr"}),
+                json!({"method":chart,"targetMean":0,"sigma":-1,"lambda":0.2,"limitMultiplier":3})] {
+                let mut bad = item.clone();
+                bad["definition"]["memory"] = bad_settings;
+                assert!(validate_analysis_value(&bad, "invalid memory chart").is_err());
+            }
+            let mut bad = item.clone();
+            bad["definition"]["memory"]["result"] = json!({});
+            assert!(validate_analysis_value(&bad, "unknown memory setting").is_err());
+            let mut bad = item.clone();
+            bad["definition"]["chartType"] = json!("imr");
+            assert!(validate_analysis_value(&bad, "irrelevant memory settings").is_err());
+            analyses.push(item);
+        }
+        for (key,value) in [("chartType",json!("invalid")),("sampleSize",json!(0)),("result",json!({})),("subgroup",json!({"name":"Group","type":"nominal"}))] {
+            let mut bad=analysis.clone();
+            bad["definition"][key]=value;
+            assert!(validate_analysis_value(&bad,"invalid control chart").is_err(),"{key}");
+        }
+        let mut bad=analysis.clone();
+        bad["presentation"]["result"]=json!({});
+        assert!(validate_analysis_value(&bad,"persisted control-chart output").is_err());
+        let bundle=super::build_bundle_with_workflows(
+            "SPC".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),
+            Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),analyses.clone(),
+            Vec::new(),Vec::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+            &HashMap::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+            Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new()
+        ).unwrap();
+        let path=std::env::temp_dir().join(format!("control-chart-{}.spprj",uuid::Uuid::new_v4()));
+        write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
+        let reopened=read_project_file(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.analyses,analyses);
+    }
+
+    #[test]
+    fn msa_diagnostic_display_preferences_validate_strictly() {
+        let mut presentation = json!({"schemaVersion":1,"layout":"msa-v1","charts":{"diagnostics":{
+            "centerLine":true,"connectPoints":false,"limits":true,"limitLabels":false,
+            "shading":true,"separators":true,"rawObservations":true
+        }}});
+        validate_msa_analysis_presentation(presentation.as_object().unwrap(), "EMP diagnostics").unwrap();
+        for bad in [json!({"limits":1}),json!({"limits":null}),json!({"inventedFlag":true}),json!(null)] {
+            presentation["charts"]["diagnostics"] = bad;
+            assert!(validate_msa_analysis_presentation(presentation.as_object().unwrap(), "EMP invalid diagnostics").is_err());
+        }
+    }
+
+    #[test]
+    fn msa_emp_linearity_preferences_validate_strictly() {
+        let mut presentation = json!({"schemaVersion":1,"layout":"msa-v1","charts":{"linearity":{
+            "rawObservations":true,"fit":true,"confidenceCurves":true,"overallMeanBias":false,"averageBias":true
+        }}});
+        validate_msa_analysis_presentation(presentation.as_object().unwrap(), "EMP linearity").unwrap();
+        for bad in [json!({"fit":1}),json!({"confidenceCurves":null}),json!({"inventedFlag":true}),json!(null)] {
+            presentation["charts"]["linearity"] = bad;
+            assert!(validate_msa_analysis_presentation(presentation.as_object().unwrap(), "invalid EMP linearity").is_err());
+        }
+    }
+
+    #[test]
+    fn msa_emp_anom_preferences_validate_strictly() {
+        let mut presentation = json!({"schemaVersion":1,"layout":"msa-v1","charts":{"comparisons":{
+            "centerLine":true,"limits":false,"shading":true,"style":"needles"
+        }}});
+        validate_msa_analysis_presentation(presentation.as_object().unwrap(), "ANOM").unwrap();
+        for bad in [json!({"style":"histogram"}),json!({"limits":null}),json!({"unknown":true}),json!({"shading":1})] {
+            presentation["charts"]["comparisons"] = bad;
+            assert!(validate_msa_analysis_presentation(presentation.as_object().unwrap(), "invalid ANOM").is_err());
+        }
+    }
+
+    #[test]
+    fn msa_analysis_and_report_embed_round_trip_without_computed_output() {
+            let example: Value = serde_json::from_str(include_str!("../../../built-in-skills/sp-msa-analyze/references/examples.json")).unwrap();
+            let definition = example["examples"][0]["draft"]["definition"].clone();
+            let analysis = json!({
+                "schemaVersion":1,"documentType":"analysis","analysisKind":"msa","id":"msa-1","name":"Gauge",
+                "configRevision":1,"source":{"datasetId":"fixture"},"definition":definition,
+                "presentation":{"schemaVersion":1,"layout":"msa-v1","launcher":"variabilityGauge","charts":{"section":"diagnostics","percentage":"studyPercent","facet":"A / B","operator":"rater"}},
+                "createdAt":"2026-12-07T00:00:00Z","updatedAt":"2026-12-07T00:00:00Z"
+            });
+            validate_analysis_value(&analysis,"MSA fixture").unwrap();
+            let mut type_i = analysis.clone();
+            type_i["id"] = json!("type-i");
+            type_i["name"] = json!("Type I");
+            type_i["definition"]["study"] = json!("typeI");
+            type_i["definition"]["roles"] = json!({"response":{"name":"Measurement","type":"continuous"}});
+            type_i["definition"]["settings"]["method"] = json!("typeI");
+            type_i["definition"]["settings"]["calculationMode"] = json!("jmpMethodV1");
+            type_i["definition"]["settings"]["estimator"] = json!("reml");
+            type_i["definition"]["settings"]["referenceValue"] = json!(10.0);
+            validate_analysis_value(&type_i,"Type I absent criteria").unwrap();
+            type_i["definition"]["settings"]["typeICriteria"] = json!({"conditionalMinimum":0.8,"passMinimum":1.5});
+            validate_analysis_value(&type_i,"Type I selected criteria").unwrap();
+            let mut invalid_type_i = type_i.clone();
+            invalid_type_i["definition"]["settings"]["typeICriteria"]["passMinimum"] = json!(0.5);
+            assert!(validate_analysis_value(&invalid_type_i,"Reversed Type I criteria").is_err());
+            invalid_type_i = type_i.clone();
+            invalid_type_i["definition"]["settings"]["typeICriteria"]["cachedAssessment"] = json!("pass");
+            assert!(validate_analysis_value(&invalid_type_i,"No persisted Type I result").is_err());
+            let mut display_options = analysis.clone();
+            display_options["presentation"]["charts"]["emp"] = json!({
+                "aiagLabels": true, "discriminationRatio": true
+            });
+            validate_analysis_value(&display_options, "EMP display fixture").unwrap();
+            for bad in [json!({"aiagLabels":"true"}), json!({"computedResult":1}), json!(null)] {
+                display_options["presentation"]["charts"]["emp"] = bad;
+                assert!(validate_analysis_value(&display_options, "Invalid EMP display").is_err());
+            }
+            let mut emp = analysis.clone();
+            emp["id"] = json!("emp-1");
+            emp["name"] = json!("EMP");
+            emp["presentation"]["launcher"] = json!("msa");
+            emp["definition"]["settings"]["method"] = json!("emp");
+            emp["definition"]["settings"]["calculationMode"] = json!("jmpMethodV1");
+            emp["definition"]["settings"]["estimator"] = json!("auto");
+            emp["definition"]["settings"]["empReports"] = json!({
+                "schemaVersion":1, "alpha":0.05, "includeInteractionsInReproducibility":true,
+                "measurementIncrement":0.05, "lowerTolerance":5.0, "upperTolerance":35.0
+            });
+            emp["definition"]["settings"]["tolerance"] = Value::Null;
+            validate_analysis_value(&emp,"EMP derived tolerance").unwrap();
+            let mut conflicting = emp.clone();
+            conflicting["definition"]["settings"]["tolerance"] = json!(29.0);
+            assert!(validate_analysis_value(&conflicting,"Conflicting EMP tolerance").is_err());
+            emp["definition"]["settings"]["empReports"]["shiftProfile"] =
+                serde_json::to_value(crate::models::msa_emp_shift::MsaEmpShiftSettings::from_components(3.0,1.0,1.0)).unwrap();
+            let mut invalid_profile = emp.clone();
+            invalid_profile["definition"]["settings"]["empReports"]["shiftProfile"]["subgroupSize"] = json!(0);
+            assert!(validate_analysis_value(&invalid_profile,"Invalid EMP profiler").is_err());
+            invalid_profile = emp.clone();
+            invalid_profile["definition"]["settings"]["empReports"]["shiftProfile"]["cachedProbability"] = json!(0.9);
+            assert!(validate_analysis_value(&invalid_profile,"No persisted profiler results").is_err());
+            emp["presentation"]["charts"]["emp"] = json!({
+                "aiagLabels":true, "discriminationRatio":true
+            });
+            emp["presentation"]["charts"]["diagnostics"] = json!({
+                "centerLine":true,"connectPoints":false,"limits":true,"limitLabels":false,
+                "shading":true,"separators":true,"rawObservations":true
+            });
+            emp["presentation"]["charts"]["comparisons"] = json!({
+                "centerLine":true,"limits":true,"shading":true,"style":"needles"
+            });
+            emp["definition"]["roles"]["reference"] = json!({"name":"Standard","type":"continuous"});
+            emp["presentation"]["charts"]["linearity"] = json!({
+                "rawObservations":false,"fit":true,"confidenceCurves":true,"overallMeanBias":true,"averageBias":false
+            });
+            validate_analysis_value(&emp,"EMP fixture").unwrap();
+            let bundle=super::build_bundle_with_workflows(
+                "MSA".into(),"4.0.0".into(),"2026-12-07T00:00:00Z".into(),
+                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new(),vec![analysis.clone(),emp.clone(),type_i.clone()],
+                Vec::new(),Vec::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+                &HashMap::new(),&HashMap::new(),&HashMap::new(),&HashMap::new(),
+                Vec::new(),Vec::new(),Vec::new(),Vec::new(),Vec::new()
+            ).unwrap();
+            let path=std::path::PathBuf::from(format!("msa-archive-{}.spprj",uuid::Uuid::new_v4()));
+            write_project_archive(&bundle,path.to_str().unwrap()).unwrap();
+            let reopened=read_project_file(path.to_str().unwrap()).unwrap();
+            assert_eq!(reopened.analyses,vec![analysis.clone(),emp,type_i]);
+            let mut legacy = analysis.clone();
+            legacy["presentation"].as_object_mut().unwrap().remove("charts");
+            legacy["presentation"].as_object_mut().unwrap().remove("launcher");
+            validate_analysis_value(&legacy,"MSA legacy presentation").unwrap();
+            let mut bad_launcher = analysis.clone();
+            bad_launcher["presentation"]["launcher"] = json!("unknown");
+            assert!(validate_analysis_value(&bad_launcher,"MSA invalid launcher").is_err());
+            for charts in [json!({"section":"unknown"}),json!({"result":[1,2]}),json!({"percentage":"cumulative"}),json!({"facet":17})] {
+                let mut bad = analysis.clone();
+                bad["presentation"]["charts"] = charts;
+                assert!(validate_analysis_value(&bad,"MSA invalid charts").is_err());
+            }
+            assert_eq!(parse_report_embed_line("{{sp-embed kind=\"msa\" id=\"msa-1\"}}").unwrap().kind,ProjectDocumentKind::Analysis);
+            let mut bad=analysis.clone();bad["definition"]["settings"]["confidenceLevel"]=json!(1.0);
+            assert!(validate_analysis_value(&bad,"MSA invalid").is_err());
+            let mut bad=analysis;bad["definition"]["result"]=json!({"cg":1});
+            assert!(validate_analysis_value(&bad,"MSA computed").is_err());
+            std::fs::remove_file(path).unwrap();
     }
 
     #[test]

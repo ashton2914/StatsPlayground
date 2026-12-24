@@ -46,6 +46,58 @@ function applyAnalysisPatch(analysis: AnalysisDocument, patch: AnalysisDocumentP
     ...(patch.configRevision !== undefined ? { configRevision: patch.configRevision } : {}),
     ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
   };
+  if (analysis.analysisKind === "partialLeastSquares") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "partialLeastSquares" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "partial-least-squares-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "discriminant") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "discriminant" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "discriminant-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "factorAnalysis") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "factorAnalysis" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "factor-analysis-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "principalComponents") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "principalComponents" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "principal-components-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "multivariateCorrelation") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "multivariateCorrelation" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "multivariate-correlation-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "ocCurve") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "ocCurve" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "oc-curve-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "pareto") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "pareto" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "pareto-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "processScreening") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "processScreening" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "process-screening-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "controlChart") {
+    return { ...analysis, ...shared,
+      ...(patch.definition?.kind === "controlChart" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "control-chart-v1" ? { presentation: patch.presentation } : {}) };
+  }
+  if (analysis.analysisKind === "msa") {
+    return {
+      ...analysis, ...shared,
+      ...(patch.definition?.kind === "msa" ? { definition: patch.definition } : {}),
+      ...(patch.presentation?.layout === "msa-v1" ? { presentation: patch.presentation } : {}),
+    };
+  }
   if (analysis.analysisKind === "distribution") {
     return normalizeDistributionAnalysisIdentity({
       ...analysis,

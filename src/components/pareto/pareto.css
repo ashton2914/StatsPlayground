@@ -1,0 +1,5 @@
+.sp-pareto-dialog { width: min(560px, 95vw); max-height: 90vh; }
+.sp-pareto-dialog .sp-dialog-body { overflow-y: auto; }
+.sp-pareto-fields { display: grid; gap: 12px; border: 0; padding: 0; margin: 12px 0; min-width: 0; }
+.sp-pareto-dialog p { color: var(--fg-secondary); font-size: 12px; }
+.sp-pareto-dialog [role="alert"] { color: var(--fg-danger); }

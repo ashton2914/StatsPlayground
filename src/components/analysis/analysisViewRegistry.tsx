@@ -12,6 +12,16 @@ import { DistributionAnalysisResults } from "./renderers/DistributionAnalysisRes
 import { FitYByXAnalysisResults } from "./renderers/FitYByXAnalysisResults";
 import { FitModelAnalysisResults } from "./renderers/FitModelAnalysisResults";
 import { HypothesisTestAnalysisResults } from "./renderers/HypothesisTestAnalysisResults";
+import { MsaAnalysisResults } from "./renderers/MsaAnalysisResults";
+import { ControlChartAnalysisResults } from "./renderers/ControlChartAnalysisResults";
+import { ParetoAnalysisResults } from "./renderers/ParetoAnalysisResults";
+import { ProcessScreeningAnalysisResults } from "./renderers/ProcessScreeningAnalysisResults";
+import { OcCurveAnalysisResults } from "./renderers/OcCurveAnalysisResults";
+import { PartialLeastSquaresAnalysisResults } from "./renderers/PartialLeastSquaresAnalysisResults";
+import { DiscriminantAnalysisResults } from "./renderers/DiscriminantAnalysisResults";
+import { FactorAnalysisResults } from "./renderers/FactorAnalysisResults";
+import { PrincipalComponentsAnalysisResults } from "./renderers/PrincipalComponentsAnalysisResults";
+import { MultivariateCorrelationAnalysisResults } from "./renderers/MultivariateCorrelationAnalysisResults";
 import type { UseAnalysisExecutionRuntime } from "./useAnalysisExecution";
 
 export interface AnalysisViewRuntime extends UseAnalysisExecutionRuntime {
@@ -24,7 +34,7 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
   runtime?: AnalysisViewRuntime;
   canEditInputs?: boolean;
   onEditInputs?: () => void;
-  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void;
+  onDefinitionChange?: (patch: AnalysisDocumentPatch) => void | Promise<void>;
   onDatasetChanged?: () => Promise<void>;
   onGraphConfigChange?: (
     role: AnalysisGraphRoleByKind[Kind],
@@ -33,6 +43,16 @@ export interface AnalysisKindViewProps<Kind extends AnalysisKind> {
 }
 
 export const analysisViewRegistry = {
+  partialLeastSquares: PartialLeastSquaresAnalysisResults,
+  discriminant: DiscriminantAnalysisResults,
+  factorAnalysis: FactorAnalysisResults,
+  principalComponents: PrincipalComponentsAnalysisResults,
+  multivariateCorrelation: MultivariateCorrelationAnalysisResults,
+  ocCurve: OcCurveAnalysisResults,
+  processScreening: ProcessScreeningAnalysisResults,
+  pareto: ParetoAnalysisResults,
+  controlChart: ControlChartAnalysisResults,
+  msa: MsaAnalysisResults,
   distribution: DistributionAnalysisResults,
   fitYByX: FitYByXAnalysisResults,
   fitModel: FitModelAnalysisResults,

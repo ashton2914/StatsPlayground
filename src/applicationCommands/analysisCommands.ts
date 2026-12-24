@@ -1,4 +1,26 @@
 import {projectDocumentNames} from "@/stores/documentStore";
+import { createMsaDocument } from "@/components/analysis/adapters/msaAnalysisAdapter";
+import { createMsaDefinition, hasDistinctMsaRoles, MSA_STUDIES, MSA_MODELS, msaToleranceError } from "@/types/msa";
+import { isValidMsaEmpShiftSettings } from "@/types/msaEmpShift";
+import { runMsaEmpShiftCommand } from "./msaEmpCommands";
+import { createControlChartDocument } from "@/components/analysis/adapters/controlChartAnalysisAdapter";
+import { createControlChartDefinition, CONTROL_CHART_TYPES, isValidControlChartMemory, isValidImrSettings, SPC_RULES } from "@/types/controlChart";
+import { createParetoDocument } from "@/components/analysis/adapters/paretoAnalysisAdapter";
+import { createParetoDefinition, type ParetoDefinition, type ParetoPresentation } from "@/types/pareto";
+import { createProcessScreeningDocument } from "@/components/analysis/adapters/processScreeningAnalysisAdapter";
+import { createProcessScreeningDefinition, isProcessScreeningDefinition, type ProcessScreeningDefinition, type ProcessScreeningPresentation } from "@/types/processScreening";
+import { createOcCurveDocument } from "@/components/analysis/adapters/ocCurveAnalysisAdapter";
+import { createPartialLeastSquaresDocument } from "@/components/analysis/adapters/partialLeastSquaresAnalysisAdapter";
+import { createPartialLeastSquaresDefinition, isPartialLeastSquaresDefinition, type PartialLeastSquaresDefinition, type PartialLeastSquaresPresentation } from "@/types/partialLeastSquares";
+import { createDiscriminantDocument } from "@/components/analysis/adapters/discriminantAnalysisAdapter";
+import { createDiscriminantDefinition, isDiscriminantDefinition, type DiscriminantDefinition, type DiscriminantPresentation } from "@/types/discriminant";
+import { createFactorAnalysisDocument } from "@/components/analysis/adapters/factorAnalysisAdapter";
+import { createFactorAnalysisDefinition, isFactorAnalysisDefinition, type FactorAnalysisDefinition, type FactorAnalysisPresentation } from "@/types/factorAnalysis";
+import { createPrincipalComponentsDocument } from "@/components/analysis/adapters/principalComponentsAnalysisAdapter";
+import { createPrincipalComponentsDefinition, isPrincipalComponentsDefinition, type PrincipalComponentsDefinition, type PrincipalComponentsPresentation } from "@/types/principalComponents";
+import { createMultivariateCorrelationDocument } from "@/components/analysis/adapters/multivariateCorrelationAnalysisAdapter";
+import { createMultivariateCorrelationDefinition, isMultivariateCorrelationDefinition, type MultivariateCorrelationDefinition, type MultivariateCorrelationPresentation } from "@/types/multivariateCorrelation";
+import { createOcCurveDefinition, isOcCurveDefinition, type OcCurveDefinition, type OcCurvePresentation } from "@/types/ocCurve";
 import { CommandExecutionError } from "@/applicationCommands/runtime";
 import type {
   AnalysisCommandResult,
@@ -41,6 +63,7 @@ import type {
   AnalysisDocumentByKind,
   AnalysisDocumentPatch,
   AnalysisKind,
+  DistributionAnalysisPresentation,
   FitModelAnalysisDefinition,
   FitYByXAnalysisDefinition,
 } from "@/types/analysis";
@@ -83,7 +106,7 @@ export interface AnalysisCommandSchema<Kind extends AnalysisKind> {
   run: AnalysisCommandJsonSchema;
 }
 
-type AnalysisCommandJsonType = "object" | "array" | "string" | "number" | "boolean" | "null";
+type AnalysisCommandJsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
 
 export interface AnalysisCommandJsonSchema {
   type: AnalysisCommandJsonType | AnalysisCommandJsonType[];
@@ -164,6 +187,16 @@ function nextHypothesisTestAnalysisName(items: readonly AnalysisDocument[]): str
 }
 
 function defaultAnalysisName(kind: AnalysisKind, items: readonly AnalysisDocument[]): string {
+  if (kind === "partialLeastSquares") return `${i18n.t("multivariate.pls.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
+  if (kind === "discriminant") return `${i18n.t("multivariate.discriminant.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
+  if (kind === "factorAnalysis") return `${i18n.t("multivariate.factor.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
+  if (kind === "principalComponents") return `${i18n.t("multivariate.pca.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
+  if (kind === "multivariateCorrelation") return `${i18n.t("multivariate.correlation.title")} ${items.filter((i) => i.analysisKind === kind).length + 1}`;
+  if (kind === "ocCurve") return `${i18n.t("ocCurve.title")} ${items.filter((i) => i.analysisKind === "ocCurve").length + 1}`;
+  if (kind === "processScreening") return `${i18n.t("processScreening.title")} ${items.filter((i) => i.analysisKind === "processScreening").length + 1}`;
+  if (kind === "pareto") return `${i18n.t("pareto.title")} ${items.filter((i) => i.analysisKind === "pareto").length + 1}`;
+  if (kind === "controlChart") return `${i18n.t("controlChart.title")} ${items.filter((i) => i.analysisKind === "controlChart").length + 1}`;
+  if (kind === "msa") return `MSA ${items.filter((i) => i.analysisKind === "msa").length + 1}`;
   if (kind === "distribution") return nextDistributionAnalysisName(items);
   if (kind === "fitYByX") return nextFitYByXAnalysisName(items);
   if (kind === "fitModel") return nextFitModelAnalysisName(items);
@@ -203,7 +236,103 @@ function clone<T>(value: T): T {
   return cloneValue(value);
 }
 
+function validateDistributionPresentation(presentation: DistributionAnalysisPresentation | undefined): void {
+  if (presentation === undefined) return;
+  if (!presentation || presentation.schemaVersion !== 1 || presentation.layout !== "distribution-v1"
+    || ("launcher" in presentation && presentation.launcher !== "processCapability")
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout", "launcher"].includes(key))) {
+    throw new CommandExecutionError("invalid_input", "Unsupported Distribution presentation");
+  }
+}
+
+function validateParetoDraft(definition: ParetoDefinition, presentation: ParetoPresentation | undefined): void {
+  const fieldValid = (field: unknown, types: readonly string[]): boolean =>
+    typeof field === "object" && field !== null
+    && "name" in field && typeof field.name === "string" && field.name.trim().length > 0
+    && "type" in field && typeof field.type === "string" && types.includes(field.type)
+    && (!("columnId" in field) || typeof field.columnId === "string" && field.columnId.trim().length > 0)
+    && Object.keys(field).every((key) => ["name", "type", "columnId"].includes(key));
+  if (!definition || definition.kind !== "pareto"
+    || !fieldValid(definition.category, ["nominal", "ordinal"])
+    || !("frequency" in definition)
+    || (definition.frequency !== null && (!fieldValid(definition.frequency, ["continuous"])
+      || definition.frequency.name === definition.category.name))
+    || Object.keys(definition).some((key) => !["kind", "category", "frequency"].includes(key))
+    || (presentation !== undefined && (!presentation || presentation.schemaVersion !== 1
+      || presentation.layout !== "pareto-v1"
+      || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key))))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("pareto.invalidDefinition"));
+  }
+}
+
+function validateProcessScreeningDraft(definition: ProcessScreeningDefinition, presentation: ProcessScreeningPresentation | undefined): void {
+  if (!isProcessScreeningDefinition(definition)
+    || (presentation !== undefined && (!presentation || presentation.schemaVersion !== 1
+      || presentation.layout !== "process-screening-v1"
+      || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key))))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("processScreening.invalidDefinition"));
+  }
+}
+
+function validateOcCurveDraft(definition: OcCurveDefinition, presentation: OcCurvePresentation | undefined): void {
+  if (!isOcCurveDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "oc-curve-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("ocCurve.invalidDefinition"));
+  }
+}
+
+function validatePartialLeastSquaresDraft(definition: PartialLeastSquaresDefinition, presentation: PartialLeastSquaresPresentation | undefined): void {
+  if (!isPartialLeastSquaresDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "partial-least-squares-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.pls.invalid"));
+  }
+}
+
+function validateDiscriminantDraft(definition: DiscriminantDefinition, presentation: DiscriminantPresentation | undefined): void {
+  if (!isDiscriminantDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "discriminant-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.discriminant.invalid"));
+  }
+}
+
+function validateFactorAnalysisDraft(definition: FactorAnalysisDefinition, presentation: FactorAnalysisPresentation | undefined): void {
+  if (!isFactorAnalysisDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "factor-analysis-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.factor.invalid"));
+  }
+}
+
+function validatePrincipalComponentsDraft(definition: PrincipalComponentsDefinition, presentation: PrincipalComponentsPresentation | undefined): void {
+  if (!isPrincipalComponentsDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "principal-components-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.pca.invalid"));
+  }
+}
+
+function validateMultivariateCorrelationDraft(definition: MultivariateCorrelationDefinition, presentation: MultivariateCorrelationPresentation | undefined): void {
+  if (!isMultivariateCorrelationDefinition(definition) || presentation !== undefined && (!presentation
+    || presentation.schemaVersion !== 1 || presentation.layout !== "multivariate-correlation-v1"
+    || Object.keys(presentation).some((key) => !["schemaVersion", "layout"].includes(key)))) {
+    throw new CommandExecutionError("invalid_input", i18n.t("multivariate.invalidDefinition"));
+  }
+}
+
 function analysisExecutionFingerprint(document: AnalysisDocument): string {
+  if (document.analysisKind === "partialLeastSquares") return analysisExecutors.partialLeastSquares.fingerprint(document);
+  if (document.analysisKind === "discriminant") return analysisExecutors.discriminant.fingerprint(document);
+  if (document.analysisKind === "factorAnalysis") return analysisExecutors.factorAnalysis.fingerprint(document);
+  if (document.analysisKind === "principalComponents") return analysisExecutors.principalComponents.fingerprint(document);
+  if (document.analysisKind === "multivariateCorrelation") return analysisExecutors.multivariateCorrelation.fingerprint(document);
+  if (document.analysisKind === "ocCurve") return analysisExecutors.ocCurve.fingerprint(document);
+  if (document.analysisKind === "processScreening") return analysisExecutors.processScreening.fingerprint(document);
+  if (document.analysisKind === "pareto") return analysisExecutors.pareto.fingerprint(document);
+  if (document.analysisKind === "controlChart") return analysisExecutors.controlChart.fingerprint(document);
+  if (document.analysisKind === "msa") return analysisExecutors.msa.fingerprint(document);
   if (document.analysisKind === "distribution") return analysisExecutors.distribution.fingerprint(document);
   if (document.analysisKind === "fitYByX") return analysisExecutors.fitYByX.fingerprint(document);
   if (document.analysisKind === "fitModel") return analysisExecutors.fitModel.fingerprint(document);
@@ -578,6 +707,85 @@ export function assertRegisteredAnalysisKind(kind: string): asserts kind is Anal
 }
 
 export const analysisCreateAdapters = {
+  partialLeastSquares: {
+    async create(input, context) {
+      validatePartialLeastSquaresDraft(input.draft.definition, input.draft.presentation);
+      return createPartialLeastSquaresDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  discriminant: {
+    async create(input, context) {
+      validateDiscriminantDraft(input.draft.definition, input.draft.presentation);
+      return createDiscriminantDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  factorAnalysis: {
+    async create(input, context) {
+      validateFactorAnalysisDraft(input.draft.definition, input.draft.presentation);
+      return createFactorAnalysisDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  principalComponents: {
+    async create(input, context) {
+      validatePrincipalComponentsDraft(input.draft.definition, input.draft.presentation);
+      return createPrincipalComponentsDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  multivariateCorrelation: {
+    async create(input, context) {
+      validateMultivariateCorrelationDraft(input.draft.definition, input.draft.presentation);
+      return createMultivariateCorrelationDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  ocCurve: {
+    async create(input, context) {
+      validateOcCurveDraft(input.draft.definition, input.draft.presentation);
+      return createOcCurveDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  processScreening: {
+    async create(input, context) {
+      validateProcessScreeningDraft(input.draft.definition, input.draft.presentation);
+      return createProcessScreeningDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  pareto: {
+    async create(input, context) {
+      validateParetoDraft(input.draft.definition, input.draft.presentation);
+      return createParetoDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  controlChart: {
+    async create(input, context) {
+      if (input.draft.definition && !isValidImrSettings(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.spc.invalid"));
+      if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
+      return createControlChartDocument(context.analysisId, context.name,
+        { sourceDatasetId: input.sourceDatasetId, definition: input.draft.definition }, context.createdAt);
+    },
+  },
+  msa: {
+    async create(input, context) {
+      if (!hasDistinctMsaRoles(input.draft.definition.roles))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.invalidRoles"));
+      const error = msaToleranceError(input.draft.definition.settings);
+      if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
+      const profile = input.draft.definition.settings.empReports?.shiftProfile;
+      if (profile !== undefined && !isValidMsaEmpShiftSettings(profile))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.shift.invalidSettings"));
+      const document = createMsaDocument(context.analysisId,context.name,{sourceDatasetId:input.sourceDatasetId,definition:input.draft.definition},context.createdAt);
+      return input.draft.presentation ? { ...document, presentation: clone(input.draft.presentation) } : document;
+    },
+  },
   distribution: {
     async create(input, context) {
       const [columns, displayProps] = await Promise.all([
@@ -598,7 +806,9 @@ export const analysisCreateAdapters = {
         createdAt: context.createdAt,
       });
       item.graphs = clone(input.draft.graphs ?? createDefaultDistributionGraphs(item.responses[0]!));
-      return createDistributionAnalysisDocument(item, context.createdAt) as AnalysisDocumentByKind["distribution"];
+      validateDistributionPresentation(input.draft.presentation);
+      const document = createDistributionAnalysisDocument(item, context.createdAt) as AnalysisDocumentByKind["distribution"];
+      return input.draft.presentation ? { ...document, presentation: clone(input.draft.presentation) } : document;
     },
   },
   fitYByX: {
@@ -663,8 +873,90 @@ export const analysisCreateAdapters = {
 } satisfies { [Kind in AnalysisKind]: AnalysisCreateAdapter<Kind> };
 
 export const analysisUpdateValidators = {
+  partialLeastSquares: {
+    buildNext(current, input, updatedAt) {
+      validatePartialLeastSquaresDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  discriminant: {
+    buildNext(current, input, updatedAt) {
+      validateDiscriminantDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  factorAnalysis: {
+    buildNext(current, input, updatedAt) {
+      validateFactorAnalysisDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  principalComponents: {
+    buildNext(current, input, updatedAt) {
+      validatePrincipalComponentsDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  multivariateCorrelation: {
+    buildNext(current, input, updatedAt) {
+      validateMultivariateCorrelationDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  ocCurve: {
+    buildNext(current, input, updatedAt) {
+      validateOcCurveDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  processScreening: {
+    buildNext(current, input, updatedAt) {
+      validateProcessScreeningDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  pareto: {
+    buildNext(current, input, updatedAt) {
+      validateParetoDraft(input.draft.definition, input.draft.presentation);
+      const next = { ...current, definition: clone(input.draft.definition), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  controlChart: {
+    buildNext(current, input, updatedAt) {
+      if (input.draft.definition && !isValidImrSettings(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.spc.invalid"));
+      if (!input.draft.definition || !isValidControlChartMemory(input.draft.definition))
+        throw new CommandExecutionError("invalid_input", i18n.t("controlChart.invalidMemory"));
+      const next = { ...current, definition: clone(input.draft.definition),
+        presentation: clone(input.draft.presentation ?? current.presentation), updatedAt };
+      return { ...next, configRevision: createNextConfigRevision(current, next) };
+    },
+  },
+  msa: {
+    buildNext(current,input,updatedAt) {
+      if (!hasDistinctMsaRoles(input.draft.definition.roles))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.invalidRoles"));
+      const error = msaToleranceError(input.draft.definition.settings);
+      if (error) throw new CommandExecutionError("invalid_input", i18n.t(`msa.misclassification.reasons.${error}`));
+      const profile = input.draft.definition.settings.empReports?.shiftProfile;
+      if (profile !== undefined && !isValidMsaEmpShiftSettings(profile))
+        throw new CommandExecutionError("invalid_input", i18n.t("msa.shift.invalidSettings"));
+      const next = { ...current,definition:clone(input.draft.definition),
+        presentation:clone(input.draft.presentation ?? current.presentation),updatedAt };
+      return { ...next,configRevision:createNextConfigRevision(current,next) };
+    },
+  },
   distribution: {
     buildNext(current, input, updatedAt) {
+      validateDistributionPresentation(input.draft.presentation);
       const nextDefinition = {
         kind: "distribution" as const,
         responses: clone(input.draft.responses),
@@ -678,6 +970,7 @@ export const analysisUpdateValidators = {
       const next = {
         ...current,
         definition: nextDefinition,
+        presentation: clone(input.draft.presentation ?? current.presentation),
         updatedAt,
       } as AnalysisDocumentByKind["distribution"];
       return {
@@ -741,6 +1034,180 @@ export const analysisUpdateValidators = {
 } satisfies { [Kind in AnalysisKind]: AnalysisUpdateValidator<Kind> };
 
 export const analysisCommandSchemas = (() => {
+  const ocLevel: AnalysisCommandJsonSchema = { oneOf: [
+    objectSchema({ required: ["kind", "value"], properties: {
+      kind: { type: "string", const: "fraction" }, value: { type: "number", minimum: 0, maximum: 1 },
+    }, additionalProperties: false }),
+    objectSchema({ required: ["kind", "value"], properties: {
+      kind: { type: "string", const: "lotCount" }, value: { type: "integer", minimum: 0, maximum: 1_000_000 },
+    }, additionalProperties: false }),
+  ], type: "object" };
+  const ocDefinition = objectSchema({
+    required: ["kind", "model", "plans", "plotRange", "evaluationPoints", "riskPoints"],
+    properties: {
+      kind: { type: "string", const: "ocCurve" },
+      model: { type: "object", oneOf: [
+        objectSchema({ required: ["type"], properties: { type: { type: "string", const: "binomial" } }, additionalProperties: false }),
+        objectSchema({ required: ["type", "lotSize"], properties: {
+          type: { type: "string", const: "hypergeometric" }, lotSize: { type: "integer", minimum: 1, maximum: 1_000_000 },
+        }, additionalProperties: false }),
+      ] },
+      plans: { type: "array", minItems: 1, maxItems: 8, items: objectSchema({
+        required: ["id", "name", "sampleSize", "acceptanceNumber"], properties: {
+          id: stringSchema(), name: stringSchema(), sampleSize: { type: "integer", minimum: 1, maximum: 10_000 },
+          acceptanceNumber: { type: "integer", minimum: 0, maximum: 10_000 },
+        }, additionalProperties: false,
+      }) },
+      plotRange: objectSchema({ required: ["lowerPercent", "upperPercent"], properties: {
+        lowerPercent: { type: "number", minimum: 0, maximum: 100 }, upperPercent: { type: "number", minimum: 0, maximum: 100 },
+      }, additionalProperties: false }),
+      evaluationPoints: { type: "array", minItems: 0, maxItems: 8, items: ocLevel },
+      riskPoints: nullableSchema(objectSchema({ required: ["aql", "ltpd", "alphaTarget", "betaTarget"], properties: {
+        aql: ocLevel, ltpd: ocLevel,
+        alphaTarget: nullableSchema({ type: "number", minimum: 0, maximum: 1 }),
+        betaTarget: nullableSchema({ type: "number", minimum: 0, maximum: 1 }),
+      }, additionalProperties: false })),
+    }, additionalProperties: false,
+  });
+  const ocPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "oc-curve-v1" },
+  }, additionalProperties: false });
+  const msaField = objectSchema({ required:["name","type"],properties:{ columnId:stringSchema(),name:stringSchema(),type:enumSchema(["continuous","nominal","ordinal"]) },additionalProperties:false });
+  const screeningField = { ...msaField, properties: { ...msaField.properties, type: enumSchema(["continuous"]) } };
+  const screeningDefinition = objectSchema({
+    required: ["kind", "responses", "order"],
+    properties: { kind: { type: "string", const: "processScreening" },
+      responses: { ...arraySchema(screeningField), minItems: 1, maxItems: 64 },
+      order: nullableSchema(screeningField) },
+    additionalProperties: false,
+  });
+  const screeningPresentation = objectSchema({ required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "process-screening-v1" } },
+    additionalProperties: false });
+  const paretoDefinition = objectSchema({
+    required: ["kind", "category", "frequency"],
+    properties: { kind: { type: "string", const: "pareto" },
+      category: { ...msaField, properties: { ...msaField.properties, type: enumSchema(["nominal", "ordinal"]) } },
+      frequency: nullableSchema({ ...msaField, properties: { ...msaField.properties, type: enumSchema(["continuous"]) } }) },
+    additionalProperties: false,
+  });
+  const paretoPresentation = objectSchema({ required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "pareto-v1" } },
+    additionalProperties: false });
+  const controlSettings = nullableSchema(objectSchema({ required: ["rules", "measurement", "units", "source", "lsl", "usl", "metadata", "showNavigator"],
+    properties: { rules: { type: "array", items: enumSchema(SPC_RULES), maxItems: 9 },
+      measurement: { type: "string" }, units: { type: "string" }, source: { type: "string" },
+      lsl: nullableSchema(numberSchema()), usl: nullableSchema(numberSchema()),
+      metadata: { type: "array", items: msaField, maxItems: 6 }, showNavigator: { type: "boolean" } },
+    additionalProperties: false }));
+  const controlDefinition = objectSchema({
+    required: ["kind", "chartType", "response", "subgroup", "order", "sampleSizeColumn", "sampleSize"],
+    properties: { kind: { type: "string", const: "controlChart" }, chartType: enumSchema(CONTROL_CHART_TYPES),
+      response: msaField, subgroup: nullableSchema(msaField), order: nullableSchema(msaField),
+      sampleSizeColumn: nullableSchema(msaField), sampleSize: numberSchema(),
+      imr: controlSettings,
+      spc: controlSettings,
+      memory: nullableSchema({ type: "object", oneOf: [
+        objectSchema({ required: ["method", "targetMean", "sigma", "lambda", "limitMultiplier"],
+          properties: { method: { type: "string", const: "ewma" }, targetMean: numberSchema(),
+            sigma: numberSchema({ minimum: Number.MIN_VALUE }), lambda: numberSchema({ minimum: Number.MIN_VALUE, maximum: 1 }),
+            limitMultiplier: numberSchema({ minimum: Number.MIN_VALUE }) }, additionalProperties: false }),
+        objectSchema({ required: ["method", "targetMean", "sigma", "referenceValue", "decisionInterval"],
+          properties: { method: { type: "string", const: "cusum" }, targetMean: numberSchema(),
+            sigma: numberSchema({ minimum: Number.MIN_VALUE }), referenceValue: numberSchema({ minimum: Number.MIN_VALUE }),
+            decisionInterval: numberSchema({ minimum: Number.MIN_VALUE }) }, additionalProperties: false }),
+      ] }) }, additionalProperties: false,
+  });
+  const controlPresentation = objectSchema({ required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "control-chart-v1" } },
+    additionalProperties: false });
+  const msaRoles = objectSchema({ required:["response","part","operator","third","reference","order"],properties:{
+    response:msaField,part:nullableSchema(msaField),operator:nullableSchema(msaField),third:nullableSchema(msaField),reference:nullableSchema(msaField),order:nullableSchema(msaField),
+  },additionalProperties:false });
+  const shiftThreshold = numberSchema({ minimum: Number.MIN_VALUE, maximum: 12 });
+  const shiftWindow = { type: "integer" as const, minimum: 1, maximum: 256 };
+  const shiftRule = (properties: Record<string, AnalysisCommandJsonSchema>) => objectSchema({
+    required: ["enabled", ...Object.keys(properties)],
+    properties: { enabled: booleanSchema(), ...properties }, additionalProperties: false,
+  });
+  const shiftProfile = objectSchema({
+    required: ["schemaVersion","meanShift","shiftedPartSd","biasSd","repeatabilitySd","inControlPartSd","subgroupSize","subgroupCount","rules"],
+    properties: {
+      schemaVersion: { type: "number", const: 1 }, meanShift: numberSchema(),
+      shiftedPartSd: numberSchema({minimum:0}), biasSd: numberSchema({minimum:0}),
+      repeatabilitySd: numberSchema({minimum:0}), inControlPartSd: numberSchema({minimum:0}),
+      subgroupSize: {type:"integer",minimum:1,maximum:10000}, subgroupCount: shiftWindow,
+      rules: objectSchema({
+        required: ["rule1","rule2","rule3","rule4","rule5","rule6","rule7","rule8"],
+        properties: {
+          rule1: shiftRule({threshold:shiftThreshold}), rule2: shiftRule({window:{...shiftWindow,minimum:2}}),
+          rule3: shiftRule({window:{...shiftWindow,minimum:2}}), rule4: shiftRule({window:{...shiftWindow,minimum:3}}),
+          rule5: shiftRule({window:shiftWindow,count:shiftWindow,threshold:shiftThreshold}),
+          rule6: shiftRule({window:shiftWindow,count:shiftWindow,threshold:shiftThreshold}),
+          rule7: shiftRule({window:shiftWindow,threshold:shiftThreshold}),
+          rule8: shiftRule({window:shiftWindow,threshold:shiftThreshold}),
+        }, additionalProperties:false,
+      }),
+      curve: objectSchema({
+        required:["input","lower","upper","points"],
+        properties:{input:enumSchema(["meanShift","shiftedPartSd","biasSd","repeatabilitySd","inControlPartSd"]),
+          lower:numberSchema(),upper:numberSchema(),points:{type:"integer",minimum:2,maximum:21}},
+        additionalProperties:false,
+      }),
+    }, additionalProperties:false,
+  });
+  const msaSettings = objectSchema({ required:["model","estimator","confidenceLevel","sigmaMultiplier","tolerance","referenceValue","tolerancePortion","historicalSigma","maxIterations","convergenceLimit","missingPolicy"],
+    properties:{
+      typeICriteria:objectSchema({
+        required:["conditionalMinimum","passMinimum"],
+        properties:{conditionalMinimum:numberSchema({minimum:Number.MIN_VALUE}),passMinimum:numberSchema({minimum:Number.MIN_VALUE})},
+        additionalProperties:false,
+      }),
+      empReports: objectSchema({
+        required: ["schemaVersion", "alpha", "includeInteractionsInReproducibility", "measurementIncrement", "lowerTolerance", "upperTolerance"],
+        properties: {
+          schemaVersion: { type: "number", const: 1 },
+          alpha: numberSchema({ minimum: Number.MIN_VALUE, maximum: 1 }),
+          includeInteractionsInReproducibility: booleanSchema(),
+          measurementIncrement: nullableSchema(numberSchema({ minimum: Number.MIN_VALUE })),
+          lowerTolerance: nullableSchema(numberSchema()),
+          upperTolerance: nullableSchema(numberSchema()),
+          shiftProfile,
+        },
+        additionalProperties: false,
+      }),
+      model:enumSchema(MSA_MODELS),estimator:enumSchema(["reml","ems","averageRange","auto"]),confidenceLevel:numberSchema({minimum:0,maximum:1}),
+      method:enumSchema(["emp","grr","typeI"]),
+      chartDispersionType:enumSchema(["range","standardDeviation"]),
+      calculationMode:enumSchema(["dispersionMethodV1","jmpMethodV1"]),
+      sigmaMultiplier:numberSchema({minimum:0}),tolerance:nullableSchema(numberSchema({minimum:0})),referenceValue:nullableSchema(numberSchema()),
+      tolerancePortion:numberSchema({minimum:0,maximum:1}),historicalSigma:nullableSchema(numberSchema({minimum:0})),
+      maxIterations:numberSchema({minimum:1,maximum:10000}),convergenceLimit:numberSchema({minimum:0,maximum:1}),missingPolicy:enumSchema(["exclude","error"]),
+    },additionalProperties:false });
+  const msaDefinition = objectSchema({required:["kind","study","roles","settings"],properties:{kind:{type:"string",const:"msa"},study:enumSchema(MSA_STUDIES),roles:msaRoles,settings:msaSettings},additionalProperties:false});
+  const msaPresentation = objectSchema({required:["schemaVersion","layout"],properties:{
+    schemaVersion:{type:"number",const:1},layout:{type:"string",const:"msa-v1"},
+    launcher:enumSchema(["msa","variabilityGauge"]),
+    charts:objectSchema({properties:{
+      linearity: objectSchema({ properties: {
+        rawObservations:booleanSchema(),fit:booleanSchema(),confidenceCurves:booleanSchema(),
+        overallMeanBias:booleanSchema(),averageBias:booleanSchema(),
+      }, additionalProperties:false }),
+      comparisons: objectSchema({ properties: {
+        centerLine:booleanSchema(),limits:booleanSchema(),shading:booleanSchema(),
+        style:enumSchema(["points","needles","connected"]),
+      }, additionalProperties:false }),
+      diagnostics: objectSchema({ properties: {
+        centerLine:booleanSchema(),connectPoints:booleanSchema(),limits:booleanSchema(),
+        limitLabels:booleanSchema(),shading:booleanSchema(),separators:booleanSchema(),rawObservations:booleanSchema(),
+      }, additionalProperties:false }),
+      emp: objectSchema({ properties: {
+        aiagLabels: booleanSchema(), discriminationRatio: booleanSchema(),
+      }, additionalProperties: false }),
+      section:enumSchema(["overview","pattern","diagnostics"]),percentage:enumSchema(["contributionPercent","studyPercent"]),
+      facet:stringSchema(0),operator:stringSchema(0),
+    },additionalProperties:false}),
+  },additionalProperties:false});
   const specLimitsOverrideSchema = objectSchema({
     required: ["lsl", "target", "usl"],
     properties: {
@@ -770,6 +1237,11 @@ export const analysisCommandSchemas = (() => {
     },
     additionalProperties: false,
   });
+  const distributionPresentationSchema = objectSchema({
+    required: ["schemaVersion", "layout"],
+    properties: { schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "distribution-v1" },
+      launcher: enumSchema(["processCapability"]) }, additionalProperties: false,
+  });
   const distributionDraftCreateSchema = objectSchema({
     required: ["responses", "weight", "frequency", "by", "nestedSubgroup"],
     properties: {
@@ -781,6 +1253,7 @@ export const analysisCommandSchemas = (() => {
       nestedSubgroup: nullableSchema(fieldRefSchema()),
       analysis: distributionConfigSchema,
       graphs: distributionGraphsSchema,
+      presentation: distributionPresentationSchema,
     },
     additionalProperties: false,
   });
@@ -794,6 +1267,7 @@ export const analysisCommandSchemas = (() => {
       nestedSubgroup: nullableSchema(fieldRefSchema()),
       analysis: distributionConfigSchema,
       graphs: distributionGraphsSchema,
+      presentation: distributionPresentationSchema,
     },
     additionalProperties: false,
   });
@@ -1006,7 +1480,216 @@ export const analysisCommandSchemas = (() => {
     },
     additionalProperties: false,
   });
+  const continuousFields = arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+    properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+    additionalProperties: false }), { minItems: 1, maxItems: 63 });
+  const validationSchema: AnalysisCommandJsonSchema = { type: "object", oneOf: [
+    objectSchema({ required: ["type"], properties: { type: enumSchema(["none","leaveOneOut"]) }, additionalProperties: false }),
+    objectSchema({ required: ["type","folds","seed"], properties: { type: { type: "string", const: "kFold" },
+      folds: { type: "integer", minimum: 2, maximum: 100000 }, seed: { type: "integer", minimum: 0, maximum: 4294967295 } }, additionalProperties: false }),
+  ] };
+  const plsDefinition = objectSchema({
+    required: ["kind", "algorithm", "predictors", "responses", "scaleX", "scaleY", "components", "validation"],
+    properties: {
+      kind: { type: "string", const: "partialLeastSquares" },
+      algorithm: { type: "string", const: "nipals" }, predictors: continuousFields, responses: continuousFields,
+      scaleX: {type:"boolean"}, scaleY: {type:"boolean"}, validation: validationSchema,
+      components: { type: "object", oneOf: [
+        objectSchema({ required: ["type", "count"], properties: { type: { type: "string", const: "fixed" }, count: { type: "integer", minimum: 1, maximum: 63 } }, additionalProperties: false }),
+        objectSchema({ required: ["type", "maxCount"], properties: { type: { type: "string", const: "crossValidated" }, maxCount: { type: "integer", minimum: 1, maximum: 63 } }, additionalProperties: false }),
+      ] },
+    }, additionalProperties: false,
+  });
+  const plsPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "partial-least-squares-v1" },
+  }, additionalProperties: false });
+  const discriminantDefinition = objectSchema({
+    required: ["kind", "predictors", "group", "method", "priors", "validation"],
+    properties: {
+      kind: { type: "string", const: "discriminant" },
+      predictors: continuousFields, validation: validationSchema, method: enumSchema(["lda","qda"]),
+      group: objectSchema({required:["columnId","name","type"],properties:{columnId:stringSchema(),name:stringSchema(),type:enumSchema(["nominal","ordinal"])},additionalProperties:false}),
+      priors: { type: "object", oneOf: [
+        objectSchema({ required: ["type"], properties: { type: enumSchema(["equal","empirical"]) }, additionalProperties: false }),
+        objectSchema({ required: ["type","probabilitiesByGroup"], properties: { type: { type:"string", const:"custom" },
+          probabilitiesByGroup:{type:"object",additionalProperties:numberSchema({minimum:0,maximum:1})} }, additionalProperties: false }),
+      ] },
+    }, additionalProperties: false,
+  });
+  const discriminantPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "discriminant-v1" },
+  }, additionalProperties: false });
+  const factorDefinition = objectSchema({
+    required: ["kind", "variables", "extraction", "factorCount", "rotation"],
+    properties: {
+      kind: { type: "string", const: "factorAnalysis" },
+      variables: arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+        properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+        additionalProperties: false }), { minItems: 3, maxItems: 64 }),
+      extraction: enumSchema(["maximumLikelihood", "principalAxis"]),
+      rotation: enumSchema(["none", "varimax"]),
+      factorCount: { type: "integer", minimum: 1, maximum: 53 },
+    }, additionalProperties: false,
+  });
+  const factorPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "factor-analysis-v1" },
+  }, additionalProperties: false });
+  const pcaDefinition = objectSchema({
+    required: ["kind", "variables", "basis", "retention"],
+    properties: {
+      kind: { type: "string", const: "principalComponents" },
+      variables: arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+        properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+        additionalProperties: false }), { minItems: 2, maxItems: 64 }),
+      basis: enumSchema(["correlation", "covariance"]),
+      retention: { type: "object", oneOf: [
+        objectSchema({ required: ["type", "count"], properties: { type: { type: "string", const: "count" }, count: { type: "integer", minimum: 1, maximum: 64 } }, additionalProperties: false }),
+        objectSchema({ required: ["type", "percent"], properties: { type: { type: "string", const: "cumulativeVariance" }, percent: numberSchema({ minimum: 0, maximum: 100 }) }, additionalProperties: false }),
+      ] },
+    }, additionalProperties: false,
+  });
+  const pcaPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "principal-components-v1" },
+  }, additionalProperties: false });
+  const correlationDefinition = objectSchema({
+    required: ["kind", "variables", "method", "missingPolicy", "confidenceLevel", "pAdjustment"],
+    properties: {
+      kind: { type: "string", const: "multivariateCorrelation" },
+      variables: arraySchema(objectSchema({ required: ["columnId", "name", "type"],
+        properties: { columnId: stringSchema(), name: stringSchema(), type: { type: "string", const: "continuous" } },
+        additionalProperties: false }), { minItems: 2, maxItems: 64 }),
+      method: enumSchema(["pearson", "spearman", "kendall"]), missingPolicy: enumSchema(["pairwise", "listwise"]),
+      confidenceLevel: numberSchema({ minimum: 0.5, maximum: 0.999 }), pAdjustment: enumSchema(["none", "holm"]),
+    }, additionalProperties: false,
+  });
+  const correlationPresentation = objectSchema({ required: ["schemaVersion", "layout"], properties: {
+    schemaVersion: { type: "number", const: 1 }, layout: { type: "string", const: "multivariate-correlation-v1" },
+  }, additionalProperties: false });
   return {
+    partialLeastSquares: {
+      analysisKind: "partialLeastSquares", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "partialLeastSquares" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: plsDefinition, presentation: plsPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "partialLeastSquares" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: plsDefinition, presentation: plsPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    discriminant: {
+      analysisKind: "discriminant", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "discriminant" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: discriminantDefinition, presentation: discriminantPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "discriminant" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: discriminantDefinition, presentation: discriminantPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    factorAnalysis: {
+      analysisKind: "factorAnalysis", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "factorAnalysis" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: factorDefinition, presentation: factorPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "factorAnalysis" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: factorDefinition, presentation: factorPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    principalComponents: {
+      analysisKind: "principalComponents", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "principalComponents" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: pcaDefinition, presentation: pcaPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "principalComponents" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: pcaDefinition, presentation: pcaPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    multivariateCorrelation: {
+      analysisKind: "multivariateCorrelation", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "multivariateCorrelation" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: correlationDefinition, presentation: correlationPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "multivariateCorrelation" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: correlationDefinition, presentation: correlationPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    ocCurve: {
+      analysisKind: "ocCurve", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "ocCurve" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: {
+          name: stringSchema(), definition: ocDefinition, presentation: ocPresentation,
+        }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "ocCurve" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: {
+          definition: ocDefinition, presentation: ocPresentation,
+        }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    processScreening: {
+      analysisKind: "processScreening", supportsGraphPresentation: false, supportsReportEmbedding: false,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "processScreening" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: screeningDefinition, presentation: screeningPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "processScreening" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: screeningDefinition, presentation: screeningPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    pareto: {
+      analysisKind: "pareto", supportsGraphPresentation: false, supportsReportEmbedding: true,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "pareto" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: paretoDefinition, presentation: paretoPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "pareto" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: paretoDefinition, presentation: paretoPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    controlChart: {
+      analysisKind: "controlChart", supportsGraphPresentation: false, supportsReportEmbedding: false,
+      create: objectSchema({ required: ["analysisKind", "sourceDatasetId", "draft"], properties: {
+        analysisKind: { type: "string", const: "controlChart" }, sourceDatasetId: stringSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { name: stringSchema(), definition: controlDefinition, presentation: controlPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      update: objectSchema({ required: ["analysisId", "analysisKind", "expectedConfigRevision", "draft"], properties: {
+        analysisId: stringSchema(), analysisKind: { type: "string", const: "controlChart" }, expectedConfigRevision: numberSchema(),
+        draft: objectSchema({ required: ["definition"], properties: { definition: controlDefinition, presentation: controlPresentation }, additionalProperties: false }),
+      }, additionalProperties: false }),
+      run: objectSchema({ required: ["analysisId"], properties: { analysisId: stringSchema() }, additionalProperties: false }),
+    },
+    msa: {
+      analysisKind:"msa",supportsGraphPresentation:false,supportsReportEmbedding:true,
+      create:objectSchema({required:["analysisKind","sourceDatasetId","draft"],properties:{
+        analysisKind:{type:"string",const:"msa"},sourceDatasetId:stringSchema(),
+        draft:objectSchema({required:["definition"],properties:{name:stringSchema(),definition:msaDefinition,presentation:msaPresentation},additionalProperties:false}),
+      },additionalProperties:false}),
+      update:objectSchema({required:["analysisId","analysisKind","expectedConfigRevision","draft"],properties:{
+        analysisId:stringSchema(),analysisKind:{type:"string",const:"msa"},expectedConfigRevision:numberSchema(),
+        draft:objectSchema({required:["definition"],properties:{definition:msaDefinition,presentation:msaPresentation},additionalProperties:false}),
+      },additionalProperties:false}),
+      run:objectSchema({required:["analysisId"],properties:{analysisId:stringSchema()},additionalProperties:false}),
+    },
     distribution: {
       analysisKind: "distribution",
       supportsGraphPresentation: true,
@@ -1149,6 +1832,122 @@ export const analysisCommandSchemas = (() => {
 })();
 
 export const analysisCommandFixtures = {
+  partialLeastSquares: {
+    analysisKind: "partialLeastSquares",
+    create: { analysisKind: "partialLeastSquares", sourceDatasetId: "dataset-1",
+      draft: { definition: createPartialLeastSquaresDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "partialLeastSquares",
+      draft: { definition: { ...createPartialLeastSquaresDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), scaleY: false } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  discriminant: {
+    analysisKind: "discriminant",
+    create: { analysisKind: "discriminant", sourceDatasetId: "dataset-1",
+      draft: { definition: createDiscriminantDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "nominal" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "discriminant",
+      draft: { definition: { ...createDiscriminantDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "nominal" },
+      ]), method: "qda" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  factorAnalysis: {
+    analysisKind: "factorAnalysis",
+    create: { analysisKind: "factorAnalysis", sourceDatasetId: "dataset-1",
+      draft: { definition: createFactorAnalysisDefinition([
+        { columnId: "column-dim3", name: "DIM3", type: "continuous" },
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "factorAnalysis",
+      draft: { definition: { ...createFactorAnalysisDefinition([
+        { columnId: "column-dim3", name: "DIM3", type: "continuous" },
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), extraction: "principalAxis" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  principalComponents: {
+    analysisKind: "principalComponents",
+    create: { analysisKind: "principalComponents", sourceDatasetId: "dataset-1",
+      draft: { definition: createPrincipalComponentsDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "principalComponents",
+      draft: { definition: { ...createPrincipalComponentsDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), basis: "covariance" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  multivariateCorrelation: {
+    analysisKind: "multivariateCorrelation",
+    create: { analysisKind: "multivariateCorrelation", sourceDatasetId: "dataset-1",
+      draft: { definition: createMultivariateCorrelationDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "multivariateCorrelation",
+      draft: { definition: { ...createMultivariateCorrelationDefinition([
+        { columnId: "column-dim1", name: "DIM1", type: "continuous" },
+        { columnId: "column-dim2", name: "DIM2", type: "continuous" },
+      ]), method: "spearman" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  ocCurve: {
+    analysisKind: "ocCurve",
+    create: { analysisKind: "ocCurve", sourceDatasetId: "dataset-1", draft: { definition: createOcCurveDefinition() } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "ocCurve",
+      draft: { definition: { ...createOcCurveDefinition(), plotRange: { lowerPercent: 0, upperPercent: 20 } } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  processScreening: {
+    analysisKind: "processScreening",
+    create: { analysisKind: "processScreening", sourceDatasetId: "dataset-1",
+      draft: { definition: createProcessScreeningDefinition([{ name: "DIM1", type: "continuous" }]) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "processScreening",
+      draft: { definition: createProcessScreeningDefinition([{ name: "DIM2", type: "continuous" }]) } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  pareto: {
+    analysisKind: "pareto",
+    create: { analysisKind: "pareto", sourceDatasetId: "dataset-1",
+      draft: { definition: createParetoDefinition({ name: "Defect", type: "nominal" }) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "pareto",
+      draft: { definition: { ...createParetoDefinition({ name: "Defect", type: "nominal" }), frequency: { name: "Count", type: "continuous" } } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  controlChart: {
+    analysisKind: "controlChart",
+    create: { analysisKind: "controlChart", sourceDatasetId: "dataset-1", draft: { definition: createControlChartDefinition({ name: "DIM1", type: "continuous" }) } },
+    update: (analysisId, expectedConfigRevision) => ({ analysisId, expectedConfigRevision, analysisKind: "controlChart",
+      draft: { definition: { ...createControlChartDefinition({ name: "DIM1", type: "continuous" }), chartType: "run" } } }),
+    run: (analysisId) => ({ analysisId }),
+  },
+  msa: {
+    analysisKind:"msa",
+    create:{analysisKind:"msa",sourceDatasetId:"dataset-1",draft:{definition:{
+      ...createMsaDefinition({name:"DIM1",type:"continuous"}),study:"typeI",settings:{
+        ...createMsaDefinition({name:"DIM1",type:"continuous"}).settings,referenceValue:10,
+      },
+    }}},
+    update:(analysisId,expectedConfigRevision)=>({analysisId,expectedConfigRevision,analysisKind:"msa",draft:{definition:{
+      ...createMsaDefinition({name:"DIM1",type:"continuous"}),study:"typeI",settings:{
+        ...createMsaDefinition({name:"DIM1",type:"continuous"}).settings,referenceValue:10,tolerance:2,
+      },
+    }}}),
+    run:(analysisId)=>({analysisId}),
+  },
   distribution: {
     analysisKind: "distribution",
     create: {
@@ -1449,5 +2248,8 @@ export function createAnalysisCommandHandlers(
     return { item, definition: clone(item.definition), dataset, state };
   }
 
-  return { create, update, run };
+  return { create, update, run,
+    shiftProfile:(input:Parameters<typeof runMsaEmpShiftCommand>[0],controls?:{signal?:AbortSignal})=>
+      runMsaEmpShiftCommand(input,{...resolvedDependencies,runAnalysis:run},controls?.signal),
+  };
 }

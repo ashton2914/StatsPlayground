@@ -2,6 +2,69 @@
   "schemaVersion": 1,
   "kinds": [
     {
+      "analysisKind": "partialLeastSquares",
+      "documentSchemaVersion": 1,
+      "definitionKind": "partialLeastSquares",
+      "presentation": { "schemaVersion": 1, "layout": "partial-least-squares-v1" }
+    },
+    {
+      "analysisKind": "discriminant",
+      "documentSchemaVersion": 1,
+      "definitionKind": "discriminant",
+      "presentation": { "schemaVersion": 1, "layout": "discriminant-v1" }
+    },
+    {
+      "analysisKind": "factorAnalysis",
+      "documentSchemaVersion": 1,
+      "definitionKind": "factorAnalysis",
+      "presentation": { "schemaVersion": 1, "layout": "factor-analysis-v1" }
+    },
+    {
+      "analysisKind": "principalComponents",
+      "documentSchemaVersion": 1,
+      "definitionKind": "principalComponents",
+      "presentation": { "schemaVersion": 1, "layout": "principal-components-v1" }
+    },
+    {
+      "analysisKind": "multivariateCorrelation",
+      "documentSchemaVersion": 1,
+      "definitionKind": "multivariateCorrelation",
+      "presentation": { "schemaVersion": 1, "layout": "multivariate-correlation-v1" }
+    },
+    {
+      "analysisKind": "ocCurve",
+      "documentSchemaVersion": 1,
+      "definitionKind": "ocCurve",
+      "presentation": { "schemaVersion": 1, "layout": "oc-curve-v1" }
+    },
+    {
+      "analysisKind": "processScreening",
+      "documentSchemaVersion": 1,
+      "definitionKind": "processScreening",
+      "presentation": { "schemaVersion": 1, "layout": "process-screening-v1" }
+    },
+    {
+      "analysisKind": "pareto",
+      "documentSchemaVersion": 1,
+      "definitionKind": "pareto",
+      "presentation": { "schemaVersion": 1, "layout": "pareto-v1" }
+    },
+    {
+      "analysisKind": "controlChart",
+      "documentSchemaVersion": 1,
+      "definitionKind": "controlChart",
+      "presentation": { "schemaVersion": 1, "layout": "control-chart-v1" }
+    },
+    {
+      "analysisKind": "msa",
+      "documentSchemaVersion": 1,
+      "definitionKind": "msa",
+      "presentation": {
+        "schemaVersion": 1,
+        "layout": "msa-v1"
+      }
+    },
+    {
       "analysisKind": "distribution",
       "documentSchemaVersion": 1,
       "definitionKind": "distribution",

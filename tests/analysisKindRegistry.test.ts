@@ -15,6 +15,9 @@ import { analysisGraphPolicies } from "../src/components/analysis/analysisGraphP
 import { analysisKindDescriptors } from "../src/components/analysis/analysisKindDescriptors.ts";
 import { analysisReportPolicies } from "../src/components/analysis/analysisReportPolicies.ts";
 import { analysisViewContracts } from "../src/components/analysis/analysisViewContracts.ts";
+import { buildAnalysisProjectPayload, hydrateAnalysisProjectPayload } from "../src/components/analysis/analysisWorkspaceLifecycle.ts";
+import { resolveReportDependency } from "../src/components/report/ReportEmbed.tsx";
+import { extractReportDependencies } from "../src/utils/reportParser.ts";
 import type { AnalysisKind } from "../src/types/analysis.ts";
 
 interface AnalysisKindManifestEntry {
@@ -32,7 +35,7 @@ interface AnalysisKindManifest {
   kinds: AnalysisKindManifestEntry[];
 }
 
-type ExecutableJsonType = "object" | "array" | "string" | "number" | "boolean" | "null";
+type ExecutableJsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
 
 interface ExecutableSchema {
   type: ExecutableJsonType | ExecutableJsonType[];
@@ -88,7 +91,8 @@ function describeType(value: unknown): ExecutableJsonType {
 function typeMatches(schema: ExecutableSchema, value: unknown): boolean {
   const expected = Array.isArray(schema.type) ? schema.type : [schema.type];
   const actual = describeType(value);
-  return expected.includes(actual);
+  return expected.includes(actual)
+    || actual === "number" && Number.isInteger(value) && expected.includes("integer");
 }
 
 function validateSchema(
@@ -191,7 +195,7 @@ function objectProperty(schema: AnalysisCommandJsonSchema, path: string[]): Exec
 }
 
 assert.equal(manifest.schemaVersion, 1);
-assert.deepEqual(manifestKinds, ["distribution", "fitModel", "fitYByX", "hypothesisTest"]);
+assert.deepEqual(manifestKinds, ["controlChart", "discriminant", "distribution", "factorAnalysis", "fitModel", "fitYByX", "hypothesisTest", "msa", "multivariateCorrelation", "ocCurve", "pareto", "partialLeastSquares", "principalComponents", "processScreening"]);
 
 for (const [layer, registry] of Object.entries(registries)) {
   assert.deepEqual(Object.keys(registry).sort(), manifestKinds, `${layer} registry must match the manifest`);
@@ -528,5 +532,33 @@ assert.equal(
   analysisViewContracts.hypothesisTest.presentationLayout,
   "hypothesis-test-v1",
 );
+
+const family = ["multivariateCorrelation", "principalComponents", "partialLeastSquares", "discriminant", "factorAnalysis"] as const;
+const context = (kind: typeof family[number]) => ({
+  analysisId: kind, name: kind, sourceDatasetId: "dataset-1", createdAt: "2026-12-18T00:00:00Z",
+  getColumns: async () => [], getColumnDisplayProps: async () => [],
+});
+const analyses = await Promise.all([
+  analysisCreateAdapters.multivariateCorrelation.create(analysisCommandFixtures.multivariateCorrelation.create, context("multivariateCorrelation")),
+  analysisCreateAdapters.principalComponents.create(analysisCommandFixtures.principalComponents.create, context("principalComponents")),
+  analysisCreateAdapters.partialLeastSquares.create(analysisCommandFixtures.partialLeastSquares.create, context("partialLeastSquares")),
+  analysisCreateAdapters.discriminant.create(analysisCommandFixtures.discriminant.create, context("discriminant")),
+  analysisCreateAdapters.factorAnalysis.create(analysisCommandFixtures.factorAnalysis.create, context("factorAnalysis")),
+]);
+const saved = buildAnalysisProjectPayload({ analyses, analysisFolders: {} });
+const reopened = hydrateAnalysisProjectPayload(structuredClone({ analyses: saved.analyses, analysisFolders: saved.analysisFolders }));
+assert.deepEqual(reopened.analyses, analyses);
+const datasets = [{ id: "dataset-1", name: "Study", sourcePath: null, sourceType: "manual" as const,
+  rowCount: 12, colCount: 6, generation: 1, createdAt: "now", updatedAt: "now" }];
+const snapshot = { analyses: reopened.analyses, datasets };
+for (const kind of family) {
+  assert.equal(analysisGraphPolicies[kind], null);
+  const dependencies = extractReportDependencies(`{{sp-embed kind="${kind}" id="${kind}"}}`);
+  assert.deepEqual(dependencies, [{ kind, documentId: kind }]);
+  assert.equal(resolveReportDependency(dependencies[0], snapshot).status, "resolved");
+  assert.equal(resolveReportDependency(dependencies[0], { ...snapshot, datasets: [] }).status, "missing");
+  const wrongId = kind === "factorAnalysis" ? "principalComponents" : "factorAnalysis";
+  assert.equal(resolveReportDependency({ kind, documentId: wrongId }, snapshot).status, "missing");
+}
 
 console.log("Analysis kind registry contract passed");

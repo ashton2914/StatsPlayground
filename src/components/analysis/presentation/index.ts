@@ -1,4 +1,5 @@
 export { AnalysisFrame } from "./AnalysisFrame";
+export { AnalysisMethods } from "./AnalysisMethods";
 export { AnalysisButton } from "./AnalysisButton";
 export type { AnalysisButtonTone } from "./AnalysisButton";
 export { AnalysisGraph } from "./AnalysisGraph";

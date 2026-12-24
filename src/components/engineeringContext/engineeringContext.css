@@ -1,0 +1,88 @@
+.engineering-context {
+  flex-shrink: 0;
+  min-width: 0;
+  margin: 4px 8px;
+}
+
+.engineering-context > .analysis-ui-frame-body {
+  max-height: 35vh;
+  overflow: auto;
+  min-width: 0;
+}
+
+.engineering-context-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.engineering-context-source select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  color: inherit;
+  background-color: var(--bg-primary);
+}
+
+.engineering-context p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.engineering-context-note {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.engineering-context .analysis-ui-table {
+  width: 100%;
+  max-width: 100%;
+}
+
+.engineering-context td,
+.engineering-context th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.engineering-context-group + .engineering-context-group {
+  margin-top: 12px;
+}
+
+.engineering-context-pages {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.engineering-context-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.engineering-context-fields .ui-field {
+  min-width: 0;
+}
+
+.engineering-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.engineering-context-manual {
+  margin: 8px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.engineering-context-manual dt {
+  color: var(--text-secondary);
+}
+
+.engineering-context-manual dd {
+  margin: 0 0 4px;
+}

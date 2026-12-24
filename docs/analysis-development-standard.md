@@ -13,6 +13,7 @@ This document defines the required path for adding or changing an Analysis kind.
 7. Unsupported capabilities are explicit. A missing implementation is represented by a `null` policy and a `false` descriptor capability, not placeholder syntax or a generic implementation.
 8. `contracts/analysis/kinds.v1.json` is the cross-language identity contract. TypeScript registration and Rust archive validation must match its kind, definition, document schema, presentation schema, and layout exactly.
 9. Analysis result typography, spacing, borders, disclosure headers, table cells, and action controls inherit from shared presentation tokens and classes. Kind CSS may size or arrange genuinely kind-specific content such as a chart canvas or profiler control, but it must not recreate the shared report shell, frame, table, button, or text system.
+10. Existing and new features put explanatory methods, assumptions and method-audit metadata in the shared `AnalysisMethods` disclosure, after the associated results (last in the report or independently expandable subreport). It starts collapsed and uses the common localized "Method and assumptions" title. Keep errors, unavailable reasons, data-dependent warnings, computed diagnostic evidence and necessary input guidance outside it. Do not change `AnalysisFrame` defaults or collapse result summaries/charts to implement this policy; do not add an empty methods section where no notes exist.
 
 ## Persisted Contract
 
@@ -32,6 +33,7 @@ The Rust archive validator must select an explicit validator by both `analysisKi
 8. Extend the registration contract test and the kind's focused method suite without duplicating feature tests.
 9. Add a source or rendered-structure contract that rejects legacy report delegation and raw result table/action markup, and asserts the shared presentation primitives used by the kind.
 10. Add visual acceptance at desktop and narrow widths for frame nesting, typography, table scrolling, graph sizing, and the absence of page-level overflow.
+11. Where method notes exist, verify `AnalysisMethods` starts closed below results, opens with keyboard and pointer input, retains the full notes, and does not conceal important warnings.
 
 ## Required Gate
 
@@ -43,6 +45,6 @@ The Rust archive validator must select an explicit validator by both `analysisKi
 - `cargo test --manifest-path src-tauri/Cargo.toml analysis_kind_manifest_matches_validator_contracts`
 - `npm run build`
 
-The method suite must exercise each registered kind through meaningful existing tests. Distribution is currently the complete method suite; adding a future kind requires adding its focused tests to `test:analysis:kinds`.
+The method suite must exercise each registered kind through meaningful tests. Add focused contracts to `test:analysis:kinds` and component cases to `test:analysis:ui`. For the [five multivariate kinds](analysis-methods/multivariate-overview.md), `npm run test:multivariate` runs the focused contracts and UI cases together.
 
 Passing automated gates is not a substitute for visual acceptance of a new or migrated Analysis kind. Compare the running desktop surface with the reference kinds before declaring the migration complete.

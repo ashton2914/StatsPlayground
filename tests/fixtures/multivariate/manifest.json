@@ -1,0 +1,31 @@
+{
+  "factor-analysis.json": {
+    "source":"Exact R = LL' + diag(1-diag(LL')); rows ±Cholesky(R)' rescaled to unit sample variance",
+    "reference":"Analytic two-factor solution. Independent sklearn 1.10.0 FactorAnalysis(2,svd_method='lapack',tol=1e-12,max_iter=5000) on population-standardized rows gave uniquenesses 0.35000058,0.49999967,0.62999987 twice.",
+    "settings":"Squared multiple correlation initialization, uniqueness delta 1e-8, Kaiser Varimax relative 1e-8, regression scores Z solve(R,L)",
+    "absoluteTolerance":0.00001
+  },
+  "discriminant.json": {
+    "reference":"SciPy 1.18.1: normalize scipy.stats.norm.pdf(3,[1,6],sd) with equal priors; first posterior",
+    "source":"Two groups of three; pooled sample variance 2.5 or class sample variances 1 and 4; final row unlabeled",
+    "absoluteTolerance":1e-10
+  },
+  "pls.json": {
+    "source": "Synthetic X, Y; first response alone and both responses; prediction at [5,4,3]",
+    "reference": "scikit-learn 1.10.0 PLSRegression, NIPALS regression deflation, center and scale both blocks with ddof=1",
+    "command": "PLSRegression(n_components=2,scale=True,tol=1e-24,max_iter=1000).fit(X,Y)",
+    "absoluteTolerance": 1e-8
+  },
+  "pca.json": {
+    "source": "Synthetic five-row, three-variable matrix X",
+    "reference": "NumPy 2.5.5",
+    "command": "np.linalg.eigvalsh(np.corrcoef(X.T))[::-1]; np.linalg.eigvalsh(np.cov(X.T))[::-1]",
+    "absoluteTolerance": 1e-10
+  },
+  "correlation.json": {
+    "source": "Synthetic observations; six joint ties and one discordant pair",
+    "reference": "SciPy 1.18.1",
+    "command": "scipy.stats.kendalltau(x, y, variant='b', method='asymptotic', alternative='two-sided')",
+    "absoluteTolerance": 1e-10
+  }
+}

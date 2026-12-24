@@ -86,3 +86,30 @@ test("cannot close while an export is pending", async ({ mount }) => {
   await expect(component.getByRole("heading", { name: "Export Tables" })).toBeVisible();
   await expect(component.getByTestId("close-count")).toHaveText("0");
 });
+
+test("shows the native error when Tauri rejects with a string", async ({ mount }) => {
+  const component = await mount(<TableExportDialogHarness behavior="reject-string" />);
+
+  await component.getByRole("checkbox", { name: "A", exact: true }).check();
+  await component.getByRole("button", { name: "Export" }).click();
+
+  await expect(component.getByRole("alert")).toContainText("Access is denied");
+  await expect(component.getByTestId("close-count")).toHaveText("0");
+});
+
+for (const behavior of ["group-required", "group-required-error"] as const) {
+  test(`explains the linked-group route for ${behavior}`, async ({ mount }) => {
+    const component = await mount(<TableExportDialogHarness behavior={behavior} />);
+
+    await component.getByRole("checkbox", { name: "A", exact: true }).check();
+    await component.getByRole("button", { name: "SPTB" }).click();
+    await component.getByRole("button", { name: "Export" }).click();
+
+    await expect(component.getByRole("alert")).toContainText("right-click the source table");
+    await expect(component.getByRole("alert")).toContainText("Export linked group");
+    await expect(component.getByRole("checkbox", { name: "A", exact: true })).toBeChecked();
+    await expect(component.getByRole("button", { name: "SPTB" })).toHaveAttribute("aria-pressed", "true");
+    await expect(component.getByRole("button", { name: "Export" })).toBeEnabled();
+    await expect(component.getByTestId("close-count")).toHaveText("0");
+  });
+}

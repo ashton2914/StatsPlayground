@@ -1,8 +1,31 @@
 import type { AnalysisDocumentByKind, AnalysisDocumentPatch, AnalysisKind } from "@/types/analysis";
 import type { EmbeddedGraphConfig } from "@/types/graphBuilder";
 import { cloneValue } from "@/utils/cloneValue";
+import type { MsaChartPreferences } from "@/types/msa";
+
+/** Custom MSA charts persist presentation, never their computed payload or statistical inputs. */
+export function createMsaChartPresentationPatch(
+  document: AnalysisDocumentByKind["msa"],
+  charts: MsaChartPreferences,
+  updatedAt: string,
+): AnalysisGraphPersistenceResult {
+  return {
+    patch: { presentation: { ...document.presentation, charts: cloneValue(charts) }, updatedAt },
+    statisticalInputsChanged: false,
+  };
+}
 
 export type AnalysisGraphRoleByKind = {
+  partialLeastSquares: never;
+  discriminant: never;
+  factorAnalysis: never;
+  principalComponents: never;
+  multivariateCorrelation: never;
+  ocCurve: never;
+  processScreening: never;
+  pareto: never;
+  controlChart: never;
+  msa: never;
   distribution: "overview";
   fitYByX: "main";
   fitModel: never;
@@ -24,6 +47,16 @@ interface AnalysisGraphPolicy<Kind extends AnalysisKind> {
 }
 
 export const analysisGraphPolicies = {
+  partialLeastSquares: null,
+  discriminant: null,
+  factorAnalysis: null,
+  principalComponents: null,
+  multivariateCorrelation: null,
+  ocCurve: null,
+  processScreening: null,
+  pareto: null,
+  controlChart: null,
+  msa: null,
   distribution: {
     createPersistencePatch: (document, role, graph, updatedAt) => ({
       patch: {

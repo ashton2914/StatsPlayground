@@ -544,6 +544,12 @@
     }
   },
   {
+    "tool": "statsplayground_analysis_msa_shift_profile",
+    "arguments": {
+      "analysisId": "emp-analysis-1"
+    }
+  },
+  {
     "tool": "statsplayground_report_create",
     "arguments": {}
   },

@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "examples": [
+    {
+      "analysisKind": "msa",
+      "sourceDatasetId": "dataset-1",
+      "draft": {
+        "name": "Crossed gauge example",
+        "definition": {
+          "kind": "msa",
+          "study": "crossed",
+          "roles": {
+            "response": {"name":"Measurement","type":"continuous"},
+            "part": {"name":"Part","type":"nominal"},
+            "operator": {"name":"Operator","type":"nominal"},
+            "third":null,"reference":null,"order":null
+          },
+          "settings": {
+            "model":"crossed","estimator":"averageRange","chartDispersionType":"range","calculationMode":"dispersionMethodV1","confidenceLevel":0.95,
+            "sigmaMultiplier":6,"tolerance":null,"referenceValue":null,
+            "tolerancePortion":0.2,"historicalSigma":null,
+            "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"
+          }
+        }
+      }
+    },
+    {
+      "analysisKind": "msa",
+      "sourceDatasetId": "dataset-1",
+      "draft": {
+        "name": "Type I example",
+        "definition": {
+          "kind":"msa","study":"typeI",
+          "roles": {
+            "response":{"name":"Measurement","type":"continuous"},
+            "part":null,"operator":null,"third":null,"reference":null,"order":null
+          },
+          "settings": {
+            "model":"main","estimator":"reml","chartDispersionType":"standardDeviation","calculationMode":"dispersionMethodV1","confidenceLevel":0.95,
+            "sigmaMultiplier":6,"tolerance":30,"referenceValue":10,
+            "tolerancePortion":0.2,"historicalSigma":null,
+            "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude"
+          }
+        }
+      }
+    },
+    {
+      "analysisKind": "msa",
+      "sourceDatasetId": "dataset-1",
+      "draft": {
+        "name": "EMP report example",
+        "definition": {
+          "kind":"msa","study":"crossed",
+          "roles": {
+            "response":{"name":"Measurement","type":"continuous"},
+            "part":{"name":"Part","type":"nominal"},
+            "operator":{"name":"Operator","type":"nominal"},
+            "third":null,"reference":null,"order":null
+          },
+          "settings": {
+            "model":"crossed","estimator":"auto","chartDispersionType":"range",
+            "calculationMode":"jmpMethodV1","method":"emp","confidenceLevel":0.95,
+            "sigmaMultiplier":6,"tolerance":null,"referenceValue":null,
+            "tolerancePortion":0.2,"historicalSigma":null,
+            "maxIterations":200,"convergenceLimit":0.000001,"missingPolicy":"exclude",
+            "empReports": {
+              "schemaVersion":1,"alpha":0.05,"includeInteractionsInReproducibility":false,
+              "measurementIncrement":0.1,"lowerTolerance":5,"upperTolerance":35
+            }
+          }
+        },
+        "presentation": {
+          "schemaVersion":1,"layout":"msa-v1",
+          "charts":{
+            "emp":{"aiagLabels":true,"discriminationRatio":true},
+            "comparisons":{"centerLine":true,"limits":true,"shading":true,"style":"points"},
+            "linearity":{"rawObservations":true,"fit":true,"confidenceCurves":true,"overallMeanBias":false,"averageBias":true}
+          }
+        }
+      }
+    }
+  ]
+}

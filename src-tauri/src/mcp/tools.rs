@@ -287,6 +287,17 @@ pub struct TableDescribeToolInput {
     pub dataset_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<TablePreviewRequest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engineering_context: Option<EngineeringContextPage>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EngineeringContextPage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<usize>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
@@ -380,6 +391,8 @@ pub struct TableDescribeResultData {
     pub columns: Vec<TableDescribeColumn>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<TablePreviewResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engineering_context: Option<crate::models::engineering_context::EngineeringContext>,
 }
 
 pub type TableDescribeToolOutput = ToolCommandResult<TableDescribeResultData>;
@@ -1598,8 +1611,148 @@ pub struct HypothesisTestAnalysisCreateInput {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisCreateInput {
+    pub source_dataset_id: String,
+    pub draft: ProcessScreeningAnalysisCreateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisCreateDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: crate::models::process_screening::ProcessScreeningDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisUpdateInput {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: ProcessScreeningAnalysisUpdateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessScreeningAnalysisUpdateDraft {
+    pub definition: crate::models::process_screening::ProcessScreeningDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateCreateInput<D> {
+    pub source_dataset_id: String,
+    pub draft: MultivariateCreateDraft<D>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateCreateDraft<D> {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: D,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateUpdateInput<D> {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: MultivariateUpdateDraft<D>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultivariateUpdateDraft<D> {
+    pub definition: D,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisCreateInput {
+    pub source_dataset_id: String,
+    pub draft: OcCurveAnalysisCreateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisCreateDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: crate::models::oc_curve::OcCurveDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisUpdateInput {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: OcCurveAnalysisUpdateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OcCurveAnalysisUpdateDraft {
+    pub definition: crate::models::oc_curve::OcCurveDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisCreateInput {
+    pub source_dataset_id: String,
+    pub draft: ControlChartAnalysisCreateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisCreateDraft {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub definition: crate::models::control_chart::ControlChartDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisUpdateInput {
+    pub analysis_id: String,
+    pub expected_config_revision: u64,
+    pub draft: ControlChartAnalysisUpdateDraft,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlChartAnalysisUpdateDraft {
+    pub definition: crate::models::control_chart::ControlChartDefinition,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<FitModelAnalysisPresentation>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisCreateToolInput {
+    ControlChart(ControlChartAnalysisCreateInput),
+    OcCurve(OcCurveAnalysisCreateInput),
+    PartialLeastSquares(MultivariateCreateInput<crate::models::partial_least_squares::PartialLeastSquaresDefinition>),
+    Discriminant(MultivariateCreateInput<crate::models::discriminant::DiscriminantDefinition>),
+    FactorAnalysis(MultivariateCreateInput<crate::models::factor_analysis::FactorAnalysisDefinition>),
+    PrincipalComponents(MultivariateCreateInput<crate::models::principal_components::PrincipalComponentsDefinition>),
+    MultivariateCorrelation(MultivariateCreateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
+    ProcessScreening(ProcessScreeningAnalysisCreateInput),
     Distribution(DistributionAnalysisCreateInput),
     FitYByX(FitYByXAnalysisCreateInput),
     FitModel(FitModelAnalysisCreateInput),
@@ -1641,6 +1794,14 @@ pub struct HypothesisTestAnalysisUpdateInput {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "analysisKind", rename_all = "camelCase")]
 pub enum AnalysisUpdateToolInput {
+    ControlChart(ControlChartAnalysisUpdateInput),
+    OcCurve(OcCurveAnalysisUpdateInput),
+    PartialLeastSquares(MultivariateUpdateInput<crate::models::partial_least_squares::PartialLeastSquaresDefinition>),
+    Discriminant(MultivariateUpdateInput<crate::models::discriminant::DiscriminantDefinition>),
+    FactorAnalysis(MultivariateUpdateInput<crate::models::factor_analysis::FactorAnalysisDefinition>),
+    PrincipalComponents(MultivariateUpdateInput<crate::models::principal_components::PrincipalComponentsDefinition>),
+    MultivariateCorrelation(MultivariateUpdateInput<crate::models::multivariate_correlation::MultivariateCorrelationDefinition>),
+    ProcessScreening(ProcessScreeningAnalysisUpdateInput),
     Distribution(DistributionAnalysisUpdateInput),
     FitYByX(FitYByXAnalysisUpdateInput),
     FitModel(FitModelAnalysisUpdateInput),
@@ -1700,6 +1861,14 @@ pub struct FitModelAnalysisDefinition {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum AnalysisDefinition {
+    ControlChart(crate::models::control_chart::ControlChartDefinition),
+    OcCurve(crate::models::oc_curve::OcCurveDefinition),
+    PartialLeastSquares(crate::models::partial_least_squares::PartialLeastSquaresDefinition),
+    Discriminant(crate::models::discriminant::DiscriminantDefinition),
+    FactorAnalysis(crate::models::factor_analysis::FactorAnalysisDefinition),
+    PrincipalComponents(crate::models::principal_components::PrincipalComponentsDefinition),
+    MultivariateCorrelation(crate::models::multivariate_correlation::MultivariateCorrelationDefinition),
+    ProcessScreening(crate::models::process_screening::ProcessScreeningDefinition),
     Distribution(DistributionAnalysisDefinition),
     FitYByX(FitYByXAnalysisDefinition),
     FitModel(FitModelAnalysisDefinition),
@@ -1776,6 +1945,16 @@ pub struct AnalysisRunToolInput {
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MsaEmpShiftToolInput {
+    pub analysis_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<crate::models::msa_emp_shift::MsaEmpShiftSettings>,
+}
+
+pub type MsaEmpShiftToolOutput = ToolCommandResult<crate::models::msa_emp_shift::MsaEmpShiftResponse>;
+
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DatasetMeta {
     pub id: String,
     pub name: String,
@@ -1791,6 +1970,14 @@ pub struct DatasetMeta {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum AnalysisKind {
+    ControlChart,
+    OcCurve,
+    PartialLeastSquares,
+    Discriminant,
+    FactorAnalysis,
+    PrincipalComponents,
+    MultivariateCorrelation,
+    ProcessScreening,
     Distribution,
     FitYByX,
     FitModel,
@@ -2225,6 +2412,12 @@ pub fn tool_catalog() -> Vec<McpToolCatalogEntry> {
             "Run an Analysis document",
             false,
         ),
+        entry::<MsaEmpShiftToolInput, MsaEmpShiftToolOutput>(
+            "statsplayground_analysis_msa_shift_profile",
+            "analysis.msaShiftProfile",
+            "Preview EMP shift detection probabilities without changing the saved analysis; uses saved settings or optional overrides",
+            true,
+        ),
         entry::<ReportCreateToolInput, ReportCreateToolOutput>(
             "statsplayground_report_create",
             "report.create",
@@ -2353,6 +2546,7 @@ fn validate_tool_input(command: &str, value: Value) -> Result<Value, McpError> {
         "analysis.create" => normalize_json::<AnalysisCreateToolInput>(value),
         "analysis.update" => normalize_json::<AnalysisUpdateToolInput>(value),
         "analysis.run" => normalize_json::<AnalysisRunToolInput>(value),
+        "analysis.msaShiftProfile" => normalize_json::<MsaEmpShiftToolInput>(value),
         "report.create" => normalize_json::<ReportCreateToolInput>(value),
         "report.update" => normalize_json::<ReportUpdateToolInput>(value),
         "snapshot.create" => normalize_json::<SnapshotCreateToolInput>(value),
@@ -2429,6 +2623,7 @@ fn serialize_tool_output(
             serialize_output::<AnalysisCommandResultData>(command, response)
         }
         "analysis.run" => serialize_output::<AnalysisRunResultData>(command, response),
+        "analysis.msaShiftProfile" => serialize_output::<crate::models::msa_emp_shift::MsaEmpShiftResponse>(command, response),
         "report.create" | "report.update" => {
             serialize_output::<ReportCommandResultData>(command, response)
         }
@@ -2688,6 +2883,21 @@ mod tests {
     };
     use rmcp::model::{CallToolRequestParams, CallToolResponse};
     use serde::Deserialize;
+
+    #[test]
+    fn msa_emp_shift_mcp_read_tool_preserves_settings_and_rejects_unknown_fields() {
+        let tool=tool_catalog().into_iter().find(|entry| entry.command=="analysis.msaShiftProfile")
+            .expect("EMP profiler must be exposed as a read tool");
+        assert_eq!(tool.name,"statsplayground_analysis_msa_shift_profile");
+        assert!(tool.read_only);
+        let settings=crate::models::msa_emp_shift::MsaEmpShiftSettings::from_components(3.0,1.0,1.0);
+        let value=json!({"analysisId":"emp-1","settings":settings});
+        assert_eq!(validate_tool_input("analysis.msaShiftProfile",value.clone()).unwrap(),value);
+        assert!(validate_tool_input("analysis.msaShiftProfile",json!({"analysisId":"emp-1","cachedProbability":0.5})).is_err());
+        let mut bad=value;
+        bad["settings"]["cachedProbability"]=json!(0.5);
+        assert!(validate_tool_input("analysis.msaShiftProfile",bad).is_err());
+    }
 
     #[test]
     fn bundled_guide_examples_use_valid_catalog_arguments() {
@@ -3146,7 +3356,7 @@ mod tests {
         let variants = entry.input_schema["oneOf"]
             .as_array()
             .expect("analysis create oneOf variants");
-        assert_eq!(variants.len(), 4);
+        assert_eq!(variants.len(), 7);
         assert!(variants.iter().any(|variant| {
             variant["properties"]["analysisKind"]["const"] == json!("distribution")
                 && variant["required"]
@@ -3162,6 +3372,77 @@ mod tests {
             invalid.is_err(),
             "analysis.create accepted a missing draft payload"
         );
+    }
+
+    #[test]
+    fn control_chart_mcp_accepts_typed_create_update_and_run_output() {
+        let definition = json!({"kind":"controlChart","chartType":"imr","response":{"name":"Diameter","type":"continuous"},
+            "subgroup":null,"order":null,"sampleSizeColumn":null,"sampleSize":1.0,
+            "imr":{"rules":["beyond3","trend6"],"measurement":"Diameter","units":"mm","source":"Synthetic",
+                "lsl":9.0,"usl":11.0,"metadata":[],"showNavigator":false}});
+        let create = json!({"analysisKind":"controlChart","sourceDatasetId":"synthetic",
+            "draft":{"name":"I-MR","definition":definition}});
+        let normalized = normalize_json::<AnalysisCreateToolInput>(create.clone()).unwrap();
+        assert_eq!(normalized, create);
+        assert!(serde_json::from_value::<AnalysisUpdateToolInput>(json!({
+            "analysisKind":"controlChart","analysisId":"imr-1","expectedConfigRevision":1,
+            "draft":{"definition":definition}
+        })).is_ok());
+        assert!(serde_json::from_value::<AnalysisDefinition>(definition.clone()).is_ok());
+        assert!(serde_json::from_value::<AnalysisExecutionState>(json!({
+            "status":"success","analysisKind":"controlChart","analysisId":"imr-1","datasetId":"synthetic",
+            "configRevision":1,"request":{},"result":{"chartType":"imr","imr":{"hits":[]}}
+        })).is_ok());
+        let mut bad = definition;
+        bad["imr"]["result"] = json!({});
+        assert!(serde_json::from_value::<AnalysisDefinition>(bad).is_err());
+    }
+
+    #[test]
+    fn oc_curve_mcp_accepts_typed_create_update_and_run_output() {
+        let definition = json!({"kind":"ocCurve","model":{"type":"binomial"},
+            "plans":[{"id":"a","name":"A","sampleSize":50,"acceptanceNumber":1}],
+            "plotRange":{"lowerPercent":0.0,"upperPercent":10.0},"evaluationPoints":[],"riskPoints":null});
+        let create = json!({"analysisKind":"ocCurve","sourceDatasetId":"empty-context",
+            "draft":{"name":"Sampling","definition":definition}});
+        assert_eq!(normalize_json::<AnalysisCreateToolInput>(create.clone()).unwrap(), create);
+        assert!(serde_json::from_value::<AnalysisUpdateToolInput>(json!({
+            "analysisKind":"ocCurve","analysisId":"oc-1","expectedConfigRevision":1,
+            "draft":{"definition":definition}
+        })).is_ok());
+        assert!(serde_json::from_value::<AnalysisDefinition>(definition.clone()).is_ok());
+        assert!(serde_json::from_value::<AnalysisExecutionState>(json!({
+            "status":"success","analysisKind":"ocCurve","analysisId":"oc-1","datasetId":"empty-context",
+            "configRevision":1,"request":{},"result":{"plans":[],"comparison":{}}
+        })).is_ok());
+        let mut bad = definition;
+        bad["model"]["unexpected"] = json!(true);
+        assert!(serde_json::from_value::<AnalysisDefinition>(bad).is_err());
+        let mut bad = create;
+        bad["draft"]["definition"].as_object_mut().unwrap().remove("riskPoints");
+        assert!(serde_json::from_value::<AnalysisCreateToolInput>(bad).is_err());
+    }
+
+    #[test]
+    fn process_screening_mcp_accepts_typed_create_update_and_run_output() {
+        let definition = json!({"kind":"processScreening","responses":[{"name":"Length","type":"continuous"}],"order":null});
+        let create = json!({"analysisKind":"processScreening","sourceDatasetId":"synthetic",
+            "draft":{"name":"Screen","definition":definition}});
+        let normalized = normalize_json::<AnalysisCreateToolInput>(create.clone()).unwrap();
+        assert_eq!(normalized, create);
+        assert!(serde_json::from_value::<AnalysisCreateToolInput>(create).is_ok());
+        assert!(serde_json::from_value::<AnalysisUpdateToolInput>(json!({
+            "analysisKind":"processScreening","analysisId":"screen-1","expectedConfigRevision":1,
+            "draft":{"definition":definition}
+        })).is_ok());
+        assert!(serde_json::from_value::<AnalysisDefinition>(definition.clone()).is_ok());
+        assert!(serde_json::from_value::<AnalysisExecutionState>(json!({
+            "status":"success","analysisKind":"processScreening","analysisId":"screen-1","datasetId":"synthetic",
+            "configRevision":1,"request":{},"result":{"totalRows":2,"characteristics":[]}
+        })).is_ok());
+        let mut bad = definition;
+        bad["result"] = json!({});
+        assert!(serde_json::from_value::<AnalysisDefinition>(bad).is_err());
     }
 
     #[test]
@@ -3181,6 +3462,36 @@ mod tests {
             cells_schema["items"]["required"],
             json!(["colIndex", "value"])
         );
+    }
+
+    #[test]
+    fn engineering_context_mcp_projection_and_serialization_preserve_provenance() {
+        let arguments = serde_json::from_value::<Map<String, Value>>(json!({
+            "datasetId":"t", "engineeringContext":{"limit":5}
+        })).unwrap();
+        let envelope = project_tool_request_to_application_command_envelope(
+            "statsplayground_table_describe", Some(arguments),
+        ).unwrap();
+        assert_eq!(envelope.input["engineeringContext"], json!({"limit":5}));
+        let context = json!({
+            "schemaVersion":1,"datasetId":"t","generation":0,"offset":0,"limit":5,
+            "totalContexts":1,"totalRows":2,"manualValues":{},
+            "columns":[{"field":"partNumber","columnId":"pn","columnName":"P/N"}],
+            "contexts":[{"contextId":"abc","sourceRowId":"1","rowCount":2,
+                "values":[{"columnId":"pn","value":"001-A","truncated":false}]}]
+        });
+        let output = serialize_tool_output("table.describe", crate::models::mcp::McpCommandResponse {
+            request_id:"context-test".into(),changed:false,project_revision:0,warnings:vec![],
+            data:json!({
+                "dataset":{"id":"t","name":"t","sourceType":"csv","rowCount":2,"colCount":1,
+                    "generation":0,"createdAt":"now","updatedAt":"now","sourceName":null},
+                "generation":0,"columns":[],"engineeringContext":context
+            }),
+        }).unwrap();
+        assert_eq!(output["data"]["engineeringContext"], context);
+        assert!(serde_json::from_value::<TableDescribeToolInput>(json!({
+            "datasetId":"t","engineeringContext":{"inventContext":true}
+        })).is_err());
     }
 
     #[test]

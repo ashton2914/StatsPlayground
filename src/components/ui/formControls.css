@@ -83,6 +83,7 @@
 }
 
 .ui-checkbox {
+  position: relative;
   display: inline-grid;
   grid-template-columns: 16px minmax(0, auto);
   align-items: center;

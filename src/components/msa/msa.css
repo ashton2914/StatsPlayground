@@ -1,0 +1,43 @@
+.sp-msa-dialog { max-height: min(90vh, 850px); width: min(760px, 95vw); }
+.sp-msa-dialog .sp-dialog-body { overflow-y: auto; }
+.sp-msa-dialog > [role="alert"] { flex-shrink: 0; margin: 0; padding: 8px 18px; overflow-wrap: anywhere; }
+.sp-msa-fields { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+.sp-msa-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.sp-msa-note { color: var(--fg-secondary); font-size: 12px; }
+.analysis-msa-chart { height: 320px; width: 100%; min-width: 0; }
+.analysis-msa-controls { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.analysis-msa-controls .analysis-ui-button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.analysis-msa-controls .analysis-ui-button[aria-pressed="false"]:hover:not(:disabled) { background: var(--bg-btn-secondary-hover); }
+.analysis-msa-controls .analysis-ui-button[aria-pressed="true"] {
+  border-color: var(--fg-accent);
+  background: var(--bg-menu-hover);
+  color: var(--fg-primary);
+  font-weight: 600;
+}
+.analysis-msa-controls .analysis-ui-button[aria-pressed="true"]:hover:not(:disabled) { background: var(--bg-menu-hover); }
+.analysis-msa-controls .analysis-ui-button:focus-visible { outline: 2px solid var(--fg-accent); outline-offset: 2px; }
+.analysis-msa-save-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-msa-nested] td.analysis-ui-table-numeric { white-space: nowrap; }
+[data-msa-nested] .analysis-ui-table-wide table { table-layout: auto; }
+[data-msa-report] .ui-select { max-width: 100%; min-width: 0; }
+@media (max-width: 560px) { .sp-msa-grid { grid-template-columns: minmax(0, 1fr); } }
+.msa-menu-group > summary { list-style: none; }
+.msa-menu-group > summary::after { content: "▸"; float: right; }
+.msa-menu-group[open] > summary::after { content: "▾"; }
+.msa-menu-study { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+.msa-menu-study:disabled { opacity: .5; cursor: default; }
+.sp-msa-dispersion {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sp-msa-dispersion label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 20px 0 0;
+}
+.sp-msa-dispersion input {
+  accent-color: var(--fg-accent);
+}

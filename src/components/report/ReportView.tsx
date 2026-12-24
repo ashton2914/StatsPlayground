@@ -23,6 +23,14 @@ interface ReportViewProps {
   graphOptions: readonly ReportLinkOption[];
   fitYByXOptions: readonly ReportLinkOption[];
   hypothesisTestOptions: readonly ReportLinkOption[];
+  msaOptions?: readonly ReportLinkOption[];
+  paretoOptions?: readonly ReportLinkOption[];
+  ocCurveOptions?: readonly ReportLinkOption[];
+  partialLeastSquaresOptions?: readonly ReportLinkOption[];
+  discriminantOptions?: readonly ReportLinkOption[];
+  factorAnalysisOptions?: readonly ReportLinkOption[];
+  principalComponentsOptions?: readonly ReportLinkOption[];
+  multivariateCorrelationOptions?: readonly ReportLinkOption[];
   tabulateOptions: readonly ReportLinkOption[];
   distributionOptions: readonly ReportLinkOption[];
   onMarkdownChange: (markdown: string) => void;
@@ -36,6 +44,14 @@ export function ReportView({
   graphOptions,
   fitYByXOptions,
   hypothesisTestOptions,
+  msaOptions,
+  paretoOptions,
+  ocCurveOptions,
+  partialLeastSquaresOptions,
+  discriminantOptions,
+  factorAnalysisOptions,
+  principalComponentsOptions,
+  multivariateCorrelationOptions,
   tabulateOptions,
   distributionOptions,
   onMarkdownChange,
@@ -99,6 +115,14 @@ export function ReportView({
           graphOptions={graphOptions}
           fitYByXOptions={fitYByXOptions}
           hypothesisTestOptions={hypothesisTestOptions}
+          msaOptions={msaOptions}
+          paretoOptions={paretoOptions}
+          ocCurveOptions={ocCurveOptions}
+          partialLeastSquaresOptions={partialLeastSquaresOptions}
+          discriminantOptions={discriminantOptions}
+          factorAnalysisOptions={factorAnalysisOptions}
+          principalComponentsOptions={principalComponentsOptions}
+          multivariateCorrelationOptions={multivariateCorrelationOptions}
           tabulateOptions={tabulateOptions}
           distributionOptions={distributionOptions}
         />

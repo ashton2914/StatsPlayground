@@ -42,6 +42,7 @@ import { mcpManagementService } from "@/services/mcpManagementService";
 import { projectService } from "@/services/projectService";
 import { openUpdateUrl } from "@/services/updateDownload";
 import { DataTableView } from "./DataTableView";
+import { EngineeringContextPanel } from "./engineeringContext/EngineeringContextPanel";
 import { HistoryPanel, type SnapshotMenuData } from "./HistoryPanel";
 import { PreferencesDialog } from "./PreferencesDialog";
 import { SqlQueryDialog } from "./SqlQueryDialog";
@@ -58,6 +59,20 @@ import { GraphBuilderView } from "./graphBuilder";
 import { GraphBuilderNewView } from "./graphBuilderNew/GraphBuilderNewView";
 import { FitYByXRoleDialog } from "./fitYByX";
 import { HypothesisTestDialog } from "./hypothesisTest";
+import { MsaDialog } from "./msa/MsaDialog";
+import { ControlChartDialog } from "./controlChart/ControlChartDialog";
+import { QualityEngineeringMenu } from "./QualityEngineeringMenu";
+import { MenuBar, MenuDropdown } from "./ui/MenuBar";
+import type { ControlChartType } from "@/types/controlChart";
+import { ParetoDialog } from "./pareto/ParetoDialog";
+import { OcCurveDialog } from "./ocCurve/OcCurveDialog";
+import { PartialLeastSquaresDialog } from "./multivariate/PartialLeastSquaresDialog";
+import { DiscriminantDialog } from "./multivariate/DiscriminantDialog";
+import { FactorAnalysisDialog } from "./multivariate/FactorAnalysisDialog";
+import { PrincipalComponentsDialog } from "./multivariate/PrincipalComponentsDialog";
+import { CorrelationDialog } from "./multivariate/CorrelationDialog";
+import { MultivariateMenu } from "./multivariate/MultivariateMenu";
+import { ProcessScreeningDialog } from "./processScreening/ProcessScreeningDialog";
 import {
   FitModelRoleDialog,
   type FitModelCreateDefinition,
@@ -70,6 +85,7 @@ import {
   type HypothesisTestAnalysisEditorItem,
 } from "./analysis/adapters";
 import { toAnalysisEditorItem } from "./analysis/analysisEditorRegistry";
+import { msaReportUpdateDraft } from "./analysis/adapters/msaAnalysisAdapter";
 import {
   DistributionDialog,
   type DistributionFieldInfo,
@@ -116,6 +132,8 @@ import type { FitYByXItem } from "@/types/fitYByX";
 import type { FitModelPrefill } from "@/types/fitModel";
 import type { ReportItem } from "@/types/report";
 import type { DistributionItem } from "@/types/distribution";
+import { ProcessCapabilityDialog } from "@/components/processCapability/ProcessCapabilityDialog";
+import { capabilityCommandDraft } from "@/components/processCapability/processCapabilityConfig";
 import type { TabulateItem } from "@/types/tabulate";
 import { open, save, confirm } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
@@ -232,67 +250,6 @@ function TableZoomControl() {
         aria-label={t("workspace.zoomIn", { defaultValue: "Zoom in" })}
       >+</button>
     </span>
-  );
-}
-
-function MenuBar({ children }: { children: React.ReactNode }) {
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (barRef.current && !barRef.current.contains(e.target as Node)) setOpenMenu(null);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
-  return (
-    <div className="menu-bar-menus" ref={barRef}>
-      {typeof children === "object" && Array.isArray(children)
-        ? children.map((child: any) =>
-            child && child.type === MenuDropdown
-              ? { ...child, props: { ...child.props, openMenu, setOpenMenu } }
-              : child
-          )
-        : children}
-    </div>
-  );
-}
-
-function MenuDropdown({ label, children, openMenu, setOpenMenu }: {
-  label: string;
-  children: React.ReactNode;
-  openMenu?: string | null;
-  setOpenMenu?: (menu: string | null) => void;
-}) {
-  const isOpen = openMenu === label;
-
-  const handleClick = () => {
-    setOpenMenu?.(isOpen ? null : label);
-  };
-
-  const handleMouseEnter = () => {
-    if (openMenu && openMenu !== label) {
-      setOpenMenu?.(label);
-    }
-  };
-
-  return (
-    <div className="menu-dropdown">
-      <button
-        className="menu-dropdown-trigger"
-        onClick={handleClick}
-        onMouseEnter={handleMouseEnter}
-      >
-        {label}
-      </button>
-      {isOpen && (
-        <div className="menu-dropdown-panel" onClick={() => setOpenMenu?.(null)}>
-          {children}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -460,6 +417,13 @@ export function Workspace() {
   const activeReportId = workspaceSelection.activeReportId;
   const activeAnalysisId = workspaceSelection.activeAnalysisId;
   const activeTabulateId = workspaceSelection.activeTabulateId;
+  const engineeringContextScope = useMemo(() => project ? {} : null, [project, persistence, catalogEpoch]);
+  const engineeringContextSource = activeTab === "ai" || activeTab === "workflow" ? null
+    : activeGraphBuilderNewId ? graphBuilderNewSessions.find((item) => item.id === activeGraphBuilderNewId)?.datasetId ?? null
+    : activeAnalysisId ? analysisItems.find((item) => item.id === activeAnalysisId)?.source.datasetId ?? null
+    : activeGraphBuilderId ? graphBuilders.find((item) => item.id === activeGraphBuilderId)?.sourceDatasetId ?? null
+    : activeTabulateId ? tabulates.find((item) => item.id === activeTabulateId)?.sourceDatasetId ?? null
+    : activeReportId || activeTableTransformId ? null : activeDatasetId;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [showPrefs, setShowPrefs] = useState(false);
@@ -606,8 +570,20 @@ export function Workspace() {
   const [showFitYByXDialog, setShowFitYByXDialog] = useState(false);
   const [showFitModelDialog, setShowFitModelDialog] = useState(false);
   const [showHypothesisTestDialog, setShowHypothesisTestDialog] = useState(false);
+  const [showMsaDialog, setShowMsaDialog] = useState<"msa" | "variabilityGauge" | null>(null);
+  const [showControlChartDialog, setShowControlChartDialog] = useState<ControlChartType | null>(null);
+  const [showParetoDialog, setShowParetoDialog] = useState(false);
+  const [showOcCurveDialog, setShowOcCurveDialog] = useState(false);
+  const [showPartialLeastSquaresDialog, setShowPartialLeastSquaresDialog] = useState(false);
+  const [showDiscriminantDialog, setShowDiscriminantDialog] = useState(false);
+  const [showFactorAnalysisDialog, setShowFactorAnalysisDialog] = useState(false);
+  const [showPrincipalComponentsDialog, setShowPrincipalComponentsDialog] = useState(false);
+  const [showCorrelationDialog, setShowCorrelationDialog] = useState(false);
+  const [showProcessScreeningDialog, setShowProcessScreeningDialog] = useState(false);
   const [fitModelPrefill, setFitModelPrefill] = useState<FitModelPrefill | null>(null);
   const [showDistributionDialog, setShowDistributionDialog] = useState(false);
+  const [showProcessCapabilityDialog, setShowProcessCapabilityDialog] = useState(false);
+  const [capabilityDraft, setCapabilityDraft] = useState<{ analysisId: string | null; item: DistributionItem } | null>(null);
   const [distributionColumns, setDistributionColumns] = useState<DistributionFieldInfo[]>([]);
   const [editingAnalysisId, setEditingAnalysisId] = useState<string | null>(null);
   const [analysisEditorColumns, setAnalysisEditorColumns] = useState<DistributionFieldInfo[]>([]);
@@ -1314,7 +1290,7 @@ export function Workspace() {
     }
   };
 
-  const handleCreateDistribution = async () => {
+  const handleCreateDistribution = async (capability = false) => {
     if (readOnly) return;
     if (!activeDatasetId) {
       alert(t("alert.selectDatasetFirst"));
@@ -1339,7 +1315,8 @@ export function Workspace() {
         return;
       }
       setDistributionColumns(buildDistributionFieldInfo(columns, displayProps));
-      setShowDistributionDialog(true);
+      if (capability) setShowProcessCapabilityDialog(true);
+      else setShowDistributionDialog(true);
     } catch (error) {
       alert(t("distribution.loadFieldsFailed", {
         defaultValue: "Failed to load fields: {{message}}",
@@ -1358,7 +1335,7 @@ export function Workspace() {
     const requestedDatasetId = dataset.id;
     const requestEpoch = distributionEditRequestEpochRef.current + 1;
     distributionEditRequestEpochRef.current = requestEpoch;
-    if (analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest") {
+    if (analysis.analysisKind === "partialLeastSquares" || analysis.analysisKind === "discriminant" || analysis.analysisKind === "factorAnalysis" || analysis.analysisKind === "principalComponents" || analysis.analysisKind === "multivariateCorrelation" || analysis.analysisKind === "ocCurve" || analysis.analysisKind === "processScreening" || analysis.analysisKind === "pareto" || analysis.analysisKind === "fitYByX" || analysis.analysisKind === "hypothesisTest" || analysis.analysisKind === "msa" || analysis.analysisKind === "controlChart") {
       setEditingAnalysisId(id);
       return;
     }
@@ -1423,6 +1400,7 @@ export function Workspace() {
 
   const handleManageDistributionProperties = useCallback((request: DistributionManagePropertiesRequest) => {
     setShowDistributionDialog(false);
+    setShowProcessCapabilityDialog(false);
     setEditingAnalysisId(null);
     setPropertyManagerRequest({
       requestId: crypto.randomUUID(),
@@ -3240,7 +3218,7 @@ export function Workspace() {
               </div>
               <div
                 className={`menu-item${activeDatasetId && !readOnly ? "" : " menu-item-disabled"}`}
-                onClick={activeDatasetId && !readOnly ? handleCreateDistribution : undefined}
+                onClick={activeDatasetId && !readOnly ? () => handleCreateDistribution() : undefined}
               >
                 {t("menu.distribution")}
               </div>
@@ -3250,6 +3228,14 @@ export function Workspace() {
               >
                 {t("menu.hypothesisTest", { defaultValue: "Hypothesis Test" })}
               </div>
+              <div className="menu-sep" />
+              <MultivariateMenu disabled={!activeDatasetId || readOnly} onPartialLeastSquares={() => setShowPartialLeastSquaresDialog(true)} onDiscriminant={() => setShowDiscriminantDialog(true)} onFactorAnalysis={() => setShowFactorAnalysisDialog(true)} onPrincipalComponents={() => setShowPrincipalComponentsDialog(true)} onCorrelation={() => setShowCorrelationDialog(true)} />
+              <QualityEngineeringMenu disabled={!activeDatasetId || readOnly}
+                onControlChart={setShowControlChartDialog} onPareto={() => setShowParetoDialog(true)}
+                onOcCurve={() => setShowOcCurveDialog(true)}
+                onScreening={() => setShowProcessScreeningDialog(true)}
+                onCapability={() => void handleCreateDistribution(true)}
+                onGaugeStudy={() => setShowMsaDialog("variabilityGauge")} onMsa={() => setShowMsaDialog("msa")} />
             </MenuDropdown>
             <MenuDropdown label={t("menu.report")}>
               <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : handleCreateReport}>{t("menu.newReport")}</div>
@@ -3459,6 +3445,8 @@ export function Workspace() {
         )}
       >
         <div className="main-area" onContextMenu={activeTab === "workflow" ? event => event.preventDefault() : undefined}>
+          {datasets.length > 0 && <EngineeringContextPanel datasets={datasets}
+            sourceDatasetId={engineeringContextSource} scope={engineeringContextScope} />}
           {activeTab === "ai" ? (
             <AiActivityView
               subview={activeAiSubview}
@@ -3591,6 +3579,20 @@ export function Workspace() {
                     }
                   }}
                   onDefinitionChange={readOnly ? undefined : (patch) => {
+                    if (item.analysisKind === "msa" && (patch.presentation?.layout === "msa-v1" || patch.definition?.kind === "msa")) {
+                      return applicationRuntime.execute(
+                        {
+                          type: "analysis.update",
+                          input: {
+                            analysisId: item.id,
+                            analysisKind: "msa",
+                            expectedConfigRevision: item.configRevision,
+                            draft: msaReportUpdateDraft(item, patch),
+                          },
+                        },
+                        { kind: "ui" },
+                      ).then(() => undefined);
+                    }
                     if (item.analysisKind !== "fitModel" || patch.definition?.kind !== "fitModel") {
                       return;
                     }
@@ -3659,6 +3661,14 @@ export function Workspace() {
                   graphOptions={options("graph")??graphBuilders.map((graph) => ({ id: graph.id, name: graph.name }))}
                   fitYByXOptions={options("analysis","fitYByX")??fitYByXAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   hypothesisTestOptions={options("analysis","hypothesisTest")??hypothesisTestAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
+                  msaOptions={options("analysis","msa")??analysisItems.filter((a)=>a.analysisKind==="msa").map((a)=>({id:a.id,name:a.name}))}
+                  paretoOptions={options("analysis","pareto")??analysisItems.filter((a)=>a.analysisKind==="pareto").map((a)=>({id:a.id,name:a.name}))}
+                  ocCurveOptions={options("analysis","ocCurve")??analysisItems.filter((a)=>a.analysisKind==="ocCurve").map((a)=>({id:a.id,name:a.name}))}
+                  partialLeastSquaresOptions={options("analysis","partialLeastSquares")??analysisItems.filter((a)=>a.analysisKind==="partialLeastSquares").map((a)=>({id:a.id,name:a.name}))}
+                  discriminantOptions={options("analysis","discriminant")??analysisItems.filter((a)=>a.analysisKind==="discriminant").map((a)=>({id:a.id,name:a.name}))}
+                  factorAnalysisOptions={options("analysis","factorAnalysis")??analysisItems.filter((a)=>a.analysisKind==="factorAnalysis").map((a)=>({id:a.id,name:a.name}))}
+                  principalComponentsOptions={options("analysis","principalComponents")??analysisItems.filter((a)=>a.analysisKind==="principalComponents").map((a)=>({id:a.id,name:a.name}))}
+                  multivariateCorrelationOptions={options("analysis","multivariateCorrelation")??analysisItems.filter((a)=>a.analysisKind==="multivariateCorrelation").map((a)=>({id:a.id,name:a.name}))}
                   tabulateOptions={options("tabulate")??tabulates.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   distributionOptions={options("analysis","distribution")??distributionAnalysisItems.map((analysis) => ({ id: analysis.id, name: analysis.name }))}
                   onMarkdownChange={(markdown) => handleReportMarkdownChange(item.id, markdown)}
@@ -3884,6 +3894,99 @@ export function Workspace() {
         />
       )}
 
+      {showProcessScreeningDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <ProcessScreeningDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("processScreening.title")} ${analysisItems.filter((a) => a.analysisKind === "processScreening").length + 1}`}
+          onCancel={() => setShowProcessScreeningDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "processScreening",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowProcessScreeningDialog(false);
+          }} />
+      )}
+      {showPartialLeastSquaresDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <PartialLeastSquaresDialog key={activeDatasetId} dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("multivariate.pls.title")} ${analysisItems.filter((a) => a.analysisKind === "partialLeastSquares").length + 1}`}
+          onCancel={() => setShowPartialLeastSquaresDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "partialLeastSquares",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowPartialLeastSquaresDialog(false);
+          }} />
+      )}
+      {showDiscriminantDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <DiscriminantDialog key={activeDatasetId} dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("multivariate.discriminant.title")} ${analysisItems.filter((a) => a.analysisKind === "discriminant").length + 1}`}
+          onCancel={() => setShowDiscriminantDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "discriminant",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowDiscriminantDialog(false);
+          }} />
+      )}
+      {showFactorAnalysisDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <FactorAnalysisDialog key={activeDatasetId} dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("multivariate.factor.title")} ${analysisItems.filter((a) => a.analysisKind === "factorAnalysis").length + 1}`}
+          onCancel={() => setShowFactorAnalysisDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "factorAnalysis",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowFactorAnalysisDialog(false);
+          }} />
+      )}
+      {showPrincipalComponentsDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <PrincipalComponentsDialog key={activeDatasetId} dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("multivariate.pca.title")} ${analysisItems.filter((a) => a.analysisKind === "principalComponents").length + 1}`}
+          onCancel={() => setShowPrincipalComponentsDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "principalComponents",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowPrincipalComponentsDialog(false);
+          }} />
+      )}
+      {showCorrelationDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <CorrelationDialog key={activeDatasetId} dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("multivariate.correlation.title")} ${analysisItems.filter((a) => a.analysisKind === "multivariateCorrelation").length + 1}`}
+          onCancel={() => setShowCorrelationDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "multivariateCorrelation",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowCorrelationDialog(false);
+          }} />
+      )}
+      {showOcCurveDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <OcCurveDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("ocCurve.title")} ${analysisItems.filter((a) => a.analysisKind === "ocCurve").length + 1}`}
+          onCancel={() => setShowOcCurveDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "ocCurve",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowOcCurveDialog(false);
+          }} />
+      )}
+      {showParetoDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <ParetoDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          defaultName={`${t("pareto.title")} ${analysisItems.filter((a) => a.analysisKind === "pareto").length + 1}`}
+          onCancel={() => setShowParetoDialog(false)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "pareto",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowParetoDialog(false);
+          }} />
+      )}
+      {showControlChartDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <ControlChartDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          initialChartType={showControlChartDialog}
+          defaultName={`${t("controlChart.title")} ${analysisItems.filter((a) => a.analysisKind === "controlChart").length + 1}`}
+          onCancel={() => setShowControlChartDialog(null)} onSubmit={async (name, item) => {
+            await applicationRuntime.execute({ type: "analysis.create", input: { analysisKind: "controlChart",
+              sourceDatasetId: item.sourceDatasetId, draft: { name, definition: item.definition } } }, { kind: "ui" });
+            setShowControlChartDialog(null);
+          }} />
+      )}
+      {showMsaDialog && activeDatasetId && datasets.find((d) => d.id === activeDatasetId) && (
+        <MsaDialog dataset={datasets.find((d) => d.id === activeDatasetId)!}
+          launcher={showMsaDialog}
+          defaultName={`${showMsaDialog === "variabilityGauge" ? t("msa.gaugeStudyName") : "MSA"} ${analysisItems.filter((a) => a.analysisKind === "msa").length + 1}`}
+          onCancel={() => setShowMsaDialog(null)} onSubmit={async (name,item) => {
+            await applicationRuntime.execute({ type:"analysis.create",input:{analysisKind:"msa",sourceDatasetId:item.sourceDatasetId,draft:{
+              name,definition:item.definition,presentation:{schemaVersion:1,layout:"msa-v1",launcher:item.launcher},
+            }} },{kind:"ui"});
+            setShowMsaDialog(null);
+          }} />
+      )}
       {showHypothesisTestDialog && activeDatasetId && (
         <HypothesisTestDialog
           mode="create"
@@ -3891,6 +3994,25 @@ export function Workspace() {
           defaultName={nextHypothesisTestAnalysisName(analysisItems)}
           onCancel={() => setShowHypothesisTestDialog(false)}
           onSubmit={handleCreateHypothesisTestItem}
+        />
+      )}
+
+      {showProcessCapabilityDialog && activeDatasetId && (
+        <ProcessCapabilityDialog datasetId={activeDatasetId} columns={distributionColumns}
+          defaultName={t("processCapability.title")}
+          initialItem={capabilityDraft?.analysisId === null && capabilityDraft.item.sourceDatasetId === activeDatasetId ? capabilityDraft.item : undefined}
+          onCancel={() => { setShowProcessCapabilityDialog(false); setCapabilityDraft(null); }}
+          onManageSpecifications={(item, colIndex) => {
+            setCapabilityDraft({ analysisId: null, item });
+            handleManageDistributionProperties({ datasetId: item.sourceDatasetId, colIndices: [colIndex] });
+          }}
+          onSubmit={async (item) => {
+            if (readOnly) throw new Error(t("processCapability.readOnly"));
+            await applicationRuntime.execute({ type: "analysis.create", input: {
+              analysisKind: "distribution", sourceDatasetId: item.sourceDatasetId, draft: capabilityCommandDraft(item),
+            } }, { kind: "ui" });
+            setShowProcessCapabilityDialog(false); setCapabilityDraft(null);
+          }}
         />
       )}
 
@@ -3935,6 +4057,104 @@ export function Workspace() {
             />
           );
         }
+        if (editingAnalysis.analysisKind === "processScreening") {
+          return <ProcessScreeningDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "processScreening", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "partialLeastSquares") {
+          return <PartialLeastSquaresDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "partialLeastSquares", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "discriminant") {
+          return <DiscriminantDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "discriminant", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "factorAnalysis") {
+          return <FactorAnalysisDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "factorAnalysis", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "principalComponents") {
+          return <PrincipalComponentsDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "principalComponents", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "multivariateCorrelation") {
+          return <CorrelationDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "multivariateCorrelation", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "ocCurve") {
+          return <OcCurveDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "ocCurve", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "pareto") {
+          return <ParetoDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "pareto", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "controlChart") {
+          return <ControlChartDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name, item) => {
+              await applicationRuntime.execute({ type: "analysis.update", input: { analysisId: editingAnalysis.id,
+                analysisKind: "controlChart", expectedConfigRevision: editingAnalysis.configRevision,
+                draft: { definition: item.definition } } }, { kind: "ui" });
+              setEditingAnalysisId(null);
+            }} />;
+        }
+        if (editingAnalysis.analysisKind === "msa") {
+          return <MsaDialog dataset={dataset} defaultName={editingAnalysis.name}
+            initialValue={toAnalysisEditorItem(editingAnalysis)} onCancel={() => setEditingAnalysisId(null)}
+            onSubmit={async (_name,item) => {
+              await applicationRuntime.execute({type:"analysis.update",input:{analysisId:editingAnalysis.id,analysisKind:"msa",expectedConfigRevision:editingAnalysis.configRevision,draft:{definition:item.definition}}},{kind:"ui"});
+              setEditingAnalysisId(null);
+            }} />;
+        }
         if (editingAnalysis.analysisKind === "hypothesisTest") {
           return (
             <HypothesisTestDialog
@@ -3947,6 +4167,26 @@ export function Workspace() {
             />
           );
         }
+        if (editingAnalysis.analysisKind === "distribution" && editingAnalysis.presentation.launcher === "processCapability") return (
+          <ProcessCapabilityDialog editing datasetId={dataset.id} columns={analysisEditorColumns} defaultName={editingAnalysis.name}
+            initialItem={capabilityDraft?.analysisId === editingAnalysis.id ? capabilityDraft.item : toAnalysisEditorItem(editingAnalysis)}
+            onCancel={() => { setEditingAnalysisId(null); setCapabilityDraft(null); }}
+            onManageSpecifications={(item, colIndex) => {
+              setCapabilityDraft({ analysisId: editingAnalysis.id, item });
+              handleManageDistributionProperties({ datasetId: item.sourceDatasetId, colIndices: [colIndex] });
+            }}
+            onSubmit={async (item) => {
+              if (readOnly) throw new Error(t("processCapability.readOnly"));
+              const { name: _name, ...draft } = capabilityCommandDraft(item);
+              await applicationRuntime.execute({ type: "analysis.update", input: {
+                analysisId: editingAnalysis.id, analysisKind: "distribution", expectedConfigRevision: editingAnalysis.configRevision, draft: {
+                  ...draft, analysis: item.analysis, graphs: item.graphs,
+                },
+              } }, { kind: "ui" });
+              setEditingAnalysisId(null); setCapabilityDraft(null);
+            }}
+          />
+        );
         return (
           <DistributionDialog
             open

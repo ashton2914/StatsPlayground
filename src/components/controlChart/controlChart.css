@@ -1,0 +1,8 @@
+.sp-control-chart-dialog { width: min(720px, 95vw); max-height: 90vh; }
+.sp-control-chart-dialog .sp-dialog-body { overflow-y: auto; }
+.sp-control-chart-dialog .sp-dialog-body > .analysis-ui-frame { flex-shrink: 0; }
+.sp-control-chart-fields { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+.sp-control-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.sp-control-chart-dialog p { color: var(--fg-secondary); font-size: 12px; }
+.sp-control-chart-dialog [role="alert"] { color: var(--fg-danger); }
+@media (max-width: 560px) { .sp-control-chart-grid { grid-template-columns: minmax(0, 1fr); } }

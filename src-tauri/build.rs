@@ -83,6 +83,13 @@ fn project_v5_source_fingerprint(root:&Path)->Result<String,String> {
 }
 
 fn main() {
+    // Unit tests need common-controls activation. The app binary already links
+    // Tauri's manifest resource, so do not generate a duplicate manifest there.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
+        println!("cargo:rustc-link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'");
+        println!("cargo:rustc-link-arg-bin=stats-playground=/MANIFEST:NO");
+    }
     // Force cargo to re-run this build script (which re-embeds the bundle
     // icons into the binary) whenever any file under icons/ changes.
     // Without this, `tauri dev` keeps showing a stale dock icon after the

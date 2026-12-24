@@ -198,6 +198,13 @@ function DistributionAnalysisPendingSurface({
 }) {
   const { t } = useTranslation();
   const documentTitle = item.definition.responses.map((field) => field.name).join(", ") || item.name;
+  if (item.presentation.launcher === "processCapability") return (
+    <AnalysisFrame title={documentTitle} data-analysis-document>
+      <AnalysisFrame title={t("processCapability.title")} data-analysis-block="report">
+        <AnalysisDistributionReport state={state} datasetMissing={dataset == null} />
+      </AnalysisFrame>
+    </AnalysisFrame>
+  );
 
   return (
     <AnalysisFrame title={documentTitle} data-analysis-document>

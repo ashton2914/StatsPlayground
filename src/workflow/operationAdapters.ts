@@ -239,6 +239,23 @@ export const tableTransformOperationAdapter: WorkflowOperationAdapter<BoundTable
 };
 
 function analysisColumns(analysis: AnalysisDocument): TableInputRequirement {
+  if (analysis.analysisKind === "ocCurve") return tableRequirement([]);
+  if (analysis.analysisKind === "partialLeastSquares") return tableRequirement([...analysis.definition.predictors, ...analysis.definition.responses].map(v => v.name));
+  if (analysis.analysisKind === "discriminant") return tableRequirement([...analysis.definition.predictors, analysis.definition.group].map(v => v.name));
+  if (analysis.analysisKind === "factorAnalysis") return tableRequirement(analysis.definition.variables.map((v) => v.name));
+  if (analysis.analysisKind === "principalComponents") return tableRequirement(analysis.definition.variables.map((v) => v.name));
+  if (analysis.analysisKind === "multivariateCorrelation") return tableRequirement(analysis.definition.variables.map((v) => v.name));
+  if (analysis.analysisKind === "processScreening") {
+    return tableRequirement([...analysis.definition.responses, ...(analysis.definition.order ? [analysis.definition.order] : [])].map((f) => f.name));
+  }
+  if (analysis.analysisKind === "pareto") {
+    return tableRequirement([analysis.definition.category, analysis.definition.frequency].flatMap((f) => f ? [f.name] : []));
+  }
+  if (analysis.analysisKind === "controlChart") {
+    const { response, subgroup, order, sampleSizeColumn } = analysis.definition;
+    return tableRequirement([response, subgroup, order, sampleSizeColumn].flatMap((field) => field ? [field.name] : []));
+  }
+  if (analysis.analysisKind === "msa") return tableRequirement(Object.values(analysis.definition.roles).flatMap((field) => field ? [field.name] : []));
   if (analysis.analysisKind === "fitYByX") {
     return tableRequirement([
       analysis.definition.response.name,
@@ -410,6 +427,14 @@ function reportDependencyRef(dependency: ReportDependency): ProjectDocumentRef {
     dependency.kind === "fitYByX"
     || dependency.kind === "distribution"
     || dependency.kind === "hypothesisTest"
+    || dependency.kind === "msa"
+    || dependency.kind === "pareto"
+    || dependency.kind === "ocCurve"
+    || dependency.kind === "partialLeastSquares"
+    || dependency.kind === "discriminant"
+    || dependency.kind === "factorAnalysis"
+    || dependency.kind === "principalComponents"
+    || dependency.kind === "multivariateCorrelation"
   ) {
     return { kind: "analysis", id: dependency.documentId };
   }
@@ -420,6 +445,14 @@ function reportDependencyPayload(dependency: ReportDependency): LineagePort["pay
   return dependency.kind === "fitYByX"
     || dependency.kind === "distribution"
     || dependency.kind === "hypothesisTest"
+    || dependency.kind === "msa"
+    || dependency.kind === "pareto"
+    || dependency.kind === "ocCurve"
+    || dependency.kind === "partialLeastSquares"
+    || dependency.kind === "discriminant"
+    || dependency.kind === "factorAnalysis"
+    || dependency.kind === "principalComponents"
+    || dependency.kind === "multivariateCorrelation"
     ? "analysis"
     : dependency.kind;
 }

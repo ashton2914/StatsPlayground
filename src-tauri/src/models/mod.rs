@@ -1,4 +1,5 @@
 pub mod calculated_column;
+pub mod engineering_context;
 pub mod data_link;
 pub mod distribution;
 pub mod fit_model;
@@ -16,3 +17,16 @@ pub mod table;
 pub mod tabulate;
 
 pub mod project_topology;
+pub mod msa;
+pub mod msa_emp;
+pub mod msa_emp_shift;
+pub mod control_chart;
+pub mod pareto;
+pub mod process_screening;
+pub mod oc_curve;
+pub mod multivariate;
+pub mod multivariate_correlation;
+pub mod factor_analysis;
+pub mod principal_components;
+pub mod partial_least_squares;
+pub mod discriminant;

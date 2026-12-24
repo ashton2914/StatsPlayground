@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   AnalysisFrame,
   AnalysisGraph,
+  AnalysisMethods,
   AnalysisStack,
   AnalysisTable,
   AnalysisText,
@@ -39,6 +40,7 @@ export function HypothesisTestAnalysisReport({
   }
 
   const model = createHypothesisTestDisplayModel(state.result);
+  const methodAudit = model.sections.find((section) => section.key === "audit");
   const graphLabels = {
     distribution: t("hypothesisTest.graph.distribution"),
     observations: t("hypothesisTest.graph.observations"),
@@ -100,7 +102,7 @@ export function HypothesisTestAnalysisReport({
           strategy={{ mode: "custom", render: () => <HypothesisTestChart option={qqOption} title={normalQqTitle} chartKind="qq" /> }}
         />
       ) : null}
-      {model.sections.map((section) => section.rows.length > 0 ? (
+      {model.sections.filter((section) => section.key !== "audit").map((section) => section.rows.length > 0 ? (
         <AnalysisTable
           key={section.key}
           title={section.title}
@@ -114,6 +116,10 @@ export function HypothesisTestAnalysisReport({
           <AnalysisText>None.</AnalysisText>
         </AnalysisFrame>
       ))}
+      {methodAudit && <AnalysisMethods>
+        <AnalysisTable title={methodAudit.title} columns={methodAudit.columns} rows={methodAudit.rows}
+          framed={false} ariaLabel={methodAudit.title} />
+      </AnalysisMethods>}
     </AnalysisStack>
   );
 }
