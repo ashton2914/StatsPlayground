@@ -165,7 +165,8 @@ test("creates one persisted Distribution definition from role assignments", asyn
   expect(saved?.graphs.overview.modeStates.twoD.encoding.x?.name).toBe("Value");
 });
 
-test("persists and reopens a nested subgroup role", async ({ mount }) => {
+for (const [name, type] of [["Group", "nominal"], ["Count", "continuous"]] as const) {
+test(`persists and reopens a ${type} nested subgroup role`, async ({ mount }) => {
   let saved: DistributionItem | null = null;
   const component = await mount(
     <DistributionDialog
@@ -174,17 +175,18 @@ test("persists and reopens a nested subgroup role", async ({ mount }) => {
   );
 
   await component.getByTestId("distribution-column-Value").getByRole("button", { name: "Y", exact: true }).click();
-  await component.getByTestId("distribution-column-Group").getByRole("button", { name: "Subgroup", exact: true }).click();
+  await component.getByTestId(`distribution-column-${name}`).getByRole("button", { name: "Subgroup", exact: true }).click();
   await component.getByRole("button", { name: "Save" }).click();
 
-  expect(saved?.nestedSubgroup).toEqual({ name: "Group", type: "nominal" });
+  expect(saved?.nestedSubgroup).toEqual({ name, type });
   await component.unmount();
 
   const reopened = await mount(
     <DistributionDialog {...dialogProps({ initialItem: saved })} />,
   );
-  await expect(reopened.getByTestId("distribution-role-nestedSubgroup")).toContainText("Group");
+  await expect(reopened.getByTestId("distribution-role-nestedSubgroup")).toContainText(name);
 });
+}
 
 test("edits a definition without changing its stable identity", async ({ mount }) => {
   let saved: DistributionItem | null = null;
@@ -214,10 +216,14 @@ test("rejects incompatible and duplicate role assignments", async ({ mount }) =>
 
   await expect(component.getByTestId("distribution-column-Group").getByRole("button", { name: "Y", exact: true })).toBeDisabled();
   await expect(component.getByTestId("distribution-column-Group").getByRole("button", { name: "Weight" })).toBeDisabled();
-  await expect(component.getByTestId("distribution-column-Value").getByRole("button", { name: "By" })).toBeDisabled();
+  await expect(component.getByTestId("distribution-column-Value").getByRole("button", { name: "By" })).toBeEnabled();
   await component.getByTestId("distribution-column-Value").getByRole("button", { name: "Y", exact: true }).click();
   await component.getByTestId("distribution-column-Value").getByRole("button", { name: "Weight" }).click();
   await expect(component.getByTestId("distribution-remove-weight-Value")).toHaveCount(0);
+  await component.getByTestId("distribution-column-Value").getByRole("button", { name: "By" }).click();
+  await expect(component.getByTestId("distribution-remove-by-Value")).toHaveCount(0);
+  await component.getByTestId("distribution-column-Value").getByRole("button", { name: "Subgroup", exact: true }).click();
+  await expect(component.getByTestId("distribution-role-nestedSubgroup")).not.toContainText("Value");
   await expect(component.getByRole("button", { name: "Save" })).toBeEnabled();
 });
 

@@ -9,6 +9,9 @@
 ## 1. 适用范围
 
 Quality Engineering 的专用入口提供一个连续响应、可选 By 分组、可选嵌套子组和置信水平。
+By 和 Nested Subgroup 可直接选择分类列或数字编号列（包括默认识别为连续变量的列），
+不会修改数据表列类型、建模属性或数值。数字按其原值作为标签匹配，不自动分箱或推断合理子组；
+用户需要根据取样方式选择合适的编号列。响应、By 和 Nested Subgroup 不可复用同一列。
 规格限来自同一套列属性；“管理列规格限”打开现有列属性管理器。修改后，重新打开入口或
 Edit Inputs 可继续保留的草稿，并读取最新规格限。缺少或无效规格限会在输入窗口内提示并禁用 Apply，
 不弹出额外确认窗口。关闭输入窗口会丢弃草稿。
@@ -85,7 +88,7 @@ $$
 
 ### 4.2 Nested Subgroup
 
-用户可以选择一个包含 subgroup label 的分类列。标签从属于当前 By group，不加入 By report key，也不为每个标签创建独立报告。
+用户可以选择一个包含 subgroup label 的分类列或数值列。标签从属于当前 By group，不加入 By report key，也不为每个标签创建独立报告。
 
 同一 By group 内，所有相同、非缺失标签的观测构成一个 rational subgroup，即使这些行在原表中不连续。每个 subgroup 内仍按 `_row_id` 升序排列。设第 $j$ 个 subgroup 有 $n_j$ 个有效观测 $x_{j,1},\ldots,x_{j,n_j}$。
 
@@ -221,7 +224,21 @@ $$
 
 $Cpk$ 使用 point estimate 较小一侧的区间；两侧相等时先取区间交集，交集为空时取并集并产生 approximation warning。
 
-Overall $Pp/Ppl/Ppu/Ppk$ 继续使用 $n-1$。$Cpm$ 区间当前 unavailable，point estimate 保留。
+Overall $Pp/Ppl/Ppu/Ppk$ 继续使用 $n-1$。$Cpm$ 在双侧规格、有 Target 且满足估计条件时使用 log-delta approximation 区间：
+
+$$
+Q=s^2+(\bar{x}-T)^2,\qquad
+SE(\log Cpm)=\sqrt{\frac{s^4}{2\nu Q^2}+
+\frac{(\bar{x}-T)^2s^2}{nQ^2}},
+$$
+
+$$
+CI(Cpm)=Cpm\exp\left(\pm z_{1-\alpha/2}SE(\log Cpm)\right).
+$$
+
+Within 使用对应 MR effective DF，Overall 使用 $n-1$。样本量 $n<3$、非正或非有限估计量、无有效自由度等情形区间 unavailable；point estimate 按自身状态保留。
+方法标识分别为 `movingRangeEffectiveDfLogDeltaCpm.v1` 和 `logDeltaCpm.v1`。
+默认路径的 interval provenance method version 为 `1.2.0`，Nested Subgroup 路径为 `2.0.0`。这些是近似区间，不宣称与 JMP exact interval 等价。
 
 ## 7. Nonconformance
 

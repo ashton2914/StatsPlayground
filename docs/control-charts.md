@@ -1,7 +1,15 @@
 # Control charts
 
-**Analyze → Quality Engineering → Control Charts** creates a shared Analysis
-document. Choose I–MR, X-bar R, X-bar S, Run, P, NP, C, U, EWMA or CUSUM. Edit Inputs changes
+**Analyze → Quality Engineering → Control Charts → chart type** opens the
+existing input dialog with I–MR, X-bar R, X-bar S, Run, P, NP, C, U, EWMA or CUSUM
+preselected. Applying creates a shared Analysis document; opening a menu never
+runs an analysis. The dialog still lets you change the selected method.
+Quality Engineering and Control Charts open as side flyouts by hover or click,
+and flip or shift to stay inside the window. Use Up/Down to navigate, Right to
+enter a submenu, Left or Escape to return, and Escape again to close the root.
+Clicking outside dismisses the menu tree. Actions remain disabled without an
+active table or in a read-only project. Existing analysis edits retain their
+saved method and settings rather than using a launcher default. Edit Inputs changes
 the statistical revision; only definitions and presentation identity are saved.
 The same create/update/run commands are available through MCP.
 
@@ -148,14 +156,6 @@ declares text truncation, and enforces a 64 KiB formatted-JSON ceiling. Exact
 request identity is never shortened; an oversized identity fails visibly rather
 than producing an unverifiable partial packet.
 
-## Historical EWMA and CUSUM
-
-These are individual-observation monitoring charts, **not estimates fitted to the
-displayed data**. Enter a finite historical target mean `mu0` and a finite positive
-historical process standard deviation `sigma`. Both inputs start blank. Establish
-these parameters from an independently reviewed, representative in-control process;
-do not substitute specification limits, a tolerance, or a subgroup sample size.
-The supplied sigma describes the individual observations being monitored.
 ## I–MR engineering diagnostics
 
 Edit Inputs offers beyond-limit-only (the unchanged legacy/default behavior),
@@ -236,6 +236,14 @@ for Special Causes*, Journal of Quality Technology 16(4), 1984, pp. 237–239.
 The strict tie/zone conventions and endpoint marking above define this
 implementation explicitly.
 
+## Historical EWMA and CUSUM
+
+These are individual-observation monitoring charts, **not estimates fitted to the
+displayed data**. Enter a finite historical target mean `mu0` and a finite positive
+historical process standard deviation `sigma`. Both inputs start blank. Establish
+these parameters from an independently reviewed, representative in-control process;
+do not substitute specification limits, a tolerance, or a subgroup sample size.
+The supplied sigma describes the individual observations being monitored.
 Subgroup and sample-size-column roles are unavailable for these methods.
 
 The existing Control Charts dialog and shared Analysis results are the UI

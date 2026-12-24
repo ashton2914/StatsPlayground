@@ -77,8 +77,8 @@ function isNumericField(field: DistributionFieldInfo): boolean {
     || /(?:tiny|small|big)?int|decimal|numeric|real|double|float/i.test(field.sqlType);
 }
 
-function isCategoricalField(field: DistributionFieldInfo): boolean {
-  return field.field.type === "nominal" || field.field.type === "ordinal";
+function isGroupingField(field: DistributionFieldInfo): boolean {
+  return field.field.type === "nominal" || field.field.type === "ordinal" || isNumericField(field);
 }
 
 function readDistributionCapabilitySpecValue(
@@ -121,8 +121,8 @@ export function canAssignDistributionRole(
   if (role === "frequency" && (!isNumericField(field) || !field.integerCompatible)) {
     return "invalidFrequency";
   }
-  if (role === "by" && !isCategoricalField(field)) return "invalidBy";
-  if (role === "nestedSubgroup" && !isCategoricalField(field)) return "invalidNestedSubgroup";
+  if (role === "by" && !isGroupingField(field)) return "invalidBy";
+  if (role === "nestedSubgroup" && !isGroupingField(field)) return "invalidNestedSubgroup";
   return true;
 }
 
@@ -707,7 +707,7 @@ export function validateDistributionConfig(
           "distribution.errors.columnUnknown",
           fieldPath,
         ));
-      } else if (column.modelingType !== "nominal" && column.modelingType !== "ordinal") {
+      } else if (column.modelingType !== "nominal" && column.modelingType !== "ordinal" && !isNumeric(column)) {
         errors.push(error(
           "distribution.config.nestedSubgroupTypeIncompatible",
           "distribution.errors.nestedSubgroupTypeIncompatible",

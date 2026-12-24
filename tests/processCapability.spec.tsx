@@ -14,6 +14,28 @@ test("capability method notes do not hide specification validation or submit the
   await expect(component.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
 });
 
+test("numeric group labels can be selected, submitted and reopened without changing column types", async ({ mount }) => {
+  const component = await mount(<ProcessCapabilityHarness />);
+  const by = component.getByRole("combobox", { name: "By group (optional)", exact: true });
+  const subgroup = component.getByRole("combobox", { name: "Nested subgroup (optional)", exact: true });
+  await expect(subgroup.locator('option[value="Subgroup"]')).toHaveCount(1);
+  await expect(by.locator('option[value="Numeric batch"]')).toHaveCount(1);
+  await expect(subgroup.locator('option[value="Measurement"]')).toBeDisabled();
+  await by.selectOption("Numeric batch");
+  await expect(subgroup.locator('option[value="Numeric batch"]')).toBeDisabled();
+  await subgroup.selectOption("Subgroup");
+  await expect(by.locator('option[value="Subgroup"]')).toBeDisabled();
+  await component.getByRole("button", { name: "Apply", exact: true }).click();
+  const item = JSON.parse(await component.getByLabel("Submitted study").innerText());
+  expect(item.by).toEqual([{ name: "Numeric batch", type: "continuous" }]);
+  expect(item.nestedSubgroup).toEqual({ name: "Subgroup", type: "continuous" });
+  await component.unmount();
+  const reopened = await mount(<ProcessCapabilityHarness initialItem={item} />);
+  await expect(reopened.getByRole("combobox", { name: "By group (optional)", exact: true })).toHaveValue("Numeric batch");
+  await expect(reopened.getByRole("combobox", { name: "Nested subgroup (optional)", exact: true })).toHaveValue("Subgroup");
+  await expect(reopened.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
+});
+
 test("focused inputs submit one response and supported roles without a specification override", async ({ mount }) => {
   const component = await mount(<ProcessCapabilityHarness />);
   await expect(component.getByRole("combobox")).toHaveCount(3);
