@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { EXTRA_DEFS, EXTRA_KINDS, extraKindLabel, extraFieldLabel, type ExtraKind } from "@/types/columnExtras";
@@ -170,6 +170,10 @@ export function ManageExtrasDialog({
   const [statusMsg, setStatusMsg] = useState<{ text: string; tone: "info" | "warn" | "error" } | null>(null);
   // Selected dataset id in the "从属性表导入" picker.
   const [importPickId, setImportPickId] = useState<string>("");
+  const [exportName, setExportName] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const exportButton = useRef<HTMLButtonElement>(null);
+  const exportNameId = useId();
 
   const selectedColIndices = useMemo(
     () => Array.from(checkedCols).sort((a, b) => a - b),
@@ -230,19 +234,33 @@ export function ManageExtrasDialog({
     });
   };
 
-  /** Export the current batch grid (staged edits + read-only列名 column) to a
-   *  brand-new普通数据表. The user can then edit it like any other table and
-   *  reimport via "从属性表导入". */
-  const handleExport = async () => {
-    if (readOnly) return;
-    if (selectedColIndices.length === 0 || flatFields.length === 0) return;
+  const openExport = () => {
+    if (readOnly || exporting || exportName !== null || selectedColIndices.length === 0 || flatFields.length === 0) return;
     const baseName = sourceDatasetName
       ? t("extras.exportBaseName", { name: sourceDatasetName })
       : t("extras.exportBaseNameDefault");
     const suggested = resolveProjectBasenameForKind(baseName, "table", datasets.map((dataset) => dataset.name));
-    const proposed = window.prompt(t("extras.exportPromptTitle"), suggested.error ? baseName : suggested.basename);
-    if (!proposed) return;
-    const resolved = resolveProjectBasenameForKind(proposed, "table", datasets.map((dataset) => dataset.name));
+    setStatusMsg(null);
+    setExportName(suggested.error ? baseName : suggested.basename);
+  };
+
+  const closeExport = () => {
+    setExportName(null);
+    exportButton.current?.focus();
+  };
+
+  const cancelExport = () => {
+    if (exporting) return;
+    if (exportName !== null) {
+      setStatusMsg(null);
+      closeExport();
+    }
+  };
+
+  /** Export the staged batch grid as a regular table that can be edited and reimported. */
+  const handleExport = async () => {
+    if (readOnly || exporting || exportName === null) return;
+    const resolved = resolveProjectBasenameForKind(exportName, "table", datasets.map((dataset) => dataset.name));
     if (resolved.error === "wrongExtension") {
       setStatusMsg({
         text: t("extras.exportWrongExtension", {
@@ -258,7 +276,8 @@ export function ManageExtrasDialog({
       setStatusMsg({ text: invalidNameMessage(t, resolved.error), tone: "error" });
       return;
     }
-    const name = resolved.basename;
+    setStatusMsg(null);
+    setExporting(true);
     try {
       const colNames = [t("extras.columnNameHeader"), ...flatFields.map((f) => f.header)];
       const colTypes = ["VARCHAR", ...flatFields.map((f) => (f.type === "number" ? "DOUBLE" : "VARCHAR"))];
@@ -276,15 +295,22 @@ export function ManageExtrasDialog({
         return payload;
       });
       const created = await dataService.createTableFromRows({
-        name,
+        name: resolved.basename,
         columnNames: colNames,
         columnTypes: colTypes,
         rows,
       });
-      await refreshDatasets();
-      setStatusMsg({ text: t("extras.exportSuccess", { name: created.name, rows: rows.length }), tone: "info" });
+      closeExport();
+      try {
+        await refreshDatasets();
+        setStatusMsg({ text: t("extras.exportSuccess", { name: created.name, rows: rows.length }), tone: "info" });
+      } catch {
+        setStatusMsg({ text: t("extras.exportRefreshFailed", { name: created.name }), tone: "warn" });
+      }
     } catch (e) {
       setStatusMsg({ text: t("extras.exportFailed", { err: String(e) }), tone: "error" });
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -459,18 +485,57 @@ export function ManageExtrasDialog({
               flatFields={flatFields}
               getCellValue={getCellValue}
               setCellValue={setCellValue}
-              readOnly={readOnly}
+              readOnly={readOnly || exporting}
               datasets={datasets}
               importPickId={importPickId}
               setImportPickId={setImportPickId}
-              onExport={handleExport}
+              exportAction={(
+                <button
+                  ref={exportButton}
+                  type="button"
+                  className="sp-dialog-btn"
+                  onClick={openExport}
+                  aria-expanded={exportName !== null}
+                  disabled={readOnly}
+                  title={t("extras.exportTitleHint")}
+                >{t("extras.exportTo")}</button>
+              )}
+              exportForm={exportName !== null && (
+                <form
+                  className="sp-extras-export-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleExport();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                      event.stopPropagation();
+                      cancelExport();
+                    }
+                  }}
+                >
+                  <label className="sp-dialog-label" htmlFor={exportNameId}>{t("newTable.tableName")}</label>
+                  <input
+                    id={exportNameId}
+                    className="sp-dialog-input"
+                    value={exportName}
+                    onChange={(event) => setExportName(event.target.value)}
+                    readOnly={exporting || readOnly}
+                    autoFocus
+                  />
+                  <button type="button" className="sp-dialog-btn" onClick={cancelExport} disabled={exporting}>{t("common.cancel")}</button>
+                  <button type="submit" className="sp-dialog-btn sp-dialog-btn-primary" disabled={readOnly || exporting}>
+                    {t(exporting ? "tableExport.exporting" : "tableExport.export")}
+                  </button>
+                </form>
+              )}
               onImport={handleImport}
               statusMsg={statusMsg}
             />
           )}
         </div>
         <div className="sp-dialog-actions">
-          <button className="sp-dialog-btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button className="sp-dialog-btn" onClick={onClose} disabled={exporting}>{t("common.cancel")}</button>
           {step === 1 ? (
             <button
               className="sp-dialog-btn sp-dialog-btn-primary"
@@ -479,9 +544,9 @@ export function ManageExtrasDialog({
             >{t("extras.next")}</button>
           ) : (
             <>
-              <button className="sp-dialog-btn" onClick={() => setStep(1)}>{t("common.back")}</button>
-              <button className="sp-dialog-btn" onClick={reload} disabled={readOnly}>{t("extras.reload")}</button>
-              <button className="sp-dialog-btn sp-dialog-btn-primary" onClick={apply} disabled={readOnly}>{t("extras.applyToCols")}</button>
+              <button className="sp-dialog-btn" onClick={() => { cancelExport(); setStep(1); }} disabled={exporting}>{t("common.back")}</button>
+              <button className="sp-dialog-btn" onClick={reload} disabled={readOnly || exporting}>{t("extras.reload")}</button>
+              <button className="sp-dialog-btn sp-dialog-btn-primary" onClick={apply} disabled={readOnly || exporting}>{t("extras.applyToCols")}</button>
             </>
           )}
         </div>
@@ -613,14 +678,15 @@ interface Step2Props {
   datasets: ReadonlyArray<{ id: string; name: string }>;
   importPickId: string;
   setImportPickId: (id: string) => void;
-  onExport: () => void;
+  exportAction: ReactNode;
+  exportForm: ReactNode;
   onImport: () => void;
   statusMsg: { text: string; tone: "info" | "warn" | "error" } | null;
 }
 
 function Step2({
   cols, selectedColIndices, flatFields, getCellValue, setCellValue,
-  readOnly, datasets, importPickId, setImportPickId, onExport, onImport, statusMsg,
+  readOnly, datasets, importPickId, setImportPickId, exportAction, exportForm, onImport, statusMsg,
 }: Step2Props) {
   const { t } = useTranslation();
   return (
@@ -645,17 +711,14 @@ function Step2({
             title={t("extras.importTitleHint")}
           >{t("extras.importFrom")}</button>
         </div>
-        <div className="sp-extras-batch-toolbar-group">
-          <button
-            className="sp-dialog-btn"
-            onClick={onExport}
-            disabled={readOnly}
-            title={t("extras.exportTitleHint")}
-          >{t("extras.exportTo")}</button>
-        </div>
+        {exportAction}
       </div>
+      {exportForm}
       {statusMsg && (
-        <div className={`sp-extras-batch-status sp-extras-batch-status-${statusMsg.tone}`}>
+        <div
+          className={`sp-extras-batch-status sp-extras-batch-status-${statusMsg.tone}`}
+          role={statusMsg.tone === "error" ? "alert" : "status"}
+        >
           {statusMsg.text}
         </div>
       )}

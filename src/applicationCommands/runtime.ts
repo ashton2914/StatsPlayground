@@ -69,6 +69,7 @@ interface RuntimeRequest<TData> {
   mode: CommandMode;
   controller: AbortController;
   committed: boolean;
+  cooperativeCancellation?: boolean;
   assertOwner?: () => void;
   settled: boolean;
   cancellationSignal: Promise<void>;
@@ -82,6 +83,7 @@ interface RuntimeRequest<TData> {
 interface RegisteredCommand {
   run: (input: unknown, context: CommandExecutionContext) => Promise<CommandHandlerResult<unknown>>;
   metadata: CommandPolicyMetadata;
+  cooperativeCancellation?: boolean;
 }
 
 export type PendingCommandResult<TData> = Promise<CommandResult<TData>> & {
@@ -98,7 +100,7 @@ export interface ApplicationCommandRuntime<TRegistry extends CommandRegistryShap
   register<TType extends Extract<keyof TRegistry, string>>(
     type: TType,
     handler: CommandHandler<TRegistry, TType>,
-    config?: { mode?: CommandMode; risk?: "low" | "high" },
+    config?: { mode?: CommandMode; risk?: "low" | "high"; cooperativeCancellation?: boolean },
   ): void;
   execute<TType extends Extract<keyof TRegistry, string>>(
     command: ApplicationCommand<TRegistry, TType>,
@@ -189,9 +191,10 @@ class Runtime<TRegistry extends CommandRegistryShape> implements ApplicationComm
   register<TType extends Extract<keyof TRegistry, string>>(
     type: TType,
     handler: CommandHandler<TRegistry, TType>,
-    config?: { mode?: CommandMode; risk?: "low" | "high" },
+    config?: { mode?: CommandMode; risk?: "low" | "high"; cooperativeCancellation?: boolean },
   ): void {
     this.handlers.set(type, {
+      cooperativeCancellation: config?.cooperativeCancellation,
       run: (input, context) => handler(input as TRegistry[TType]["input"], context),
       metadata: {
         mode: config?.mode ?? "mutation",
@@ -311,7 +314,7 @@ class Runtime<TRegistry extends CommandRegistryShape> implements ApplicationComm
     if (request.status === "succeeded" || request.status === "failed" || request.status === "cancelled") {
       return false;
     }
-    if (request.committed || request.status === "committing") {
+    if (!request.cooperativeCancellation && (request.committed || request.status === "committing")) {
       return false;
     }
 
@@ -523,6 +526,7 @@ class Runtime<TRegistry extends CommandRegistryShape> implements ApplicationComm
 
       const runtimeContext: CommandExecutionContext = {
         requestId: request.requestId,
+        expectedProjectRevision: request.control.expectedProjectRevision,
         signal: request.controller.signal,
         reportProgress: (progress) => {
           if (request.controller.signal.aborted && !request.committed) {
@@ -566,9 +570,10 @@ class Runtime<TRegistry extends CommandRegistryShape> implements ApplicationComm
       }
 
       request.assertOwner?.();
+      request.cooperativeCancellation = registered.cooperativeCancellation;
       const handlerResult = await registered.run(command.input, runtimeContext);
 
-      if (request.controller.signal.aborted && !request.committed) {
+      if (request.controller.signal.aborted && !request.committed && !request.cooperativeCancellation) {
         throw new CommandExecutionError("cancelled", "Command cancelled");
       }
 

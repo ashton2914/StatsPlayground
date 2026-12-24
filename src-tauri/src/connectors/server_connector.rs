@@ -1,4 +1,4 @@
-use crate::connectors::{ConnectorBatch, MySqlConnector, PostgresConnector};
+use crate::connectors::{ConnectorBatch, MySqlConnector, OdbcConnector, PostgresConnector};
 use crate::error::AppError;
 use crate::models::data_link::{
     ConnectionCredentials, ConnectionDefinition, ConnectorKind, DataLinkError,
@@ -8,6 +8,7 @@ use crate::models::data_link::{
 pub enum ServerConnector {
     PostgreSql(PostgresConnector),
     MySql(MySqlConnector),
+    Odbc(OdbcConnector),
 }
 
 impl ServerConnector {
@@ -20,6 +21,7 @@ impl ServerConnector {
                 PostgresConnector::new(definition, credentials).map(Self::PostgreSql)
             }
             ConnectorKind::MySql => MySqlConnector::new(definition, credentials).map(Self::MySql),
+            ConnectorKind::Odbc => OdbcConnector::new(definition, credentials).map(Self::Odbc),
             _ => Err(DataLinkError::new(
                 DataLinkErrorCategory::Query,
                 "Unsupported server database connector",
@@ -31,6 +33,7 @@ impl ServerConnector {
         match self {
             Self::PostgreSql(_) => "postgresql",
             Self::MySql(_) => "mysql",
+            Self::Odbc(_) => "odbc",
         }
     }
 
@@ -38,6 +41,7 @@ impl ServerConnector {
         match self {
             Self::PostgreSql(connector) => connector.test_connection(),
             Self::MySql(connector) => connector.test_connection(),
+            Self::Odbc(connector) => connector.test_connection(),
         }
     }
 
@@ -45,6 +49,7 @@ impl ServerConnector {
         match self {
             Self::PostgreSql(connector) => connector.list_objects(),
             Self::MySql(connector) => connector.list_objects(),
+            Self::Odbc(connector) => connector.list_objects(),
         }
     }
 
@@ -52,6 +57,7 @@ impl ServerConnector {
         match self {
             Self::PostgreSql(connector) => connector.schema(object),
             Self::MySql(connector) => connector.schema(object),
+            Self::Odbc(connector) => connector.schema(object),
         }
     }
 
@@ -63,6 +69,7 @@ impl ServerConnector {
         match self {
             Self::PostgreSql(connector) => connector.preview(object, limit),
             Self::MySql(connector) => connector.preview(object, limit),
+            Self::Odbc(connector) => connector.preview(object, limit),
         }
     }
 
@@ -70,6 +77,7 @@ impl ServerConnector {
         match self {
             Self::PostgreSql(connector) => connector.row_count(object),
             Self::MySql(connector) => connector.row_count(object),
+            Self::Odbc(connector) => connector.row_count(object),
         }
     }
 
@@ -82,6 +90,7 @@ impl ServerConnector {
         match self {
             Self::PostgreSql(connector) => connector.read_batches(object, batch_size, visitor),
             Self::MySql(connector) => connector.read_batches(object, batch_size, visitor),
+            Self::Odbc(connector) => connector.read_batches(object, batch_size, visitor),
         }
     }
 }

@@ -1,8 +1,13 @@
+import { DoeEditor } from "@/doe/DoeEditor";
+import { useDoeDocuments } from "@/doe/useDoeDocuments";
+import { emitProjectRecordMutation } from "@/projectPersistence/recordMutations";
+import { createDataLinkDraft, DATA_LINK_DRAFTS_SETTING, type DataLinkDraft } from "@/utils/dataLinkDrafts";
 import {TableDirectory} from "./directory/TableDirectory";
 import {buildTableDirectory,groupDragPayload} from "./directory/tableDirectoryModel";
 import {readProjectTopology,moveTableGroup,copyTableGroup,exportTableGroup,importTableGroup,previewTableAction} from "@/projectPersistence/tableGroups";
 import {mutateGroupFolder} from "@/projectPersistence/groupFolders";
 import type {ProjectTopology} from "@/types/projectPersistence";
+import {Button} from "@/components/ui";
 import {allocateProjectLogicalName,validateNativeGraphBasename} from "@/utils/projectFileNaming";
 import {ProjectPersistenceStatus} from "./ProjectPersistenceStatus";
 import {readNativeWorkflowRunState,resolveWorkflowOutputBindings} from "@/projectPersistence/workflowRunState";
@@ -29,6 +34,7 @@ import {
   validateFolderOrFileName,
 } from "@/stores/useFolderStore";
 import { useDataLinkStore } from "@/stores/useDataLinkStore";
+import { useDataLinkRefreshStore } from "@/stores/useDataLinkRefreshStore";
 import { useUpdateStore } from "@/stores/useUpdateStore";
 import { dataService } from "@/services/dataService";
 import { ioService } from "@/services/ioService";
@@ -423,6 +429,77 @@ export function Workspace() {
   const [showPrefs, setShowPrefs] = useState(false);
   const [showSqlQuery, setShowSqlQuery] = useState(false);
   const [showPostgresDataLink, setShowPostgresDataLink] = useState(false);
+  const doe = useDoeDocuments();
+  const [activeDoeId, setActiveDoeId] = useState<string | null>(null);
+  const [activeDataLinkId, setActiveDataLinkId] = useState<string | null>(null);
+  const [localDataLinkDrafts, setLocalDataLinkDrafts] = useState<{
+    epoch: number;
+    items: DataLinkDraft[];
+  } | null>(null);
+  const localDataLinkDraftsRef = useRef(localDataLinkDrafts);
+  const draftSetting = useProjectCatalogStore((state) => state.settings[DATA_LINK_DRAFTS_SETTING]);
+  const dataLinkDrafts = localDataLinkDrafts?.epoch === catalogEpoch
+    ? localDataLinkDrafts.items
+    : (draftSetting?.record?.value as DataLinkDraft[] | undefined) ?? [];
+  const dataLinkSources = useMemo(() => dataLinkDrafts.map(({ id }, index) => ({
+    id, name: t("postgresDataLink.draftTitle", { number: index + 1 }),
+  })), [dataLinkDrafts, t]);
+  const [contentCollapseVersion, setContentCollapseVersion] = useState(0);
+  const [refreshingContentTransform, setRefreshingContentTransform] = useState<string | null>(null);
+  const contentRefreshLock = useRef(false);
+  const hasActiveDocument = Boolean(activeGraphBuilderNewId || Object.values(workspaceSelection).some(Boolean));
+  const activeDoe = hasActiveDocument ? undefined : doe.items.find(item => item.id === activeDoeId);
+  const activeDataLinkDraft = hasActiveDocument ? undefined : dataLinkDrafts.find(({ id }) => id === activeDataLinkId);
+  useEffect(() => {
+    if (hasActiveDocument) { setActiveDataLinkId(null); setActiveDoeId(null); }
+  }, [hasActiveDocument]);
+
+  useEffect(() => {
+    if (!persistence || catalogEpoch !== persistence.snapshot().epoch) return;
+    void useProjectCatalogStore.getState().ensureSetting(DATA_LINK_DRAFTS_SETTING).catch(() => undefined);
+  }, [catalogEpoch, persistence]);
+
+  const changeDataLinkDrafts = (epoch: number, change: (items: DataLinkDraft[]) => DataLinkDraft[]) => {
+    if (!persistence || useProjectStore.getState().persistence !== persistence
+      || persistence.snapshot().epoch !== epoch || useProjectStore.getState().readOnly) return;
+    const local = localDataLinkDraftsRef.current;
+    const record = useProjectCatalogStore.getState().settings[DATA_LINK_DRAFTS_SETTING]?.record;
+    const items = change(local?.epoch === epoch ? local.items : (record?.value as DataLinkDraft[] | undefined) ?? []);
+    const next = { epoch, items };
+    emitProjectRecordMutation({ kind: "settings", settings: [{ key: DATA_LINK_DRAFTS_SETTING, value: items }] });
+    localDataLinkDraftsRef.current = next;
+    setLocalDataLinkDrafts(next);
+  };
+
+  const createDataLink = async () => {
+    if (!persistence) {
+      setShowPostgresDataLink(true);
+      return;
+    }
+    const epoch = persistence.snapshot().epoch;
+    try {
+      if (localDataLinkDraftsRef.current?.epoch !== epoch) {
+        await useProjectCatalogStore.getState().ensureSetting(DATA_LINK_DRAFTS_SETTING);
+      }
+      if (useProjectStore.getState().persistence !== persistence) return;
+      const draft = createDataLinkDraft(crypto.randomUUID());
+      changeDataLinkDrafts(epoch, (items) => [...items, draft]);
+      await selectDataLinkDraft(draft.id);
+    } catch (error) {
+      alert(String(error));
+    }
+  };
+
+  const deleteDataLinkDraft = (id: string) => {
+    if (readOnly || catalogEpoch === null || !dataLinkDrafts.some((draft) => draft.id === id)) return;
+    try {
+      changeDataLinkDrafts(catalogEpoch, (items) => items.filter((draft) => draft.id !== id));
+      setActiveDataLinkId((activeId) => activeId === id ? null : activeId);
+    } catch (error) {
+      alert(String(error));
+    }
+  };
+
   const [savedDataLink, setSavedDataLink] = useState<(OpenSavedDataLink & { epoch: number }) | null>(null);
   const openSavedDataLink = async (tableId: string, refresh: boolean) => {
     const owner = useProjectStore.getState().persistence;
@@ -437,8 +514,12 @@ export function Workspace() {
       if (useProjectStore.getState().persistence !== owner) return;
       const table = tables.find(({ id }) => id === tableId);
       if (!setting?.value || !table) throw new Error(t("postgresDataLink.linkMissing", { defaultValue: "The DataLink or table no longer exists." }));
+      const link = setting.value as SavedDataLink;
+      const sourceDraftId = tableTopology?.epoch === epoch
+        ? tableTopology.dataLinks?.find((node) => node.tableId === tableId)?.sourceDraftId
+        : undefined;
       setSavedDataLink({
-        link: setting.value as SavedDataLink, tableId, tableName: table.name,
+        link: { ...link, sourceDraftId: link.sourceDraftId ?? sourceDraftId }, tableId, tableName: table.name,
         revision: setting.revision, generation: table.generation, refresh, epoch,
       });
     } catch (error) {
@@ -446,6 +527,33 @@ export function Workspace() {
     }
   };
   const sqliteDataLinkPath = useDataLinkStore((state) => state.filePath);
+  const refreshState = useDataLinkRefreshStore();
+  const dataLinkRefreshDisabled = readOnly || refreshState.busy || Boolean(refreshingContentTransform);
+  const [showDataLinkRefreshResults, setShowDataLinkRefreshResults] = useState(false);
+  const hasDataLinkRefreshResults = Boolean(refreshState.error || refreshState.outcomes.length);
+  useEffect(() => setShowDataLinkRefreshResults(false), [persistence]);
+  const refreshDataLinks = async (tableId?: string) => {
+    const { persistence: owner, readOnly } = useProjectStore.getState();
+    const refresh = useDataLinkRefreshStore.getState();
+    if (!owner || readOnly || contentRefreshLock.current || refresh.busy) return;
+    setShowDataLinkRefreshResults(false);
+    const outcomes = await refresh.run(tableId);
+    if (useProjectStore.getState().persistence !== owner) return;
+    setTopologyRetry(value => value + 1);
+    if (tableId && outcomes.some(item => ["credential_required", "profile_relink_required", "local_changes"].includes(item.status))) {
+      await openSavedDataLink(tableId, true);
+      return;
+    }
+    const { error, names } = useDataLinkRefreshStore.getState();
+    if (!tableId) {
+      setShowDataLinkRefreshResults(true);
+    } else if (error) {
+      showToast(error, 6500);
+    } else if (outcomes[0]) {
+      const { status } = outcomes[0];
+      showToast(`${names[tableId] ?? tableId}: ${t(`dataLinkRefresh.status.${status}`)}`, 6500);
+    }
+  };
   const closeDataLink = useDataLinkStore((state) => state.close);
   const importDataLinkSelection = useDataLinkStore((state) => state.importSelected);
   const importProgress = useDataLinkStore((state) => state.progress);
@@ -522,6 +630,7 @@ export function Workspace() {
    *  whitespace below the tree (which lets the user create a root folder). */
   type CtxMenu =
     | { kind: "table"; id: string; x: number; y: number }
+    | { kind: "dataLinkDraft"; id: string; x: number; y: number }
     | { kind: "tableTransform"; id: string; x: number; y: number }
     | { kind: "graph"; id: string; x: number; y: number }
     | { kind: "graphNew"; id: string; x: number; y: number }
@@ -561,6 +670,8 @@ export function Workspace() {
       closeGraphBuilderNew(activeGraphBuilderNewId);
       setActiveGraphBuilderNewId(null);
     }
+    setActiveDataLinkId(null);
+    setActiveDoeId(null);
     loadWorkspaceSelection(selection);
     setActiveDataset(selection.activeDatasetId);
   }, [activeGraphBuilderNewId, closeGraphBuilderNew, loadWorkspaceSelection, setActiveDataset]);
@@ -593,6 +704,29 @@ export function Workspace() {
     const token=++selectionRequestRef.current;setDocumentLoadFailure(null);
     await applyWorkspaceDocumentSelection(createEmptyWorkspaceDocumentSelection(),token);
   }, [applyWorkspaceDocumentSelection]);
+
+  const selectDraft = async (id: string, kind: "doe" | "dataLink") => {
+    const token = ++selectionRequestRef.current;
+    const owner = useProjectStore.getState().persistence;
+    setDocumentLoadFailure(null);
+    await applyWorkspaceDocumentSelection(createEmptyWorkspaceDocumentSelection(), token);
+    if (token !== selectionRequestRef.current || useProjectStore.getState().persistence !== owner) return;
+    setActiveTab("files");
+    if (kind === "doe") setActiveDoeId(id);
+    else setActiveDataLinkId(id);
+  };
+  const selectDataLinkDraft = (id: string) => selectDraft(id, "dataLink");
+
+  const createDoe = async () => {
+    if (readOnly) return;
+    try {
+      const item = await doe.add();
+      if (item) {
+        await selectDraft(item.id, "doe");
+        recordAction(t("doe.title") + " · " + item.name);
+      }
+    } catch (error) { alert(String(error)); }
+  };
 
   const handleOpenGraphBuilderNew = async (id: string) => {
     const token=++selectionRequestRef.current;
@@ -950,6 +1084,7 @@ export function Workspace() {
     if (!dataset) return;
     await prepareNativeDocumentAccess({datasetIds:[dataset.id]});
     await clearWorkspaceDocumentSelection();
+    setActiveDataLinkId(null);
     setActiveGraphBuilderNewId(openGraphBuilderNew(dataset.id, dataset.generation));
   };
 
@@ -2291,7 +2426,7 @@ export function Workspace() {
       return;
     }
     const newBase = folderRenameValue.trim();
-    if (!newBase) {
+    if (!newBase || newBase === folderBaseName(oldPath)) {
       setRenamingFolder(null);
       return;
     }
@@ -2455,6 +2590,24 @@ export function Workspace() {
   }, [tableTopology,tableDirectory,nativeDirectory,folders,tableFolders,graphFolders,graphNewFolders,reportFolders,analysisFolders,tabulateFolders,datasets,tableTransforms,graphBuilders,graphBuildersNew,reportItems,analysisItems,tabulates]);
 
   /** Recursively render one folder level. */
+  const renderDataLinkSource = ({ id, name }: { id: string; name: string }) => (
+    <button
+      key={id}
+      type="button"
+      className={`dataset-item datalink-directory-item${activeDataLinkDraft?.id === id ? " active" : ""}`}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setCtxMenu({ kind: "dataLinkDraft", id, x: event.clientX, y: event.clientY });
+      }}
+      aria-pressed={activeDataLinkDraft?.id === id}
+      onClick={() => void selectDataLinkDraft(id).catch((error) => alert(String(error)))}
+    >
+      <i className="ds-icon fa-solid fa-database" aria-hidden="true" />
+      {name}
+    </button>
+  );
+
   const renderFolderLevel = (parent: string | null, depth: number): React.ReactNode[] => {
     const ROOT = tree.ROOT;
     const key = parent ?? ROOT;
@@ -2530,18 +2683,28 @@ export function Workspace() {
       );
     }
     if(persistence&&tableDirectory)out.push(<TableDirectory key={`native-groups:${key}`} model={tableDirectory} folder={parent??''} tableInfo={Object.fromEntries(datasets.map(d=>[d.id,`${d.rowCount}×${d.colCount}`]))}
-      selectedIds={[activeDatasetId,activeGraphBuilderId,activeGraphBuilderNewId,activeAnalysisId,activeTabulateId]} readOnly={readOnly||Boolean(topologyError)||Boolean(persistenceSnapshot&&persistenceSnapshot.pendingSequence!==persistenceSnapshot.acknowledgedSequence)}
+      selectedIds={[activeDatasetId,activeTableTransformId,activeGraphBuilderId,activeGraphBuilderNewId,activeAnalysisId,activeTabulateId]} readOnly={readOnly||Boolean(topologyError)||Boolean(persistenceSnapshot&&persistenceSnapshot.pendingSequence!==persistenceSnapshot.acknowledgedSequence)}
       labels={{expand:t('directory.expand'),collapse:t('directory.collapse'),more:t('directory.more'),transform:t('directory.transform'),normalize:t('directory.normalize')}}
       onActivate={(kind,id)=>{if(kind==='graphNew')handleOpenGraphBuilderNew(id);else activateWorkspaceDocument(kind==='table'?'dataset':kind==='transform'?'tableTransform':kind as WorkspaceDocumentKind,id);}}
       onContextMenu={(kind,id,event)=>{event.preventDefault();event.stopPropagation();void readNativeProjectDirectory().catch(error=>alert(String(error)));setCtxMenu({kind:kind==='transform'?'tableTransform':kind as 'table',id,x:event.clientX,y:event.clientY});}}
-      onOpenDataLink={(id,refresh)=>void openSavedDataLink(id,refresh)}
-      dataLinkLabels={{import:t('postgresDataLink.reimport',{defaultValue:'Reimport DataLink'}),open:t('postgresDataLink.openLink',{defaultValue:'Open DataLink'})}}
+      onOpenDataLink={(id) => void openSavedDataLink(id, false)}
+      onRefreshTransform={(id, outputId)=>void refreshContentTransform(id, outputId)}
+      refreshingTransformId={refreshingContentTransform}
+      dataLinkSources={dataLinkSources} renderDataLinkSource={renderDataLinkSource}
+      collapseVersion={contentCollapseVersion}
+      onActivateDataLink={(id)=>void selectDataLinkDraft(id).catch((error)=>alert(String(error)))}
+      onRefreshDataLink={(id)=>void refreshDataLinks(id)}
+      refreshBusy={refreshState.busy}
+      dataLinkLabels={{
+        refresh:t("dataLinkRefresh.refresh"),lastRefresh:t("dataLinkRefresh.lastSuccess"),never:t("dataLinkRefresh.never"),
+      }}
       onRename={async(id,name)=>{const error=validateNativeGraphBasename(name);if(error)throw new Error(invalidProjectNameMessage(error));await readNativeProjectDirectory();await renameProjectDirectoryDocument(id,name,tableDirectory.epoch);}}
       renameRequest={renamingId?{id:renamingId,name:renameValue}:null} onRenameEnd={()=>setRenamingId(null)}
       onDragStart={handleDragStart}/>);
     if(persistence&&parent===null&&topologyError)out.push(<button key="topology-error" onClick={()=>setTopologyRetry(n=>n+1)}>{t('directory.retry')}</button>);
     if(persistence&&parent===null&&tableDirectory?.diagnostics.length)out.push(<div role="alert" key="topology-invalid">{t('directory.invalid')}</div>);
     for (const ds of tableChildren) {
+      const producer = tableTransforms.find((definition) => definition.output.tableDocumentId === ds.id);
       out.push(
         <div
           key={`table:${ds.id}`}
@@ -2585,10 +2748,12 @@ export function Workspace() {
             <span className="ds-name">{withProjectExtension(ds.name, "table")}</span>
           )}
           <span className="ds-info">{ds.rowCount===undefined?"":`${ds.rowCount}×${ds.colCount}`}</span>
+          {producer && legacyTransformRefresh(producer.id, ds.id, `${t("workspace.contentRefreshTable")}: ${ds.name}`)}
         </div>,
       );
     }
     for (const transform of transformChildren) {
+      const definition = tableTransforms.find((item) => item.id === transform.id);
       const binding = tableTransformBindings.find((item) => item.definitionId === transform.id);
       out.push(
         <div
@@ -2605,6 +2770,7 @@ export function Workspace() {
           <i className="ds-icon fa-solid fa-shuffle" aria-hidden="true" />
           <span className="ds-name">{withProjectExtension(transform.name, "tableTransform")}</span>
           <span className="ds-info gb-source-tag">{binding?.lastRun?.status ?? transform.operationKind}</span>
+          {definition && legacyTransformRefresh(transform.id, definition.output.tableDocumentId, `${t("workspace.contentRunTransform")}: ${transform.name}`)}
         </div>,
       );
     }
@@ -2858,6 +3024,99 @@ export function Workspace() {
     return out;
   };
 
+  const refreshContentTransform = async (transformId: string, outputId: string) => {
+    const initial = useProjectStore.getState();
+    if (initial.readOnly || contentRefreshLock.current || useDataLinkRefreshStore.getState().busy) return;
+    const owner = initial.persistence;
+    const isCurrent = () => {
+      const current = useProjectStore.getState();
+      return current.persistence === owner && (owner !== null || current.project === initial.project) && !current.readOnly;
+    };
+    contentRefreshLock.current = true;
+    setRefreshingContentTransform(transformId);
+    try {
+      if (owner) {
+        if (owner.snapshot().status === "error") throw new Error(t("workspace.contentRefreshSaveBlocked"));
+        const catalog = useProjectCatalogStore.getState();
+        await Promise.all([
+          prepareNativeDocumentAccess({ documentIds: [transformId] }),
+          catalog.ensureSetting(`transformBinding:${transformId}`, true),
+          catalog.ensureSetting("lineage", true),
+        ]);
+      }
+      const definition = useTableTransformStore.getState().definitions.find(({ id }) => id === transformId);
+      if (!isCurrent() || definition?.output.tableDocumentId !== outputId) {
+        throw new Error(t("workspace.contentRefreshChanged"));
+      }
+      const { data } = await applicationRuntime.execute({
+        type: "tableTransform.run", input: { transformId, preserveOutputEdits: true },
+      }, { kind: "ui" });
+      if (!isCurrent()) return;
+      if (data.execution.status !== "succeeded" || data.execution.output?.id !== outputId) {
+        throw new Error(data.execution.error ?? t("workspace.contentRefreshFailed"));
+      }
+      invalidateData();
+      showToast(t("workspace.contentTableRefreshed", { name: data.execution.output.name }), 3600);
+    } catch (failure) {
+      if (isCurrent()) showToast(failure instanceof Error ? failure.message : String(failure), 6500);
+    } finally {
+      contentRefreshLock.current = false;
+      setRefreshingContentTransform(null);
+    }
+  };
+
+  const legacyTransformRefresh = (transformId: string, outputId: string, label: string) => (
+    <button type="button" className="sp-content-action" title={label} aria-label={label}
+      disabled={readOnly || refreshState.busy || Boolean(refreshingContentTransform)}
+      aria-busy={refreshingContentTransform === transformId}
+      onClick={(event) => { event.stopPropagation(); void refreshContentTransform(transformId, outputId); }}
+      onDoubleClick={(event) => event.stopPropagation()}>
+      <i className={`fa-solid fa-arrows-rotate${refreshingContentTransform === transformId ? " fa-spin" : ""}`} aria-hidden="true" />
+    </button>
+  );
+
+  const renderPostgresDataLink = (draft?: DataLinkDraft) => (
+    <PostgresDataLinkDialog
+      key={draft ? draft.id : savedDataLink ? `${savedDataLink.epoch}:${savedDataLink.tableId}:${savedDataLink.refresh}` : "new-datalink"}
+      draft={draft}
+      draftName={draft ? t("postgresDataLink.draftTitle", { number: dataLinkDrafts.indexOf(draft) + 1 }) : undefined}
+      onDraftChange={draft ? (patch) => {
+        if (catalogEpoch === null) return;
+        changeDataLinkDrafts(catalogEpoch, (items) => items.map((item) =>
+          item.id === draft.id ? { ...item, ...patch } : item));
+      } : undefined}
+      persistLinks={Boolean(persistence)}
+      saved={!draft && savedDataLink?.epoch === persistenceSnapshot?.epoch ? savedDataLink ?? undefined : undefined}
+      readOnly={readOnly}
+      existingDatasetNames={datasets.map((dataset) => dataset.name)}
+      onClose={() => { setShowPostgresDataLink(false); setSavedDataLink(null); }}
+      onSaveLink={async (link) => {
+        if (!persistence || !savedDataLink || persistence.snapshot().epoch !== savedDataLink.epoch
+          || useProjectStore.getState().persistence !== persistence) throw new Error("Project changed");
+        await persistence.submit({ command: "update_project_data_link", payload: {
+          tableId: savedDataLink.tableId, expectedRevision: savedDataLink.revision, link,
+        } });
+        setTopologyRetry((value) => value + 1);
+      }}
+      onImported={async (targetName, connector) => {
+        if (useProjectStore.getState().persistence !== persistence) return;
+        markDirty();
+        await refreshDatasets();
+        if (useProjectStore.getState().persistence !== persistence) return;
+        setTopologyRetry((value) => value + 1);
+        const imported = useDataStore
+          .getState()
+          .datasets.find((dataset) => dataset.name.toLowerCase() === targetName.toLowerCase());
+        if (imported && !draft && !savedDataLink?.refresh) setActiveDataset(imported.id);
+        recordAction(connector === "odbc"
+          ? t("connectionProfiles.importOdbc", { name: targetName })
+          : connector === "mysql"
+          ? t("history.importMysql", { name: targetName, defaultValue: "Import MySQL snapshot: {{name}}" })
+          : t("history.importPostgres", { name: targetName }));
+      }}
+    />
+  );
+
   return (
     <div className="app">
       {documentLoadFailure&&<div role="alert" className="save-toast">
@@ -2874,7 +3133,18 @@ export function Workspace() {
               <div className={`menu-item${saving ? " menu-item-disabled" : ""}`} onClick={saving ? undefined : () => void handleSave()}>{t("menu.save")}<span className="menu-shortcut">{modKey}S</span></div>
               <div className={`menu-item${saving ? " menu-item-disabled" : ""}`} onClick={saving ? undefined : () => void handleSave(true)}>{t("menu.saveAs")}</div>
               <div className="menu-sep" />
-              <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : () => setShowPostgresDataLink(true)}>{t("menu.dataLink")}</div>
+              <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : () => void createDataLink()}>{t("menu.dataLink")}</div>
+              {persistence && Boolean(tableTopology?.dataLinks?.length) && (
+                <div className={`menu-item${dataLinkRefreshDisabled ? " menu-item-disabled" : ""}`}
+                  onClick={dataLinkRefreshDisabled ? undefined : () => void refreshDataLinks()}>
+                  {t("dataLinkRefresh.refreshAll")}
+                </div>
+              )}
+              {hasDataLinkRefreshResults && !refreshState.busy && (
+                <div className="menu-item" onClick={() => setShowDataLinkRefreshResults(true)}>
+                  {t("dataLinkRefresh.results", { count: refreshState.outcomes.length })}
+                </div>
+              )}
               <div className="menu-sep" />
               <div className="menu-item" onClick={() => setShowPrefs(true)}>{t("menu.preferences")}<span className="menu-shortcut">{modKey},</span></div>
               <div className="menu-sep" />
@@ -2921,6 +3191,10 @@ export function Workspace() {
               </div>
               <div className="menu-sep" />
               <div className={`menu-item${readOnly ? " menu-item-disabled" : ""}`} onClick={readOnly ? undefined : handleImportGraphSpgh}>{t("menu.importSpgh")}</div>
+            </MenuDropdown>
+            <MenuDropdown label={t("doe.menu")}>
+              <button className={`menu-item doe-menu-item${readOnly ? " menu-item-disabled" : ""}`} disabled={readOnly}
+                onClick={() => void createDoe()}>{t("doe.title")}</button>
             </MenuDropdown>
             <MenuDropdown label={t("menu.analyze")}>
               <div
@@ -3011,7 +3285,7 @@ export function Workspace() {
           <button
             className={`activity-btn${activeTab === "files" ? " activity-btn-active" : ""}`}
             onClick={() => setActiveTab("files")}
-            title={t("workspace.directory")}
+            title={t("workspace.content")}
           >
             <svg width="22" height="22" viewBox="0 0 640 640" fill="currentColor">
               <path d="M104 112C90.7 112 80 122.7 80 136L80 184C80 197.3 90.7 208 104 208L152 208C165.3 208 176 197.3 176 184L176 136C176 122.7 165.3 112 152 112L104 112zM256 128C238.3 128 224 142.3 224 160C224 177.7 238.3 192 256 192L544 192C561.7 192 576 177.7 576 160C576 142.3 561.7 128 544 128L256 128zM256 288C238.3 288 224 302.3 224 320C224 337.7 238.3 352 256 352L544 352C561.7 352 576 337.7 576 320C576 302.3 561.7 288 544 288L256 288zM256 448C238.3 448 224 462.3 224 480C224 497.7 238.3 512 256 512L544 512C561.7 512 576 497.7 576 480C576 462.3 561.7 448 544 448L256 448zM80 296L80 344C80 357.3 90.7 368 104 368L152 368C165.3 368 176 357.3 176 344L176 296C176 282.7 165.3 272 152 272L104 272C90.7 272 80 282.7 80 296zM104 432C90.7 432 80 442.7 80 456L80 504C80 517.3 90.7 528 104 528L152 528C165.3 528 176 517.3 176 504L176 456C176 442.7 165.3 432 152 432L104 432z"/>
@@ -3054,20 +3328,15 @@ export function Workspace() {
           {activeTab === "files" ? (
             <>
               <div className="panel-header">
-                <h3>{t("workspace.directory")}</h3>
+                <h3>{t("workspace.content")}</h3>
                 <div className="panel-actions">
                   <button
                     className="panel-action-btn"
-                    title={t("menu.newFolder", { defaultValue: "New Folder" })}
-                    onClick={readOnly ? undefined : (() => handleCreateFolder(null))}
-                    disabled={readOnly}
-                  >
-                    <i className="fa-solid fa-folder-plus" aria-hidden="true" />
-                  </button>
-                  <button
-                    className="panel-action-btn"
                     title={t("menu.collapseAll", { defaultValue: "Collapse All" })}
-                    onClick={() => fsCollapseAll()}
+                    onClick={() => {
+                      fsCollapseAll();
+                      setContentCollapseVersion((version) => version + 1);
+                    }}
                   >
                     <i className="fa-solid fa-down-left-and-up-right-to-center" aria-hidden="true" />
                   </button>
@@ -3079,16 +3348,46 @@ export function Workspace() {
                 onDragLeave={() => setDropTarget((cur) => (cur === "__root__" ? null : cur))}
                 onDrop={(e) => handleDropOnFolder(e, null)}
                 onContextMenu={(e) => {
-                  // Right-click on empty whitespace → create a root folder.
-                  // Only fire when the click target is the container itself
-                  // so it doesn't shadow per-item menus.
-                  if (e.target === e.currentTarget) {
+                  if (e.target === e.currentTarget || (
+                    e.target instanceof HTMLElement && e.target.classList.contains("empty-hint")
+                  )) {
                     e.preventDefault();
                     setCtxMenu({ kind: "empty", x: e.clientX, y: e.clientY });
                   }
                 }}
               >
-                {(nativeDirectory?.length??0)===0 && datasets.length === 0 && graphBuilders.length === 0 && graphBuildersNew.length === 0 && reportItems.length === 0 && analysisItems.length === 0 && tabulates.length === 0 && folders.length === 0 ? (
+                {doe.failed && <button onClick={() => void doe.load().catch(error => alert(String(error)))}>
+                  DOE · {t("workspace.retryDocumentLoad")}
+                </button>}
+                {doe.items.map(item => (
+                  <div key={item.id} className="doe-file">
+                    <button type="button" aria-pressed={activeDoe?.id === item.id}
+                      className={`dataset-item datalink-directory-item${activeDoe?.id === item.id ? " active" : ""}`}
+                      onClick={() => void selectDraft(item.id, "doe").catch(error => alert(String(error)))}>
+                      <i className="ds-icon fa-solid fa-flask" aria-hidden="true" />
+                      <span>{item.name}.spdoe</span>
+                    </button>
+                    {!readOnly && <button className="sp-content-action" title={t("common.delete")}
+                      aria-label={t("common.delete") + " " + item.name}
+                      onClick={async () => {
+                        try {
+                          if (!await confirm(t("doe.remove", { name: item.name }), { kind: "warning" })) return;
+                          doe.write(items => items.filter(d => d.id !== item.id));
+                          setActiveDoeId(id => id === item.id ? null : id);
+                        } catch (error) { alert(String(error)); }
+                      }}><i className="fa-solid fa-trash" aria-hidden="true" /></button>}
+                  </div>
+                ))}
+                {!tableDirectory && dataLinkSources.map(renderDataLinkSource)}
+                {draftSetting?.status === "error" && !dataLinkDrafts.length && (
+                  <div role="alert">
+                    {t("menu.dataLink")} · {t("workspace.documentLoadFailed")}{" "}
+                    <button type="button" onClick={() => {
+                      void useProjectCatalogStore.getState().ensureSetting(DATA_LINK_DRAFTS_SETTING).catch(() => undefined);
+                    }}>{t("workspace.retryDocumentLoad")}</button>
+                  </div>
+                )}
+                {doe.items.length === 0 && dataLinkDrafts.length === 0 && (nativeDirectory?.length??0)===0 && datasets.length === 0 && graphBuilders.length === 0 && graphBuildersNew.length === 0 && reportItems.length === 0 && analysisItems.length === 0 && tabulates.length === 0 && folders.length === 0 ? (
                   <div className="empty-hint">{t("common.noContent")}</div>
                 ) : (
                   renderFolderLevel(null, 0)
@@ -3178,6 +3477,36 @@ export function Workspace() {
                 return handleRunWorkflow(workflow, bindings);
               }}
             />
+          ) : activeDoe ? (
+            <DoeEditor key={activeDoe.id} document={activeDoe} readOnly={readOnly}
+              rename={requested => {
+                try {
+                  const name = allocateProjectLogicalName(requested.trim().replace(/\.spdoe$/i, ""),
+                    doe.items.map(item => item.name), activeDoe.name);
+                  doe.write(items => items.map(item => item.id === activeDoe.id ? { ...item, name } : item));
+                } catch (error) {
+                  if (error instanceof ProjectNameValidationError) throw Error(invalidProjectNameMessage(error.code));
+                  throw error;
+                }
+              }}
+              change={options => doe.write(items => items.map(item =>
+                item.id === activeDoe.id ? { ...item, options } : item))}
+              create={async ({ columnNames, columnTypes, rows }, method) => {
+                const token = selectionRequestRef.current;
+                const name = allocateProjectLogicalName(activeDoe.name, datasets.map(d => d.name));
+                const dataset = await dataService.createTableFromRows({ name, columnNames, columnTypes, rows });
+                if (useProjectStore.getState().persistence !== persistence) return;
+                markDirty();
+                recordAction(t("doe.title") + " · " + method);
+                try {
+                  await refreshDatasets();
+                  if (token === selectionRequestRef.current && useProjectStore.getState().persistence === persistence) {
+                    await activateWorkspaceDocument("dataset", dataset.id);
+                  }
+                } catch (error) { alert(String(error)); }
+              }} />
+          ) : activeDataLinkDraft ? (
+            renderPostgresDataLink(activeDataLinkDraft)
           ) : activeGraphBuilderNewId ? (
             (() => {
               const session = graphBuilderNewSessions.find((candidate) => candidate.id === activeGraphBuilderNewId);
@@ -3367,17 +3696,6 @@ export function Workspace() {
                     invalidateData();
                     markDirty();
                   }}
-                  onRerun={async () => {
-                    await applicationRuntime.execute(
-                      {
-                        type: "tableTransform.run",
-                        input: { transformId: definition.id },
-                      },
-                      { kind: "ui" },
-                    );
-                    setTableKey((key) => key + 1);
-                    invalidateData();
-                  }}
                   onOpenOutput={(tableDocumentId) => activateWorkspaceDocument("dataset", tableDocumentId)}
                 />
               );
@@ -3482,34 +3800,7 @@ export function Workspace() {
       {showPrefs && <PreferencesDialog onClose={() => setShowPrefs(false)} />}
 
       {(showPostgresDataLink || (savedDataLink && persistenceSnapshot?.epoch === savedDataLink.epoch)) && (
-        <PostgresDataLinkDialog
-          key={savedDataLink ? `${savedDataLink.epoch}:${savedDataLink.tableId}:${savedDataLink.refresh}` : "new-datalink"}
-          persistLinks={Boolean(persistence)}
-          saved={savedDataLink?.epoch === persistenceSnapshot?.epoch ? savedDataLink ?? undefined : undefined}
-          readOnly={readOnly}
-          existingDatasetNames={datasets.map((dataset) => dataset.name)}
-          onClose={() => { setShowPostgresDataLink(false); setSavedDataLink(null); }}
-          onSaveLink={async (link) => {
-            if (!persistence || !savedDataLink || persistence.snapshot().epoch !== savedDataLink.epoch
-              || useProjectStore.getState().persistence !== persistence) throw new Error("Project changed");
-            await persistence.submit({ command: "update_project_data_link", payload: {
-              tableId: savedDataLink.tableId, expectedRevision: savedDataLink.revision, link,
-            } });
-            setTopologyRetry((value) => value + 1);
-          }}
-          onImported={async (targetName, connector) => {
-            markDirty();
-            await refreshDatasets();
-            setTopologyRetry((value) => value + 1);
-            const imported = useDataStore
-              .getState()
-              .datasets.find((dataset) => dataset.name.toLowerCase() === targetName.toLowerCase());
-            if (imported) setActiveDataset(imported.id);
-            recordAction(connector === "mysql"
-              ? t("history.importMysql", { name: targetName, defaultValue: "Import MySQL snapshot: {{name}}" })
-              : t("history.importPostgres", { name: targetName }));
-          }}
-        />
+        renderPostgresDataLink()
       )}
 
       {sqliteDataLinkPath && (
@@ -3978,6 +4269,17 @@ export function Workspace() {
           style={{ left: ctxMenu.x, top: ctxMenu.y }}
           onMouseDown={(e) => e.stopPropagation()}
         >
+          {ctxMenu.kind === "dataLinkDraft" && (
+            <div
+              className={`sp-ctx-item sp-ctx-danger${readOnly ? " sp-ctx-item-disabled" : ""}`}
+              onClick={readOnly ? undefined : () => {
+                setCtxMenu(null);
+                deleteDataLinkDraft(ctxMenu.id);
+              }}
+            >
+              {t("common.delete")}
+            </div>
+          )}
           {ctxMenu.kind === "table" && (() => {
             const id = ctxMenu.id;
             const ds = datasets.find((d) => d.id === id)??tableTopology?.tables.find(t=>t.id===id);
@@ -3991,6 +4293,17 @@ export function Workspace() {
                   setCtxMenu(null);
                 })}>{t("common.rename")}</div>
                 {persistence&&<><div className={`sp-ctx-item${readOnly?" sp-ctx-item-disabled":""}`} onClick={readOnly?undefined:()=>{setCtxMenu(null);void handleGroupCopy(id);}}>{t('directory.copyGroup')}</div><div className="sp-ctx-item" onClick={()=>{setCtxMenu(null);void handleGroupExport(id);}}>{t('directory.exportGroup')}</div></>}
+                {tableTopology?.dataLinks?.some((link) => link.tableId === id) && (
+                  <>
+                    <div className="sp-ctx-item" onClick={() => { setCtxMenu(null); void openSavedDataLink(id, false); }}>
+                      {t("postgresDataLink.openLink", { defaultValue: "Open DataLink" })}
+                    </div>
+                    <div className={`sp-ctx-item${dataLinkRefreshDisabled ? " sp-ctx-item-disabled" : ""}`}
+                      onClick={dataLinkRefreshDisabled ? undefined : () => { setCtxMenu(null); void openSavedDataLink(id, true); }}>
+                      {t("postgresDataLink.reimport", { defaultValue: "Reimport DataLink" })}
+                    </div>
+                  </>
+                )}
                 <div className="sp-ctx-sep" />
                 <div className={`sp-ctx-item sp-ctx-danger${readOnly ? " sp-ctx-item-disabled" : ""}`} onClick={readOnly ? undefined : (() => { handleDeleteDataset(id); setCtxMenu(null); })}>{t("common.delete")}</div>
               </>
@@ -4115,7 +4428,16 @@ export function Workspace() {
             );
           })()}
           {ctxMenu.kind === "empty" && (
-            <div className={`sp-ctx-item${readOnly ? " sp-ctx-item-disabled" : ""}`} onClick={readOnly ? undefined : (() => { handleCreateFolder(null); setCtxMenu(null); })}>{t("menu.newFolder", { defaultValue: "New Folder" })}</div>
+            <>
+              <div className={`sp-ctx-item${readOnly ? " sp-ctx-item-disabled" : ""}`} onClick={readOnly ? undefined : () => {
+                setCtxMenu(null);
+                void handleCreateTable();
+              }}>{t("menu.newTable")}</div>
+              <div className={`sp-ctx-item${readOnly ? " sp-ctx-item-disabled" : ""}`} onClick={readOnly ? undefined : () => {
+                setCtxMenu(null);
+                handleCreateFolder(null);
+              }}>{t("menu.newFolder", { defaultValue: "New Folder" })}</div>
+            </>
           )}
         </div>
       )}
@@ -4180,8 +4502,32 @@ export function Workspace() {
         </div>
       )}
 
+      {(refreshState.busy || (showDataLinkRefreshResults && hasDataLinkRefreshResults)) && (
+        <div className="datalink-refresh-controls">
+          {refreshState.busy ? (
+            <>
+              <progress aria-label={t("dataLinkRefresh.progress")} value={refreshState.progress} max={100} />
+              <Button type="button" onClick={refreshState.cancel}>{t("dataLinkRefresh.stop")}</Button>
+            </>
+          ) : (
+            <>
+              <strong>{t("dataLinkRefresh.results", { count: refreshState.outcomes.length })}</strong>
+              <Button type="button" onClick={() => setShowDataLinkRefreshResults(false)}>{t("help.close")}</Button>
+              {refreshState.error && <div role="alert">{refreshState.error}</div>}
+              {refreshState.outcomes.length > 0 && (
+                <ul>{refreshState.outcomes.map(item => (
+                  <li key={item.tableId}>
+                    {refreshState.names[item.tableId] ?? item.tableId}: {t(`dataLinkRefresh.status.${item.status}`)}
+                  </li>
+                ))}</ul>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {toastMessage && (
-        <div className="save-toast">{toastMessage}</div>
+        <div className="save-toast" role="status">{toastMessage}</div>
       )}
 
     </div>

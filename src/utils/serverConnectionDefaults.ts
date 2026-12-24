@@ -1,5 +1,14 @@
 import type { ConnectionDefinition } from "../types/dataLink";
 
+export function sameServerConnectionDefinition(left: ConnectionDefinition, right: ConnectionDefinition): boolean {
+  return left.connector === right.connector && left.host === right.host && left.port === right.port
+    && left.database === right.database && left.authenticationType === right.authenticationType
+    && left.tlsMode === right.tlsMode && left.tlsRootCertificatePem === right.tlsRootCertificatePem
+    && left.connectTimeoutSeconds === right.connectTimeoutSeconds
+    && left.odbcDsn?.name === right.odbcDsn?.name && left.odbcDsn?.scope === right.odbcDsn?.scope
+    && left.odbcDsn?.driver === right.odbcDsn?.driver;
+}
+
 export function createServerConnectionDefinition(
   connector: "postgresql" | "mysql",
   localTest: boolean,

@@ -7,6 +7,10 @@ use duckdb::params;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+#[cfg(test)]
+#[path = "data_link_refresh_tests.rs"]
+mod refresh_tests;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectCsvImport {
@@ -135,7 +139,7 @@ impl ProjectDatabase {
                 if current.generation != saved.imported_generation && !refresh.replace_modified {
                     return Err(AppError::InvalidParam("The table has local changes. Confirm replacement first.".into()));
                 }
-                Ok::<_, AppError>((key, revision, current))
+                Ok::<_, AppError>((revision, current, saved.source_draft_id))
             }).transpose()?;
             let staging_name = format!("DataLink staging {}", uuid::Uuid::new_v4());
             let (mut meta, written) = engine.import_server_snapshot_in_transaction(
@@ -149,28 +153,23 @@ impl ProjectDatabase {
             if cancelled() {
                 return Err(AppError::Cancelled("import_cancelled".into()));
             }
-            let (event_id, expected_revision) = if let Some((_, revision, current)) = refresh {
-                let previous = engine.get_archive_column_plans(&current.id)?;
-                meta = engine.replace_dataset_atomically_in_transaction(
-                    &current.id, &meta.id, &current.name, current.generation,
-                )?;
-                let mut columns = engine.get_archive_column_plans(&meta.id)?;
-                for column in &mut columns {
-                    if let Some(old) = previous.iter().find(|old| old.name == column.name && old.sql_type == column.sql_type) {
-                        column.column_id = old.column_id.clone();
-                    }
-                }
-                engine.replace_archive_column_ids(&meta.id, &columns)?;
-                (uuid::Uuid::new_v4().to_string(), Some(revision))
-            } else {
-                (catalog.publish_new_table(&meta, &request.folder)?.id, None)
-            };
+            let (event_id, expected_revision, previous_source) =
+                if let Some((revision, current, source_draft_id)) = refresh {
+                    meta = crate::services::data_link_refresh::replace_snapshot(engine, &current, &meta)?;
+                    (uuid::Uuid::new_v4().to_string(), Some(revision), source_draft_id)
+                } else {
+                    (catalog.publish_new_table(&meta, &request.folder)?.id, None, None)
+                };
             let mut setting_ids = vec![];
             if let Some(link) = &request.link {
                 let key = format!("datalink:{}", meta.id);
                 let mut link = link.clone();
                 link.imported_generation = meta.generation;
-                catalog.apply_patch(&crate::models::project_persistence::ProjectRecordPatch {
+                link.source_draft_id = previous_source.or(link.source_draft_id);
+                if request.refresh.is_some() {
+                    link.last_successful_refresh_at = Some(crate::services::data_link_refresh::success_time(engine)?);
+                }
+                catalog.apply_import_patch(&crate::models::project_persistence::ProjectRecordPatch {
                     settings: vec![crate::models::project_persistence::ProjectSettingWrite {
                         key: key.clone(), expected_revision,
                         value: serde_json::to_value(link).map_err(|error| AppError::InvalidParam(error.to_string()))?,
@@ -589,12 +588,10 @@ mod tests {
                 authentication_type: AuthenticationType::UsernamePassword,
                 tls_mode: TlsMode::Disabled,
                 tls_root_certificate_pem: None,
-                connect_timeout_seconds: 1,
-            },
+                connect_timeout_seconds: 1, odbc_dsn: None },
             ConnectionCredentials {
                 username: "fixture".into(),
-                password: "unused-fixture".into(),
-            },
+                password: "unused-fixture".into(), ..Default::default() },
         )
         .unwrap();
         let dir = tempfile::tempdir().unwrap();

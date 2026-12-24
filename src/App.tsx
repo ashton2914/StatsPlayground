@@ -11,6 +11,7 @@ import {createProjectStartup} from "@/projectPersistence/startup";
 import {nativeProjectLifecycle} from "@/projectPersistence/nativeLifecycle";
 import {projectService} from "@/services/projectService";
 import {useTranslation} from "react-i18next";
+import { useConnectionProfileStore } from "@/stores/useConnectionProfileStore";
 
 const startup=createProjectStartup({
   hasProject:()=>!!useProjectStore.getState().project,
@@ -37,6 +38,7 @@ function App() {
   const automaticCheckStarted = useRef(false);
 
   useEffect(() => {
+    void useConnectionProfileStore.getState().load();
     if (!project) void start();
   }, []);
 

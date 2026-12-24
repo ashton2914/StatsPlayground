@@ -37,6 +37,7 @@ export interface TableTransformStore {
   ) => Promise<TableTransformExecutionResult>;
   rerun: (
     transformId: string,
+    preserveOutputEdits?: boolean,
   ) => Promise<TableTransformExecutionResult>;
   remove: (transformId: string) => void;
   reset: () => void;
@@ -166,7 +167,7 @@ function stateCreator(
         );
         return applyResult(result, token, transformId);
       },
-      rerun: async (transformId) => {
+      rerun: async (transformId, preserveOutputEdits) => {
         const definition = findDefinition(get(), transformId);
         const binding = findBinding(get(), transformId);
         const token = beginRequest(transformId);
@@ -174,6 +175,7 @@ function stateCreator(
           clone(definition),
           clone(binding),
           clone(dependencies.getLineage()),
+          preserveOutputEdits,
         );
         return applyResult(result, token, transformId);
       },

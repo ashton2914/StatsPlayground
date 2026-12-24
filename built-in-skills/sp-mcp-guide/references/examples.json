@@ -1,5 +1,53 @@
 [
   {
+    "tool": "statsplayground_data_link_get",
+    "arguments": {
+      "tableId": "dataset-1"
+    }
+  },
+  {
+    "tool": "statsplayground_data_link_update",
+    "arguments": {
+      "tableId": "dataset-1",
+      "expectedLinkRevision": 2,
+      "link": {
+        "version": 1,
+        "name": "Selected measurements",
+        "definition": {
+          "connector": "postgresql",
+          "host": "localhost",
+          "port": 5432,
+          "database": "sample",
+          "authenticationType": "usernamePassword",
+          "tlsMode": "required",
+          "connectTimeoutSeconds": 10
+        },
+        "username": "reader",
+        "object": {
+          "catalog": null,
+          "schema": "public",
+          "name": "measurements",
+          "objectType": "table",
+          "selection": {
+            "columns": [],
+            "filters": [],
+            "customQuery": {
+              "version": 1,
+              "sql": "SELECT * FROM measurements WHERE id = $1",
+              "parameters": [
+                { "type": "int8", "value": "42" }
+              ]
+            }
+          }
+        },
+        "importedGeneration": 3
+      },
+      "control": {
+        "expectedProjectRevision": 8
+      }
+    }
+  },
+  {
     "tool": "statsplayground_project_inspect",
     "arguments": {
       "includeCapabilities": true

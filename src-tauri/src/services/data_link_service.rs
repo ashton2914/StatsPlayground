@@ -8,6 +8,21 @@ use crate::models::data_link::{
 pub struct DataLinkService;
 
 impl DataLinkService {
+    pub fn validate_postgres_query(
+        query: crate::models::data_link::PostgresQueryDefinition,
+    ) -> Result<crate::models::data_link::PostgresQueryDefinition, DataLinkError> {
+        crate::connectors::postgres_query::validate_query(&query)
+    }
+
+    pub fn describe_postgres_query(
+        definition: ConnectionDefinition,
+        credentials: ConnectionCredentials,
+        object: SourceObjectRef,
+        limit: usize,
+    ) -> Result<crate::models::data_link::PostgresQueryDescription, DataLinkError> {
+        PostgresConnector::new(definition, credentials)?.describe_query(&object, limit)
+    }
+
     pub fn test_server_connection(
         definition: ConnectionDefinition,
         credentials: ConnectionCredentials,

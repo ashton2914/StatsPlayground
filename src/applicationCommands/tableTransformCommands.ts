@@ -32,6 +32,7 @@ export interface TableTransformCommandDependencies {
   ) => Promise<TableTransformExecutionResult>;
   rerun: (
     transformId: string,
+    preserveOutputEdits?: boolean,
   ) => Promise<TableTransformExecutionResult>;
   listDefinitions: () => TableTransformDefinition[];
   listBindings: () => TableTransformBindingState[];
@@ -109,7 +110,7 @@ export function createTableTransformCommandHandlers(
     preflightCreateAndRun: (draft) => useTableTransformStore.getState().preflightCreateAndRun(draft),
     preflightRun: (transformId) => useTableTransformStore.getState().preflightRun(transformId),
     createAndRun: (draft) => useTableTransformStore.getState().createAndRun(draft),
-    rerun: (transformId) => useTableTransformStore.getState().rerun(transformId),
+    rerun: (transformId, preserveOutputEdits) => useTableTransformStore.getState().rerun(transformId, preserveOutputEdits),
     listDefinitions: () => useTableTransformStore.getState().definitions,
     listBindings: () => useTableTransformStore.getState().bindings,
     refreshDatasets: () => useDataStore.getState().refreshDatasets(),
@@ -223,7 +224,7 @@ export function createTableTransformCommandHandlers(
 
     let execution: TableTransformExecutionResult;
     try {
-      execution = await resolvedDependencies.rerun(input.transformId);
+      execution = await resolvedDependencies.rerun(input.transformId, input.preserveOutputEdits);
     } catch (error) {
       throw mapTauriAppError(error);
     }

@@ -503,7 +503,7 @@ impl<'a> NativeProjectService<'a> {
         cancelled: C,
     ) -> Result<ProjectCommit<crate::models::data_link::ImportSummary>, AppError>
     where F: Fn(usize,usize), C: Fn()->bool {
-        self.import_server_with_link(context, definition, credentials, object, target_name, None, None, on_progress, cancelled)
+        self.import_server_with_link(context, definition, credentials, object, target_name, None, None, None, on_progress, cancelled)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -515,21 +515,28 @@ impl<'a> NativeProjectService<'a> {
         object: crate::models::data_link::SourceObjectRef,
         target_name: &str,
         link_name: Option<String>,
+        source_draft_id: Option<String>,
         refresh: Option<crate::models::data_link::DataLinkRefresh>,
         on_progress: F,
         cancelled: C,
     ) -> Result<ProjectCommit<crate::models::data_link::ImportSummary>, AppError>
     where F: Fn(usize,usize), C: Fn()->bool {
         use crate::models::data_link::{ConnectorKind, SavedDataLink};
-        if (link_name.is_some() || refresh.is_some()) && definition.connector != ConnectorKind::PostgreSql {
-            return Err(AppError::InvalidParam("Saved DataLinks require PostgreSQL".into()));
+        if (link_name.is_some() || refresh.is_some()) && !matches!(definition.connector, ConnectorKind::PostgreSql | ConnectorKind::Odbc) {
+            return Err(AppError::InvalidParam("Saved DataLinks require PostgreSQL or Windows ODBC".into()));
         }
         if refresh.is_some() && link_name.is_none() {
+            return Err(AppError::InvalidParam("A saved DataLink name is required".into()));
+        }
+        if source_draft_id.is_some() && link_name.is_none() {
             return Err(AppError::InvalidParam("A saved DataLink name is required".into()));
         }
         let link = link_name.map(|name| SavedDataLink {
             version: 1, name: name.trim().into(), definition: definition.clone(),
             username: credentials.username.clone(), object: object.clone(), imported_generation: 0,
+            source_draft_id,
+            connection_profile_id: credentials.profile_id.clone(),
+            last_successful_refresh_at: None,
         });
         use sha2::{Digest,Sha256};
         use crate::models::data_link::{ImportSummary,ImportTableSummary};
@@ -545,8 +552,7 @@ impl<'a> NativeProjectService<'a> {
         };
         let database=self.database(context.expected_epoch)?;
         if let Some(commit)=database.preflight_commit::<ImportSummary,_>(context,&("import_server",&request))? {return Ok(commit);}
-        let connector=crate::connectors::ServerConnector::new(definition,credentials)
-            .map_err(|error|AppError::Database(error.message))?;
+        let connector=crate::connectors::ServerConnector::new(definition,credentials)?;
         database.import_project_server_snapshot_with_result(context,&request,&connector,on_progress,cancelled,|(meta,rows_written)|ImportSummary {
             status:"completed".into(),imported:vec![ImportTableSummary {source_name,target_name:meta.name,action:"create".into(),rows_written}],
             skipped:vec![],failed_table:None,error:None,total_rows_written:rows_written,
@@ -2202,14 +2208,14 @@ mod tests {
         let service=NativeProjectService::new(&state);
         let opened=service.open_enabled(&path,false).unwrap();
         let mut context=ProjectWriteContext {operation_id:"cancelled-server".into(),expected_project_id:opened.header.project_id,expected_epoch:opened.epoch,expected_revision:0,request_digest:String::new(),document_revisions:vec![],dataset_generations:vec![]};
-        let definition=ConnectionDefinition {connector:ConnectorKind::PostgreSql,host:"127.0.0.1".into(),port:5432,database:"fixture".into(),authentication_type:AuthenticationType::UsernamePassword,tls_mode:TlsMode::Disabled,tls_root_certificate_pem:None,connect_timeout_seconds:1};
-        let credentials=ConnectionCredentials {username:"fixture".into(),password:"unused-fixture".into()};
+        let definition=ConnectionDefinition {connector:ConnectorKind::PostgreSql,host:"127.0.0.1".into(),port:5432,database:"fixture".into(),authentication_type:AuthenticationType::UsernamePassword,tls_mode:TlsMode::Disabled,tls_root_certificate_pem:None,connect_timeout_seconds:1, odbc_dsn: None };
+        let credentials=ConnectionCredentials {username:"fixture".into(),password:"unused-fixture".into(), ..Default::default() };
         let object=SourceObjectRef {selection: None, catalog:None,schema:None,name:"missing".into(),object_type:SourceObjectType::Table};
         let error=service.import_server(&context,definition.clone(),credentials.clone(),object.clone(),"Imported",|_,_|{},||true).unwrap_err();
         assert!(matches!(error,AppError::Cancelled(_)),"{error}");
         assert_eq!(service.database(opened.epoch).unwrap().committed_revision().unwrap(),0);
         context.expected_revision=99;
-        let error=service.import_server(&context,definition,ConnectionCredentials {username:credentials.username,password:String::new()},object,"Imported",|_,_|{},||false).unwrap_err();
+        let error=service.import_server(&context,definition,ConnectionCredentials {username:credentials.username,password:String::new(), ..Default::default() },object,"Imported",|_,_|{},||false).unwrap_err();
         assert!(error.to_string().contains("revision_stale"),"preflight must precede connector validation: {error}");
     }
 
@@ -2221,7 +2227,7 @@ mod tests {
         let state=AppState::new().unwrap();let service=NativeProjectService::new(&state);
         let opened=service.open_enabled(&path,false).unwrap();
         let context=ProjectWriteContext {operation_id:"server-replay".into(),expected_project_id:opened.header.project_id,expected_epoch:opened.epoch,expected_revision:0,request_digest:String::new(),document_revisions:vec![],dataset_generations:vec![]};
-        let definition=ConnectionDefinition {connector:ConnectorKind::PostgreSql,host:"127.0.0.1".into(),port:5432,database:"fixture".into(),authentication_type:AuthenticationType::UsernamePassword,tls_mode:TlsMode::Disabled,tls_root_certificate_pem:None,connect_timeout_seconds:1};
+        let definition=ConnectionDefinition {connector:ConnectorKind::PostgreSql,host:"127.0.0.1".into(),port:5432,database:"fixture".into(),authentication_type:AuthenticationType::UsernamePassword,tls_mode:TlsMode::Disabled,tls_root_certificate_pem:None,connect_timeout_seconds:1, odbc_dsn: None };
         let object=SourceObjectRef {selection: None, catalog:None,schema:Some("public".into()),name:"values".into(),object_type:SourceObjectType::Table};
         let request=crate::services::project_output::ProjectServerImport {
             link: None, refresh: None,
@@ -2237,7 +2243,7 @@ mod tests {
             Ok(crate::services::project_transaction::CommitEffects {dataset_ids:vec![meta.id.clone()],document_ids:vec![],setting_ids:vec![],value:ImportSummary {status:"completed".into(),imported:vec![ImportTableSummary {source_name:"public.values".into(),target_name:"Imported".into(),action:"create".into(),rows_written:1}],skipped:vec![],failed_table:None,error:None,total_rows_written:1}})
         });
         assert!(lost.is_err());assert_eq!(db.committed_revision().unwrap(),1);
-        let credentials=ConnectionCredentials {username:"fixture".into(),password:String::new()};
+        let credentials=ConnectionCredentials {username:"fixture".into(),password:String::new(), ..Default::default() };
         let replay=service.import_server(&context,definition.clone(),credentials.clone(),object.clone(),"Imported",|_,_|panic!("replay read source"),||panic!("replay accessed connector")).unwrap();
         assert_eq!(replay.committed_revision,1);assert_eq!(replay.value.total_rows_written,1);assert_eq!(replay.value.imported[0].source_name,"public.values");
         let mut changed=definition;changed.host="different-source".into();
@@ -3295,6 +3301,83 @@ mod live_server_fixture_tests {
     use crate::services::project_database::ProjectDatabase;
 
     #[test]
+    #[ignore = "requires the local DataLink PostgreSQL review database"]
+    fn project_v5_reopens_joined_postgres_datalink() {
+        let definition = ConnectionDefinition {
+            connector: ConnectorKind::PostgreSql,
+            host: "127.0.0.1".into(),
+            port: std::env::var("STATSPG_REVIEW_PORT")
+                .map(|port| port.parse().expect("valid fixture port"))
+                .unwrap_or(55432),
+            database: "statspg_review".into(),
+            authentication_type: AuthenticationType::UsernamePassword,
+            tls_mode: TlsMode::Disabled,
+            tls_root_certificate_pem: None,
+            connect_timeout_seconds: 5, odbc_dsn: None };
+        let credentials = ConnectionCredentials {
+            username: "stats_reader".into(),
+            password: std::env::var("STATSPG_REVIEW_PASSWORD").expect("fixture password"), ..Default::default() };
+        let object: SourceObjectRef = serde_json::from_value(serde_json::json!({
+            "schema": "public", "name": "cell_a_raw", "objectType": "table",
+            "selection": {
+                "columns": ["Rec#", "Channel"],
+                "filters": [{"column": "Rec#", "operator": "atMost", "value": "2"}],
+                "joinPlan": {"version": 1, "joins": [{
+                    "source": {"schema": "public", "name": "cell_metadata", "objectType": "table"},
+                    "kind": "left",
+                    "keys": [{"base": "Rec#", "joined": "Rec#"}, {"base": "Channel", "joined": "Channel"}],
+                    "columns": [{"column": "Batch", "output": "batch"}]
+                }]}
+            }
+        })).expect("valid joined source");
+        let connector = crate::connectors::PostgresConnector::new(definition.clone(), credentials.clone())
+            .expect("valid connector");
+        let preview = connector.preview(&object, 100).expect("joined preview");
+        assert_eq!(preview.rows.len(), 8);
+        assert_eq!(preview.rows.iter().filter(|row| row[2].is_null()).count(), 6);
+        assert!(preview.rows.contains(&vec![1.into(), "Channel 1".into(), "A".into()]));
+        assert!(preview.rows.contains(&vec![2.into(), "Channel 2".into(), "B".into()]));
+        let mut inner = object.clone();
+        let join = &mut inner.selection.as_mut().unwrap().join_plan.as_mut().unwrap().joins[0];
+        join.kind = PostgresJoinKind::Inner;
+        join.filters.push(PostgresFilter {
+            column: "Batch".into(), operator: PostgresFilterOperator::Equals, value: "B".into(),
+        });
+        let inner_preview = connector.preview(&inner, 100).expect("filtered inner join");
+        assert_eq!(inner_preview.rows, vec![vec![
+            serde_json::json!(2), serde_json::json!("Channel 2"), serde_json::json!("B"),
+        ]]);
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("joined.spprj");
+        ProjectDatabase::create(&path, false).unwrap().shutdown().unwrap();
+        let state = crate::state::AppState::new().unwrap();
+        let native = NativeProjectService::new(&state);
+        let opened = native.open(&path, false).unwrap();
+        let context = ProjectWriteContext {
+            operation_id: "import-joined-review".into(),
+            expected_project_id: opened.header.project_id,
+            expected_epoch: opened.epoch,
+            expected_revision: 0,
+            request_digest: String::new(),
+            document_revisions: vec![],
+            dataset_generations: vec![],
+        };
+        let result = native.import_server_with_link(
+            &context, definition, credentials, object.clone(), "Joined cells",
+            Some("Joined DataLink".into()), None, None, |_, _| {}, || false,
+        ).expect("import joined result");
+        assert_eq!(result.value.total_rows_written, preview.rows.len());
+        let key = format!("datalink:{}", result.changed_dataset_generations[0].id);
+        native.close(opened.epoch).unwrap();
+        let reopened = native.open(&path, false).unwrap();
+        let saved = native.get_setting(reopened.epoch, &key).unwrap().unwrap();
+        let link: SavedDataLink = serde_json::from_value(saved.value).unwrap();
+        assert_eq!(link.object, object);
+        native.close(reopened.epoch).unwrap();
+    }
+
+    #[test]
     #[ignore = "requires the local Issue 263 PostgreSQL review database"]
     fn project_v5_imports_only_previewed_postgres_selection() {
         let definition = ConnectionDefinition {
@@ -3307,12 +3390,10 @@ mod live_server_fixture_tests {
             authentication_type: AuthenticationType::UsernamePassword,
             tls_mode: TlsMode::Disabled,
             tls_root_certificate_pem: None,
-            connect_timeout_seconds: 5,
-        };
+            connect_timeout_seconds: 5, odbc_dsn: None };
         let credentials = ConnectionCredentials {
             username: "stats_reader".into(),
-            password: std::env::var("STATSPG_REVIEW_PASSWORD").unwrap(),
-        };
+            password: std::env::var("STATSPG_REVIEW_PASSWORD").unwrap(), ..Default::default() };
         let columns = vec!["Rec#".into(), "Current (A)".into(), "Voltage (V)".into()];
         let object = SourceObjectRef {
             catalog: Some(definition.database.clone()),
@@ -3320,6 +3401,8 @@ mod live_server_fixture_tests {
             name: "cell_a_raw".into(),
             object_type: SourceObjectType::Table,
             selection: Some(PostgresSelection {
+                custom_query: None,
+                join_plan: None,
                 columns,
                 filters: vec![
                     PostgresFilter { column: "Rec#".into(), operator: PostgresFilterOperator::AtLeast, value: "1000".into() },
@@ -3351,7 +3434,7 @@ mod live_server_fixture_tests {
         };
         let import = |context: &ProjectWriteContext, name: &str, link: &str, refresh| {
             native.import_server_with_link(context, definition.clone(), credentials.clone(), object.clone(),
-                name, Some(link.into()), refresh, |_, _| {}, || false)
+                name, Some(link.into()), Some("review-source".into()), refresh, |_, _| {}, || false)
         };
         let result = import(&context, "Filtered data", "Cell A DataLink", None).unwrap();
         assert_eq!(result.value.total_rows_written, 4000);
@@ -3364,7 +3447,9 @@ mod live_server_fixture_tests {
         assert!(!saved.value.to_string().contains(&credentials.password));
         let mut link: SavedDataLink = serde_json::from_value(saved.value).unwrap();
         assert_eq!(link.object, object);
-        assert_eq!(native.topology(reopened.epoch).unwrap().data_links[0].name, "Cell A DataLink");
+        let topology = native.topology(reopened.epoch).unwrap();
+        assert_eq!(topology.data_links[0].name, "Cell A DataLink");
+        assert_eq!(topology.data_links[0].source_draft_id.as_deref(), Some("review-source"));
         let context = |operation_id: &str| ProjectWriteContext {
             operation_id: operation_id.into(),
             expected_epoch: reopened.epoch,
@@ -3427,13 +3512,13 @@ mod live_server_fixture_tests {
         for (connector,port,schema) in [(ConnectorKind::PostgreSql,55432,"public"),(ConnectorKind::MySql,53306,"statsplayground_test")] {
             let dir=tempfile::tempdir().unwrap();let path=dir.path().join("native.spprj");ProjectDatabase::create(&path,false).unwrap().shutdown().unwrap();
             let state=crate::state::AppState::new().unwrap();let native=NativeProjectService::new(&state);let opened=native.open(&path,false).unwrap();let db=native.database(opened.epoch).unwrap();
-            let definition=ConnectionDefinition{connector,host:"127.0.0.1".into(),port,database:"statsplayground_test".into(),authentication_type:AuthenticationType::UsernamePassword,tls_mode:TlsMode::Disabled,tls_root_certificate_pem:None,connect_timeout_seconds:5};
-            let credentials=ConnectionCredentials{username:"stats_reader".into(),password:"issue282-test-only-reader".into()};
+            let definition=ConnectionDefinition{connector,host:"127.0.0.1".into(),port,database:"statsplayground_test".into(),authentication_type:AuthenticationType::UsernamePassword,tls_mode:TlsMode::Disabled,tls_root_certificate_pem:None,connect_timeout_seconds:5,odbc_dsn:None};
+            let credentials=ConnectionCredentials{username:"stats_reader".into(),password:"issue282-test-only-reader".into(),..Default::default()};
             let object=|name:&str|SourceObjectRef{selection: None, catalog:Some("statsplayground_test".into()),schema:Some(schema.into()),name:name.into(),object_type:SourceObjectType::Table};
             let context=ProjectWriteContext{operation_id:"small".into(),expected_project_id:opened.header.project_id,expected_epoch:opened.epoch,expected_revision:0,request_digest:String::new(),document_revisions:vec![],dataset_generations:vec![]};
             crate::services::project_transaction::inject_commit_failure_for_test(2);
             assert!(native.import_server(&context,definition.clone(),credentials.clone(),object("native_small"),"Small",|_,_|{},||false).unwrap_err().to_string().contains("injected_lost_ack"));
-            let receipt=native.import_server(&context,definition.clone(),ConnectionCredentials{username:credentials.username.clone(),password:String::new()},object("native_small"),"Small",|_,_|{},||false).unwrap();
+            let receipt=native.import_server(&context,definition.clone(),ConnectionCredentials{username:credentials.username.clone(),password:String::new(),..Default::default()},object("native_small"),"Small",|_,_|{},||false).unwrap();
             assert_eq!(receipt.value.total_rows_written,3);let small_id=receipt.changed_dataset_generations[0].id.clone();
             let verify=|epoch|native.database(epoch).unwrap().with_reader(epoch,|engine|{
                 let table=DuckDbEngine::quote_identifier(&DuckDbEngine::internal_table_name(&small_id));

@@ -37,15 +37,20 @@ const requiredLocaleKeys = [
   "menu.dataLink",
   "dataLink.connector",
   ...[
+    "title", "showGenerated", "generated", "parameters", "previewWrapper", "previewLimit",
+    "useCustom", "sql", "editNote", "parameterType", "parameterValue", "removeParameter",
+    "addParameter", "validate", "valid", "validationFailed",
+  ].map((key) => `postgresSql.${key}`),
+  ...[
     "selectAll", "selectObject", "queue", "targetFor", "nameConflict", "pending",
     "importing", "completed", "failed", "progress", "selected", "stopping", "stop",
     "close", "importSelected",
   ].map((key) => `serverBatch.${key}`),
   ...[
-    "sessionOnly", "connection", "connected", "notTested", "host", "port", "database",
+    "sessionOnly", "draftTitle", "draftCredentialsNote", "connection", "connected", "notConnected", "host", "port", "database",
     "username", "password", "timeout", "tlsMode", "tlsDisabled", "tlsRequired",
-    "tlsVerifyCa", "tlsVerifyFull", "rootCertificate", "credentialsNote", "test", "testing",
-    "discover", "discovering", "connectPrompt", "discoverPrompt", "readOnly", "snapshotNote",
+    "tlsVerifyCa", "tlsVerifyFull", "rootCertificate", "credentialsNote", "connect", "connecting",
+    "connectPrompt", "noAccessibleObjects", "readOnly", "snapshotNote",
     "importing",
   ].map((key) => `postgresDataLink.${key}`),
   "history.importPostgres",
@@ -63,5 +68,15 @@ assert.match(dialogSource, /createServerConnectionDefinition/, "dialog must use 
 assert.equal(fileMenu.includes("menu.importSqlite"), false, "SQLite import entry must be hidden");
 assert.match(dialogSource, /postgresql/, "dialog must offer PostgreSQL");
 assert.doesNotMatch(dialogSource, />MySQL</, "dialog must hide MySQL");
+
+const sharedQueryControls = dialogSource.slice(
+  dialogSource.indexOf("const joinPanel ="),
+  dialogSource.indexOf("const targetNameField ="),
+);
+assert.match(sharedQueryControls, /<PostgresJoinEditor/, "both DataLink layouts must share the JOIN editor");
+assert.match(sharedQueryControls, /<PostgresSqlEditor/, "both DataLink layouts must share the SQL editor");
+assert.match(sharedQueryControls, /hasOutputs\(selection\)/, "preview must require query output");
+assert.match(sharedQueryControls, /selection\.customQuery \? !selection\.customQuery\.sql\.trim\(\) : incompleteJoin\(selection\)/,
+  "preview must validate custom SQL input and builder joins independently");
 
 console.log("workspace DataLink contract passed");

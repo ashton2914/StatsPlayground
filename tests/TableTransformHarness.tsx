@@ -82,7 +82,6 @@ const blockedBinding: TableTransformBindingState = {
 
 export function TableTransformHarness({ readOnly = false }: { readOnly?: boolean }) {
   const [rebind, setRebind] = useState("");
-  const [reruns, setReruns] = useState(0);
   const [opened, setOpened] = useState(0);
 
   return (
@@ -93,11 +92,9 @@ export function TableTransformHarness({ readOnly = false }: { readOnly?: boolean
         datasets={datasets}
         readOnly={readOnly}
         onRebind={async (role, tableDocumentId) => { setRebind(`${role}:${tableDocumentId}`); }}
-        onRerun={async () => { setReruns((value) => value + 1); }}
         onOpenOutput={() => setOpened((value) => value + 1)}
       />
       <output data-testid="rebind-call">{rebind}</output>
-      <output data-testid="rerun-call">{reruns}</output>
       <output data-testid="open-call">{opened}</output>
     </>
   );

@@ -1,12 +1,32 @@
 # Complete sp-mcp tool reference
 
-All 28 advertised tools are listed here. Actual compatibility identifiers remain `statsplayground_*`. Arguments below are schema examples with illustrative IDs and data: replace them with observed IDs and user data. They are not preconditions satisfied by the examples. The server tools/list schema is authoritative when versions differ.
+All 30 advertised tools are listed here. Actual compatibility identifiers remain `statsplayground_*`. Arguments below are schema examples with illustrative IDs and data: replace them with observed IDs and user data. They are not preconditions satisfied by the examples. The server tools/list schema is authoritative when versions differ.
 
 ## Shared contracts
 
-Every success envelope has `requestId`, `command`, `changed`, `projectRevision`, `data`, `warnings` (`code`, `message`). Do not mistake `changed=false` for failure. Domain execution status still needs checking. Every tool accepts optional top-level `control: {"expectedProjectRevision": 7, "idempotencyKey": "unique-logical-operation"}`. IDs and revisions in examples are illustrative. Unknown fields are generally rejected. Nullables are explicitly shown in complete replacement examples; optional fields may be omitted. Schema acceptance does not imply valid source bindings or statistical applicability.
+Every success envelope has `requestId`, `command`, `changed`, `projectRevision`, `data`, `warnings` (`code`, `message`). Do not mistake `changed=false` for failure. Domain execution status still needs checking. Every tool accepts top-level `control: {"expectedProjectRevision": 7, "idempotencyKey": "unique-logical-operation"}`; it is optional except that saved DataLink updates require `expectedProjectRevision`. IDs and revisions in examples are illustrative. Unknown fields are generally rejected. Nullables are explicitly shown in complete replacement examples; optional fields may be omitted. Schema acceptance does not imply valid source bindings or statistical applicability.
 
 The JSON fixtures in examples.json cover every catalog tool and can be deserialized by the server input validator. Use each tool section for runtime prerequisites.
+
+## statsplayground_data_link_get
+
+Read a persisted PostgreSQL DataLink definition without executing it. Read-only.
+
+**Arguments:** `{"tableId":"dataset-1"}`. Requires an open native project and a table with a saved DataLink.
+
+**Output:** `data.tableId`, `data.linkRevision`, and `data.link` (the complete persisted `SavedDataLink`); the envelope's `projectRevision` is the project guard for a later edit. Missing or cleared links return `not_found`.
+
+## statsplayground_data_link_update
+
+Replace a saved PostgreSQL DataLink definition through the same native persistence and validation path as the desktop editor. This never connects, previews, imports, executes SQL, or refreshes table rows.
+
+**Arguments:** `tableId`, `expectedLinkRevision`, the complete `link` returned by `data_link_get`, and `control.expectedProjectRevision`. Optional `control.idempotencyKey` follows the shared contract. Preserve `importedGeneration` when editing the definition. Do not supply passwords or confirmation flags.
+
+`link.object.selection.customQuery`, when present, is `{version:1,sql,parameters}`. Each ordered parameter is `{type,value}` where `type` is `text`, `int8`, `float8`, or `bool`, and `value` is a string or JSON null. Keep integer values as strings to preserve 64-bit precision. See the [complete update example](examples.json).
+
+**Output:** `data.tableId`, the newly committed `data.linkRevision`, and `data.link`; `projectRevision` reflects the acknowledged native commit.
+
+**Errors and limits:** Requires existing project-write authorization and a writable native project. Stale link/project revisions return `revision_conflict`; re-read before explicitly retrying. Native query validation failures return `invalid_input` without changing the saved definition. Editing is not permission to execute the query.
 
 ## statsplayground_project_inspect
 
