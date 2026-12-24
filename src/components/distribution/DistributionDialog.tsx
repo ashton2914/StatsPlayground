@@ -5,6 +5,7 @@ import type { DistributionItem } from "@/types/distribution";
 import { Button, Checkbox, Field, NumberField, TextField } from "@/components/ui";
 
 import {
+  canAssignDistributionRole,
   createDistributionItem,
   DISTRIBUTION_FIT_CAPABILITY_REGISTRY,
   type DistributionFieldInfo,
@@ -267,8 +268,8 @@ export function DistributionDialog({
                         <Button size="small" disabled={column.field.type !== "continuous"} onClick={() => assign("response", column.field.name)}>Y</Button>
                         <Button size="small" disabled={column.field.type !== "continuous"} onClick={() => assign("weight", column.field.name)}>{t("distribution.roles.weight")}</Button>
                         <Button size="small" disabled={!column.integerCompatible} onClick={() => assign("frequency", column.field.name)}>{t("distribution.frequencyShort")}</Button>
-                        <Button size="small" disabled={column.field.type !== "nominal" && column.field.type !== "ordinal"} onClick={() => assign("by", column.field.name)}>By</Button>
-                        <Button size="small" disabled={column.field.type !== "nominal" && column.field.type !== "ordinal"} onClick={() => assign("nestedSubgroup", column.field.name)}>{t("distribution.nestedSubgroupShort")}</Button>
+                        <Button size="small" disabled={canAssignDistributionRole("by", column, []) !== true} onClick={() => assign("by", column.field.name)}>By</Button>
+                        <Button size="small" disabled={canAssignDistributionRole("nestedSubgroup", column, []) !== true} onClick={() => assign("nestedSubgroup", column.field.name)}>{t("distribution.nestedSubgroupShort")}</Button>
                       </div>
                     </div>
                   ))}
@@ -379,7 +380,7 @@ function validationErrorText(
     case "fitSelectionRequired":
       return t("distribution.errors.fitSelectionRequired", { defaultValue: "Select at least one continuous fit" });
     case "invalidBy":
-      return t("distribution.invalidBy", { defaultValue: "By must be nominal or ordinal." });
+      return t("distribution.invalidBy", { defaultValue: "By must be categorical or numeric." });
     case "invalidFrequency":
       return t("distribution.invalidFrequency", { defaultValue: "Frequency must be numeric and integer-compatible." });
     case "invalidResponse":

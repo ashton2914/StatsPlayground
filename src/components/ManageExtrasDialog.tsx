@@ -206,11 +206,14 @@ export function ManageExtrasDialog({
     setStaged(seeded);
   };
 
-  const getCellValue = (ci: number, f: FlatField): string => {
+  const getCellValue = (ci: number, f: FlatField): string | number => {
     const colE = staged.get(ci);
     if (!colE) return "";
     const kindObj = colE[f.kind] as Record<string, unknown> | undefined;
     const v = kindObj?.[f.fieldKey];
+    // Numeric props let React preserve equivalent in-progress text such as
+    // "10." and "-0"; string props overwrite it after every keystroke.
+    if (f.type === "number" && typeof v === "number") return v;
     return v == null ? "" : String(v);
   };
 
@@ -289,7 +292,7 @@ export function ManageExtrasDialog({
             const numeric = raw === "" ? null : Number(raw);
             payload.push(Number.isFinite(numeric) ? numeric : null);
           } else {
-            payload.push(raw);
+            payload.push(String(raw));
           }
         }
         return payload;
@@ -586,9 +589,9 @@ function Step1({
    *   row. If no anchor yet, fall back to plain toggle.
    */
   const handleColClick = (i: number, e: React.MouseEvent) => {
-    // We drive everything from the row click; suppress the synthetic checkbox
-    // event so it doesn't double-toggle.
-    e.preventDefault();
+    // Cancel label forwarding, but not checkbox activation: cancelling an
+    // input click rolls its checked appearance back after React updates state.
+    if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
     const next = new Set(checkedCols);
     if (e.shiftKey && lastClickedRef.current !== null) {
       const anchor = lastClickedRef.current;
@@ -672,7 +675,7 @@ interface Step2Props {
   cols: string[];
   selectedColIndices: number[];
   flatFields: FlatField[];
-  getCellValue: (ci: number, f: FlatField) => string;
+  getCellValue: (ci: number, f: FlatField) => string | number;
   setCellValue: (ci: number, f: FlatField, raw: string) => void;
   readOnly: boolean;
   datasets: ReadonlyArray<{ id: string; name: string }>;

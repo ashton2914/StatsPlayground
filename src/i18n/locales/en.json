@@ -317,7 +317,7 @@
     "invalidSpecs": "Set at least one finite limit. LSL must be below USL and the target must lie within the supplied limits.",
     "manageSpecs": "Manage column specifications",
     "assumptions": "Normal capability: within sigma uses MR(2); overall sigma uses sample standard deviation. Assess process stability and normality separately.",
-    "subgroupHint": "Rows follow source row order. Nested subgroups pool MR(2) pairs within each label and By group, including noncontiguous rows; this is not pooled subgroup SD.",
+    "subgroupHint": "Categorical or numeric columns can supply group labels without changing column properties. Numeric labels match exact values; they are not binned. Rows follow source row order. Nested subgroups pool MR(2) pairs within each label and By group, including noncontiguous rows; this is not pooled subgroup SD.",
     "invalidInputs": "Select distinct valid roles and a confidence level strictly between 0 and 1.",
     "unavailable": "Capability unavailable. Check column specifications, retained observations and estimator requirements.",
     "readOnly": "This project is read-only."
@@ -1741,7 +1741,7 @@
       "roleConflict": "Column roles conflict",
       "weightTypeIncompatible": "Weight must be numeric",
       "freqNotIntegerCompatible": "Frequency must be integer-compatible",
-      "nestedSubgroupTypeIncompatible": "Nested subgroup must be categorical",
+      "nestedSubgroupTypeIncompatible": "Nested subgroup must be categorical or numeric",
       "duplicateCapability": "Duplicate capability",
       "duplicateCapabilityOverride": "Duplicate capability override"
     },
@@ -1762,7 +1762,7 @@
       "roleConflict": "Column roles conflict",
       "weightTypeIncompatible": "Weight must be numeric",
       "freqNotIntegerCompatible": "Frequency must be integer-compatible",
-      "nestedSubgroupTypeIncompatible": "Nested subgroup must be categorical",
+      "nestedSubgroupTypeIncompatible": "Nested subgroup must be categorical or numeric",
       "duplicateCapability": "Duplicate capability",
       "duplicateCapabilityOverride": "Duplicate capability override"
     }

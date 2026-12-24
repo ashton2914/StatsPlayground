@@ -1,7 +1,7 @@
 import { useMemo, useState, type ComponentProps } from "react";
 
 import i18n from "../src/i18n";
-import { ManageExtrasDialog } from "../src/components/ManageExtrasDialog";
+import { ManageExtrasDialog, type ColExtrasArray } from "../src/components/ManageExtrasDialog";
 
 type HarnessProps = Pick<
   ComponentProps<typeof ManageExtrasDialog>,
@@ -22,15 +22,16 @@ export function ManageExtrasDialogHarness({
 }: HarnessProps) {
   const [shellTick, setShellTick] = useState(0);
   const [dialogKey, setDialogKey] = useState(0);
+  const [extras, setExtras] = useState<ColExtrasArray>(colExtras);
 
   const dialogProps = useMemo(() => ({
     cols,
-    colExtras,
-    onApply: () => {},
+    colExtras: extras,
+    onApply: setExtras,
     onClose: () => {},
     initialSelectedColIndices,
     initialExtraKinds,
-  }), [initialExtraKinds, initialSelectedColIndices]);
+  }), [extras, initialExtraKinds, initialSelectedColIndices]);
 
   return (
     <div>
@@ -46,6 +47,7 @@ export function ManageExtrasDialogHarness({
       <div style={{ paddingTop: 56 }}>
         <ManageExtrasDialog key={dialogKey} {...dialogProps} />
       </div>
+      <span data-testid="saved-extras">{JSON.stringify(extras)}</span>
     </div>
   );
 }

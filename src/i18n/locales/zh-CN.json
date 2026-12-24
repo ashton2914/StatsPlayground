@@ -315,7 +315,7 @@
     "invalidSpecs": "请设置至少一个有限规格限。下限必须小于上限，目标值必须在已提供的规格限内。",
     "manageSpecs": "管理列规格限",
     "assumptions": "正态过程能力：组内标准差使用 MR(2)，整体标准差使用样本标准差。请另外评估过程稳定性和正态性。",
-    "subgroupHint": "按源数据行顺序计算。嵌套子组在每个标签及分组内汇总 MR(2) 对，包括非连续行；这不是合并子组标准差。",
+    "subgroupHint": "分类列或数值列可直接提供分组标签，不修改列属性。数字标签按原值匹配，不自动分箱。按源数据行顺序计算。嵌套子组在每个标签及分组内汇总 MR(2) 对，包括非连续行；这不是合并子组标准差。",
     "invalidInputs": "请选择有效且不重复的角色，置信水平必须严格介于 0 和 1 之间。",
     "unavailable": "过程能力不可用。请检查列规格限、保留观测值和估计方法要求。",
     "readOnly": "此项目为只读。"
@@ -1627,7 +1627,7 @@
       "unknownCapabilityVersion": "未知能力版本", "yRequired": "至少需要一个响应变量", "columnUnknown": "列不可用",
       "roleDuplicate": "同一列不能占用多个角色", "yTypeIncompatible": "响应变量必须为连续型",
       "confidenceOutOfRange": "置信水平超出范围", "fitSelectionRequired": "请至少选择一个连续拟合", "roleConflict": "列角色冲突", "weightTypeIncompatible": "权重必须为数值型",
-      "freqNotIntegerCompatible": "频数必须兼容整数", "nestedSubgroupTypeIncompatible": "嵌套子组必须为分类列", "duplicateCapability": "能力重复", "duplicateCapabilityOverride": "能力覆盖重复"
+      "freqNotIntegerCompatible": "频数必须兼容整数", "nestedSubgroupTypeIncompatible": "嵌套子组必须为分类列或数值列", "duplicateCapability": "能力重复", "duplicateCapabilityOverride": "能力覆盖重复"
     },
     "errors": {
       "unknownContinuousFitCapability": "未知连续拟合能力", "duplicateContinuousFitCapability": "连续拟合能力重复",
@@ -1636,7 +1636,7 @@
       "unknownCapabilityVersion": "未知能力版本", "invalidCapabilityOverride": "能力覆盖无效",
       "yRequired": "至少需要一个响应变量", "columnUnknown": "列不可用", "roleDuplicate": "同一列不能占用多个角色",
       "yTypeIncompatible": "响应变量必须为连续型", "confidenceOutOfRange": "置信水平超出范围", "fitSelectionRequired": "请至少选择一个连续拟合", "roleConflict": "列角色冲突",
-      "weightTypeIncompatible": "权重必须为数值型", "freqNotIntegerCompatible": "频数必须兼容整数", "nestedSubgroupTypeIncompatible": "嵌套子组必须为分类列",
+      "weightTypeIncompatible": "权重必须为数值型", "freqNotIntegerCompatible": "频数必须兼容整数", "nestedSubgroupTypeIncompatible": "嵌套子组必须为分类列或数值列",
       "duplicateCapability": "能力重复", "duplicateCapabilityOverride": "能力覆盖重复"
     }
   },

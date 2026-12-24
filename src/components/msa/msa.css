@@ -21,11 +21,6 @@
 [data-msa-nested] .analysis-ui-table-wide table { table-layout: auto; }
 [data-msa-report] .ui-select { max-width: 100%; min-width: 0; }
 @media (max-width: 560px) { .sp-msa-grid { grid-template-columns: minmax(0, 1fr); } }
-.msa-menu-group > summary { list-style: none; }
-.msa-menu-group > summary::after { content: "▸"; float: right; }
-.msa-menu-group[open] > summary::after { content: "▾"; }
-.msa-menu-study { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
-.msa-menu-study:disabled { opacity: .5; cursor: default; }
 .sp-msa-dispersion {
   border: 0;
   padding: 0;

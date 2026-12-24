@@ -10,7 +10,7 @@ import { capabilityCommandDraft, capabilitySpecification, createCapabilityItem }
 import type { AnalysisDocument, DistributionAnalysisDocument } from "@/types/analysis";
 import type { DatasetMeta } from "@/types/data";
 
-const columns = buildDistributionFieldInfo([["Measurement","DOUBLE"],["Group","VARCHAR"]],
+const columns = buildDistributionFieldInfo([["Measurement","DOUBLE"],["Group","VARCHAR"],["Subgroup","BIGINT"],["Numeric batch","DOUBLE"]],
   [{ colIndex: 0, extras: { spec: { lsl: 8, target: 10, usl: 12 } } }]);
 for (const spec of [{ lsl: 8 }, { usl: 12 }, { lsl: 8, target: 10, usl: 12 }]) {
   assert.equal(capabilitySpecification({ ...columns[0], extras: { spec } }).valid, true);
@@ -20,7 +20,14 @@ for (const spec of [{}, { target: 10 }, { lsl: 12, usl: 8 }, { lsl: 8, usl: 8 },
   assert.equal(capabilitySpecification({ ...columns[0], extras: { spec } }).valid, false, JSON.stringify(spec));
 }
 const item = createCapabilityItem({ datasetId: "fixture", name: "Capability", response: columns[0], by: null,
-  subgroup: columns[1], confidenceLevel: 0.95, columns });
+  subgroup: columns[2], confidenceLevel: 0.95, columns });
+const groupedItem = createCapabilityItem({ datasetId: "fixture", name: "Numeric groups", response: columns[0],
+  by: columns[3], subgroup: columns[2], confidenceLevel: 0.95, columns });
+assert.deepEqual(groupedItem.by, [{ name: "Numeric batch", type: "continuous" }]);
+assert.deepEqual(groupedItem.nestedSubgroup, { name: "Subgroup", type: "continuous" });
+assert.equal(columns[2].field.type, "continuous", "assigning a subgroup must not change column metadata");
+assert.throws(() => createCapabilityItem({ datasetId: "fixture", name: "Conflicting groups", response: columns[0],
+  by: columns[2], subgroup: columns[2], confidenceLevel: 0.95, columns }), /duplicateRole/);
 assert.deepEqual(item.analysis.specLimits, {});
 assert.equal(item.analysis.fitAll, false);
 assert.equal(item.weight, null);
@@ -39,13 +46,13 @@ const edited = createCapabilityItem({ datasetId: "fixture", name: item.name, res
   subgroup: null, confidenceLevel: 0.99, columns, initial: item });
 assert.deepEqual(edited.graphs, item.graphs, "Edit Inputs preserves graph preferences");
 
-const dataset: DatasetMeta = { id:"fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:2,
+const dataset: DatasetMeta = { id:"fixture",name:"Reference",sourcePath:null,sourceType:"manual",rowCount:4,colCount:4,
   generation:4,createdAt:"now",updatedAt:"now" };
 function scenario() {
   let items: AnalysisDocument[] = [];
   const runtime = createApplicationRuntime({ initialRevision: 1, analysis: {
     listDatasets: () => [dataset], listAnalyses: () => items, createAnalysisId: () => "capability-1", createNowIso: () => "now",
-    getColumns: async () => [["Measurement","DOUBLE"],["Group","VARCHAR"]],
+    getColumns: async () => [["Measurement","DOUBLE"],["Group","VARCHAR"],["Subgroup","BIGINT"],["Numeric batch","DOUBLE"]],
     getColumnDisplayProps: async () => [{ colIndex: 0, extras: { spec: { lsl: 8, usl: 12 } } }],
     addAnalysis: (item) => { items.push(item); }, updateAnalysis: (id, patch) => {
       items = items.map((item) => item.id === id ? { ...item, ...patch } as AnalysisDocument : item);
@@ -57,10 +64,15 @@ function scenario() {
 const ui = scenario(), mcp = scenario();
 for (const [test, caller] of [[ui, { kind: "ui" as const }], [mcp, { kind: "mcp" as const, sessionId: "test" }]] as const) {
   await test.runtime.execute({ type: "analysis.create", input: {
-    analysisKind: "distribution", sourceDatasetId: dataset.id, draft: capabilityCommandDraft(item),
+    analysisKind: "distribution", sourceDatasetId: dataset.id, draft: capabilityCommandDraft(groupedItem),
   } }, caller);
   const current = test.items()[0] as DistributionAnalysisDocument;
   assert.equal(current.presentation.launcher, "processCapability");
+  assert.deepEqual(current.definition.by, [{ name: "Numeric batch", type: "continuous" }]);
+  assert.deepEqual(current.definition.nestedSubgroup, { name: "Subgroup", type: "continuous" });
+  const request = analysisExecutors.distribution.createRequest(current, 4);
+  assert.deepEqual(request.byColumns, ["Numeric batch"]);
+  assert.equal(request.nestedSubgroupColumn, "Subgroup");
   await test.runtime.execute({ type: "analysis.update", input: {
     analysisId: current.id, analysisKind: "distribution", expectedConfigRevision: 1,
     draft: { responses: item.responses, by: [], weight: null, frequency: null, nestedSubgroup: item.nestedSubgroup,

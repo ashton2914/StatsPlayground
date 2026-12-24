@@ -105,3 +105,110 @@ test("exports staged properties when the WebView does not provide a JavaScript p
     rows: [["Column B", 0.25, null, null], ["Column C", 1, 2, 3]],
   }]);
 });
+
+test("direct checkbox and label clicks keep selection counts and batch rows synchronized", async ({ mount }) => {
+  const component = await mount(<ManageExtrasDialogHarness />);
+  const columnB = component.getByRole("checkbox", { name: "Column B" });
+
+  await columnB.click();
+  await expect(columnB).not.toBeChecked();
+  await expect(component.getByText("Columns (2/3)", { exact: false })).toBeVisible();
+
+  await columnB.click();
+  await expect(columnB).toBeChecked();
+  await expect(component.getByText("Columns (3/3)", { exact: false })).toBeVisible();
+
+  await component.getByText("Column C", { exact: true }).click();
+  await expect(component.getByRole("checkbox", { name: "Column C" })).not.toBeChecked();
+  await expect(component.getByText("Columns (2/3)", { exact: false })).toBeVisible();
+  await component.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(component.getByRole("cell", { name: "Column A", exact: true })).toBeVisible();
+  await expect(component.getByRole("cell", { name: "Column B", exact: true })).toBeVisible();
+  await expect(component.getByRole("cell", { name: "Column C", exact: true })).toHaveCount(0);
+  await component.getByRole("button", { name: /Back$/ }).click();
+  await expect(component.getByRole("checkbox", { name: "Column C" })).not.toBeChecked();
+});
+
+test("checkbox range and Ctrl toggles agree with empty selection and Next eligibility", async ({ mount }) => {
+  const component = await mount(<ManageExtrasDialogHarness />);
+  const columnA = component.getByRole("checkbox", { name: "Column A" });
+  const columnB = component.getByRole("checkbox", { name: "Column B" });
+  const columnC = component.getByRole("checkbox", { name: "Column C" });
+
+  await columnA.click();
+  await columnC.click({ modifiers: ["Shift"] });
+  await expect(columnA).not.toBeChecked();
+  await expect(columnB).not.toBeChecked();
+  await expect(columnC).not.toBeChecked();
+  await expect(component.getByText("Columns (0/3)", { exact: false })).toBeVisible();
+  await expect(component.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+
+  await columnB.click({ modifiers: ["Control"] });
+  await expect(columnB).toBeChecked();
+  await expect(component.getByText("Columns (1/3)", { exact: false })).toBeVisible();
+  await expect(component.getByRole("button", { name: "Next", exact: true })).toBeEnabled();
+
+  await component.getByRole("button", { name: "Select All", exact: true }).click();
+  await expect(columnA).toBeChecked();
+  await expect(columnB).toBeChecked();
+  await expect(columnC).toBeChecked();
+  await component.getByRole("button", { name: "Select None", exact: true }).click();
+  await expect(columnA).not.toBeChecked();
+  await expect(columnB).not.toBeChecked();
+  await expect(columnC).not.toBeChecked();
+  await expect(component.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+});
+
+test("typing decimal specification limits preserves their numeric meaning", async ({ mount }) => {
+  const component = await mount(
+    <ManageExtrasDialogHarness initialSelectedColIndices={[0]} initialExtraKinds={["spec"]} />,
+  );
+  await component.getByRole("button", { name: "Next", exact: true }).click();
+  const limits = component.getByRole("spinbutton");
+
+  await limits.nth(1).pressSequentially("10.00");
+  await expect(limits.nth(1)).toHaveJSProperty("valueAsNumber", 10);
+  await limits.nth(0).pressSequentially("9.90");
+  await expect(limits.nth(0)).toHaveJSProperty("valueAsNumber", 9.9);
+  await limits.nth(2).pressSequentially("10.10");
+  await expect(limits.nth(2)).toHaveJSProperty("valueAsNumber", 10.1);
+  await component.getByRole("button", { name: "Rerender shell" }).click();
+  await expect(limits.nth(1)).toHaveValue("10.00");
+  await component.getByRole("button", { name: "Apply to columns", exact: true }).click();
+  await expect.poll(async () => JSON.parse(await component.getByTestId("saved-extras").innerText())).toEqual([
+    { unit: { value: "mm" }, spec: { lsl: 9.9, target: 10, usl: 10.1 } },
+    null,
+    { spec: { lsl: 1, target: 2, usl: 3 } },
+  ]);
+
+  await component.getByRole("button", { name: "Remount dialog" }).click();
+  await component.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(limits.nth(1)).toHaveJSProperty("valueAsNumber", 10);
+  await limits.nth(0).fill("8.5");
+  await component.getByRole("button", { name: "Reload", exact: true }).click();
+  await expect(limits.nth(0)).toHaveJSProperty("valueAsNumber", 9.9);
+  await limits.nth(1).fill("");
+  await component.getByRole("button", { name: "Apply to columns", exact: true }).click();
+  await expect.poll(async () => JSON.parse(await component.getByTestId("saved-extras").innerText())).toEqual([
+    { unit: { value: "mm" }, spec: { lsl: 9.9, target: null, usl: 10.1 } },
+    null,
+    { spec: { lsl: 1, target: 2, usl: 3 } },
+  ]);
+});
+
+test("typing negative decimal and zero specs saves numbers without altering other extras", async ({ mount }) => {
+  const component = await mount(
+    <ManageExtrasDialogHarness initialSelectedColIndices={[0]} initialExtraKinds={["spec"]} />,
+  );
+  await component.getByRole("button", { name: "Next", exact: true }).click();
+  const limits = component.getByRole("spinbutton");
+  await limits.nth(0).pressSequentially("-0.50");
+  await limits.nth(1).pressSequentially("0.00");
+  await limits.nth(2).pressSequentially("0.50");
+  await component.getByRole("button", { name: "Apply to columns", exact: true }).click();
+  await expect.poll(async () => JSON.parse(await component.getByTestId("saved-extras").innerText())).toEqual([
+    { unit: { value: "mm" }, spec: { lsl: -0.5, target: 0, usl: 0.5 } },
+    null,
+    { spec: { lsl: 1, target: 2, usl: 3 } },
+  ]);
+});

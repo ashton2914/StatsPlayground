@@ -486,12 +486,20 @@ assert.equal(canAssignDistributionRole("frequency", frequencyField, []), true);
 assert.equal(canAssignDistributionRole("frequency", nonIntegerFrequencyField, []), "invalidFrequency");
 assert.equal(canAssignDistributionRole("by", groupField, []), true);
 assert.equal(canAssignDistributionRole("by", ordinalGroupField, []), true);
-assert.equal(canAssignDistributionRole("by", responseField, []), "invalidBy");
+assert.equal(canAssignDistributionRole("by", responseField, []), true);
 assert.equal(canAssignDistributionRole("by", groupField, [groupField.field]), "duplicateRole");
 assert.equal(canAssignDistributionRole("nestedSubgroup", groupField, []), true);
 assert.equal(canAssignDistributionRole("nestedSubgroup", ordinalGroupField, []), true);
-assert.equal(canAssignDistributionRole("nestedSubgroup", responseField, []), "invalidNestedSubgroup");
+assert.equal(canAssignDistributionRole("nestedSubgroup", responseField, []), true);
 assert.equal(canAssignDistributionRole("nestedSubgroup", groupField, [groupField.field]), "duplicateRole");
+const temporalGroupField = {
+  ...groupField, sqlType: "TIMESTAMP", field: { name: "Recorded at", type: "datetime" as const },
+};
+assert.equal(canAssignDistributionRole("by", temporalGroupField, []), "invalidBy");
+assert.equal(canAssignDistributionRole("nestedSubgroup", temporalGroupField, []), "invalidNestedSubgroup");
+assert.deepEqual(validateDistributionConfig({
+  ...config, weightColumnId: null, nestedSubgroupColumnId: "col-weight",
+}, columns), [], "numeric subgroup IDs are labels without changing column modeling types");
 
 assert.deepEqual(validateDistributionRoles({
   responses: [responseField.field, secondResponseField.field],

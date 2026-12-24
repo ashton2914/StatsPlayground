@@ -315,7 +315,7 @@
     "invalidSpecs": "Cần ít nhất một giới hạn hữu hạn. LSL phải nhỏ hơn USL và mục tiêu phải nằm trong các giới hạn đã cung cấp.",
     "manageSpecs": "Quản lý giới hạn kỹ thuật của cột",
     "assumptions": "Năng lực theo phân phối chuẩn: sigma trong nhóm dùng MR(2); sigma tổng thể dùng độ lệch chuẩn mẫu. Hãy đánh giá riêng tính ổn định và tính chuẩn.",
-    "subgroupHint": "Tính theo thứ tự dòng nguồn. Nhóm con gộp các cặp MR(2) theo từng nhãn trong mỗi nhóm, kể cả dòng không liền nhau; đây không phải độ lệch chuẩn gộp của nhóm con.",
+    "subgroupHint": "Có thể dùng cột phân loại hoặc cột số làm nhãn nhóm mà không đổi thuộc tính cột. Nhãn số được so khớp theo giá trị, không tự chia khoảng. Tính theo thứ tự dòng nguồn. Nhóm con gộp các cặp MR(2) theo từng nhãn trong mỗi nhóm, kể cả dòng không liền nhau; đây không phải độ lệch chuẩn gộp của nhóm con.",
     "invalidInputs": "Chọn các vai trò hợp lệ, không trùng nhau và mức tin cậy lớn hơn 0, nhỏ hơn 1.",
     "unavailable": "Không có kết quả năng lực. Kiểm tra giới hạn cột, quan sát được giữ và yêu cầu của phương pháp ước lượng.",
     "readOnly": "Dự án này chỉ đọc."
@@ -1507,7 +1507,7 @@
       "unknownCapabilityVersion": "Phiên bản năng lực không xác định", "yRequired": "Cần ít nhất một biến đáp ứng", "columnUnknown": "Cột không khả dụng",
       "roleDuplicate": "Một cột không thể có nhiều vai trò", "yTypeIncompatible": "Biến đáp ứng phải liên tục",
       "confidenceOutOfRange": "Mức tin cậy ngoài phạm vi", "fitSelectionRequired": "Hãy chọn ít nhất một độ khớp liên tục", "roleConflict": "Vai trò cột xung đột", "weightTypeIncompatible": "Trọng số phải là số",
-      "freqNotIntegerCompatible": "Tần số phải tương thích số nguyên", "nestedSubgroupTypeIncompatible": "Nhóm con lồng nhau phải là cột phân loại", "duplicateCapability": "Năng lực bị trùng", "duplicateCapabilityOverride": "Ghi đè năng lực bị trùng"
+      "freqNotIntegerCompatible": "Tần số phải tương thích số nguyên", "nestedSubgroupTypeIncompatible": "Nhóm con lồng nhau phải là cột phân loại hoặc cột số", "duplicateCapability": "Năng lực bị trùng", "duplicateCapabilityOverride": "Ghi đè năng lực bị trùng"
     },
     "errors": {
       "unknownContinuousFitCapability": "Năng lực khớp liên tục không xác định", "duplicateContinuousFitCapability": "Năng lực khớp liên tục bị trùng",
@@ -1516,7 +1516,7 @@
       "unknownCapabilityVersion": "Phiên bản năng lực không xác định", "invalidCapabilityOverride": "Ghi đè năng lực không hợp lệ",
       "yRequired": "Cần ít nhất một biến đáp ứng", "columnUnknown": "Cột không khả dụng", "roleDuplicate": "Một cột không thể có nhiều vai trò",
       "yTypeIncompatible": "Biến đáp ứng phải liên tục", "confidenceOutOfRange": "Mức tin cậy ngoài phạm vi", "fitSelectionRequired": "Hãy chọn ít nhất một độ khớp liên tục", "roleConflict": "Vai trò cột xung đột",
-      "weightTypeIncompatible": "Trọng số phải là số", "freqNotIntegerCompatible": "Tần số phải tương thích số nguyên", "nestedSubgroupTypeIncompatible": "Nhóm con lồng nhau phải là cột phân loại",
+      "weightTypeIncompatible": "Trọng số phải là số", "freqNotIntegerCompatible": "Tần số phải tương thích số nguyên", "nestedSubgroupTypeIncompatible": "Nhóm con lồng nhau phải là cột phân loại hoặc cột số",
       "duplicateCapability": "Năng lực bị trùng", "duplicateCapabilityOverride": "Ghi đè năng lực bị trùng"
     }
   },

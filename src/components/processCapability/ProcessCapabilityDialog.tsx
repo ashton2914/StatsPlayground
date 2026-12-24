@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AnalysisMethods, AnalysisText } from "@/components/analysis/presentation";
-import { isValidDistributionConfidenceLevel, validateDistributionRoles, type DistributionFieldInfo } from "@/components/distribution/distributionConfig";
+import { canAssignDistributionRole, isValidDistributionConfidenceLevel, validateDistributionRoles, type DistributionFieldInfo } from "@/components/distribution/distributionConfig";
 import { Button, Field, NumberField, Select, TextField } from "@/components/ui";
 import type { DistributionItem } from "@/types/distribution";
 import { capabilitySpecification, createCapabilityItem } from "./processCapabilityConfig";
@@ -48,7 +48,7 @@ export function ProcessCapabilityDialog({ datasetId, columns, defaultName, initi
   const category = (key: "by" | "subgroup", value: string, set: (value: string) => void) => <Select label={t(`processCapability.${key}`)}
     value={value} onChange={(e) => set(e.target.value)}>
     <option value="">{t("processCapability.none")}</option>
-    {columns.filter((c) => c.field.type === "nominal" || c.field.type === "ordinal").map((c) =>
+    {columns.filter((c) => canAssignDistributionRole(key === "by" ? "by" : "nestedSubgroup", c, []) === true).map((c) =>
       <option key={c.name} value={c.name} disabled={c.name === response || c.name === (key === "by" ? subgroup : by)}>{c.name}</option>)}
   </Select>;
   return <div className="sp-dialog-overlay">
