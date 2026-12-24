@@ -13,26 +13,27 @@ import "./multivariate.css";
 type Editor<D> = { sourceDatasetId: string; definition: D };
 export interface NumericDialogProps<D> {
   initialColumnCount?: number;
+  defaultCandidate?: (field: MultivariateField) => boolean;
   dataset: DatasetMeta; defaultName: string; initialValue?: Editor<D>;
   onCancel: () => void; onSubmit: (name: string, value: Editor<D>) => Promise<void>;
 }
 
 export function NumericDialog<D extends { variables: MultivariateField[] }>(props: NumericDialogProps<D> & {
   create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
-  title: string; invalid: string; children: (definition: D, setDefinition: (d: D) => void, disabled: boolean) => ReactNode;
+  title: string; invalid: string; children: (definition: D, setDefinition: (d: D) => void, disabled: boolean, fields: MultivariateField[]) => ReactNode;
 }) {
   const { t } = useTranslation();
   return <RoleDialog {...props} selected={d => d.variables}>
     {(d,set,disabled,fields) => <>
       <MultivariateRoles fields={fields} selected={d.variables} label={t("multivariate.variables")} disabled={disabled}
         onChange={variables => set({ ...d, variables })} />
-      {props.children(d,set,disabled)}
+      {props.children(d,set,disabled,fields)}
     </>}
   </RoleDialog>;
 }
 
 export function RoleDialog<D>({
-  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected, categorical = false, initialColumnCount = 2,
+  dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected, categorical = false, initialColumnCount = 2, defaultCandidate,
 }: NumericDialogProps<D> & {
   create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
   selected: (definition: D) => MultivariateField[];
@@ -58,7 +59,10 @@ export function RoleDialog<D>({
           ? [{ columnId: column.columnId, name: column.name, type: "continuous" }] : [];
       });
       setFields(available);
-      if (!initialValue) setDefinition(current => selected(current).length ? current : create(categorical ? available : available.slice(0,initialColumnCount)));
+      if (!initialValue) {
+        const candidates = defaultCandidate ? available.filter(defaultCandidate) : available;
+        setDefinition(current => selected(current).length ? current : create(categorical ? candidates : candidates.slice(0,initialColumnCount)));
+      }
       setLoading(false);
     }).catch((e: unknown) => { if (active) { setError(String(e)); setLoading(false); } });
     return () => { active = false; };
@@ -106,11 +110,18 @@ export function RoleDialog<D>({
   </div>;
 }
 
+function likelyId(field: MultivariateField) {
+  return /^(?:id|sample|(?:row|sample)[ _-]?id)$/i.test(field.name.trim());
+}
+
 export function CorrelationDialog(props: NumericDialogProps<MultivariateCorrelationDefinition>) {
   const { t } = useTranslation();
   return <NumericDialog {...props} title={t("multivariate.correlation.title")} invalid={t("multivariate.invalidDefinition")}
-    create={createMultivariateCorrelationDefinition} validate={isMultivariateCorrelationDefinition}>
-    {(definition, setDefinition, disabled) => <>
+    defaultCandidate={field => !likelyId(field)} create={createMultivariateCorrelationDefinition} validate={isMultivariateCorrelationDefinition}>
+    {(definition, setDefinition, disabled, fields) => <>
+        {fields.some(likelyId) && <p role="note">{t("multivariate.correlation.possibleIds", {
+          names: fields.filter(likelyId).map(field => field.name).join(", "),
+        })}</p>}
         <Select label={t("multivariate.method")} value={definition.method} disabled={disabled}
           onChange={(e) => { const method = e.target.value; if (method === "pearson" || method === "spearman" || method === "kendall") setDefinition({ ...definition, method }); }}>
           {(["pearson", "spearman", "kendall"] as const).map((method) => <option value={method} key={method}>{t(`multivariate.correlation.methods.${method}`)}</option>)}

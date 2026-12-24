@@ -25,10 +25,18 @@ export function MultivariateCorrelationAnalysisResults({ item, dataset, runtime,
   const variables = item.definition.variables;
   const [selection, setSelection] = useState(() => ({ key: item.id, ids: variables.slice(0, 3).map((f) => f.columnId) }));
   const ids = selection.key === item.id ? selection.ids : variables.slice(0, 3).map((f) => f.columnId);
-  const format = (v: number | null) => v === null ? t("multivariate.unavailable") : new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 6 }).format(v);
+  const number = new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 6 });
+  const scientific = new Intl.NumberFormat(i18n.language, { notation: "scientific", maximumSignificantDigits: 4 });
+  const format = (v: number | null) => v === null ? t("multivariate.unavailable") : number.format(v);
+  const formatP = (v: number | null) => v !== null && v > 0 && v < 0.0001 ? scientific.format(v) : format(v);
+  const method = t(`multivariate.correlation.methods.${item.definition.method}`);
+  const adjusted = item.definition.pAdjustment === "holm";
+  const confidence = format(item.definition.confidenceLevel * 100);
   const matrixColumns = [{ key: "variable", label: t("multivariate.variables"), rowHeader: true },
     ...variables.map((f) => ({ key: f.columnId, label: f.name, numeric: true }))];
   const selectedEvidence = result?.pairs.find((pair) => pair.coefficient !== null);
+  const pairwiseNote = result?.warnings.includes("pairwiseNotPsd") &&
+    !result.pairs.some(pair => pair.count > result.completeRows);
   const content = !dataset ? <AnalysisText role="alert">{t("workspace.analysisSourceMissing")}</AnalysisText>
     : state.status === "error" ? <AnalysisFrame title={t("multivariate.correlation.title")}>
       <AnalysisText role="alert">{state.error}</AnalysisText>
@@ -39,11 +47,19 @@ export function MultivariateCorrelationAnalysisResults({ item, dataset, runtime,
       <AnalysisFrame title={t("multivariate.summary")}>
         <AnalysisText>{t("multivariate.correlation.summary", { rows: result.totalRows, complete: result.completeRows, pairs: result.testFamilySize })}</AnalysisText>
         {selectedEvidence && <AnalysisText>{t("multivariate.correlation.evidence", {
-          left: variables[selectedEvidence.left].name, right: variables[selectedEvidence.right].name, coefficient: format(selectedEvidence.coefficient),
-          inference: t(selectedEvidence.significant === null ? "multivariate.unavailable" : selectedEvidence.significant ? "multivariate.correlation.significant" : "multivariate.correlation.notSignificant"),
+          left: variables[selectedEvidence.left].name, right: variables[selectedEvidence.right].name,
+          method, coefficient: format(selectedEvidence.coefficient), n: format(selectedEvidence.count),
+          interval: selectedEvidence.confidenceInterval ? t("multivariate.correlation.intervalSummary", {
+            confidence, limits: selectedEvidence.confidenceInterval.map(format).join(" – "),
+          }) : "",
+        })}</AnalysisText>}
+        {selectedEvidence && item.definition.method === "pearson" && <AnalysisText>{t("multivariate.correlation.slope", {
+          x: variables[selectedEvidence.left].name, y: variables[selectedEvidence.right].name,
         })}</AnalysisText>}
         <AnalysisText>{t("multivariate.correlation.association")}</AnalysisText>
-        {result.warnings.map((w) => <AnalysisText key={w}>{t(`multivariate.correlation.warnings.${w}`)}</AnalysisText>)}
+        {result.warnings.filter(w => !(w === "pairwiseNotPsd" && pairwiseNote)
+          && !(w === "unadjustedTests" && result.testFamilySize < 2))
+          .map((w) => <AnalysisText key={w}>{t(`multivariate.correlation.warnings.${w}`)}</AnalysisText>)}
       </AnalysisFrame>
       <AnalysisTable title={t("multivariate.correlation.coefficients")} ariaLabel={t("multivariate.correlation.coefficients")} width="wide"
         columns={matrixColumns} rows={variables.map((field, i) => ({ key: field.columnId, cells: [field.name,
@@ -59,11 +75,15 @@ export function MultivariateCorrelationAnalysisResults({ item, dataset, runtime,
           series: [{ type: "heatmap", data: result.matrix.flatMap((row, i) => row.flatMap((cell, j) => cell.coefficient === null ? [] : [[j, i, cell.coefficient]])) }],
         } satisfies EChartsOption} /> }} />
       <MultivariateRowTable title={t("multivariate.correlation.inference")}
-        columns={["pair", "coefficient", "n", "p", "adjustedP", "interval", "decision"].map((key) => ({ key, label: t(`multivariate.correlation.columns.${key}`), numeric: ["coefficient", "n", "p", "adjustedP"].includes(key) }))}
+        columns={["pair", "coefficient", "interval", "n", "p", ...(adjusted ? ["adjustedP"] : []), "decision"].map(key => ({
+          key, label: key === "coefficient" ? method : t(`multivariate.correlation.columns.${key}`),
+          numeric: ["coefficient", "n", "p", "adjustedP"].includes(key),
+        }))}
         rows={result.pairs.map((pair) => ({ key: `${pair.left}-${pair.right}`, cells: [
-          `${variables[pair.left].name} / ${variables[pair.right].name}`, format(pair.coefficient), format(pair.count),
-          pair.pReason ? t(`multivariate.correlation.reasons.${pair.pReason}`) : format(pair.pValue), format(pair.adjustedPValue),
+          `${variables[pair.left].name} / ${variables[pair.right].name}`, format(pair.coefficient),
           pair.confidenceInterval ? pair.confidenceInterval.map(format).join(" ... ") : t(`multivariate.correlation.reasons.${pair.intervalReason}`),
+          format(pair.count), pair.pReason ? t(`multivariate.correlation.reasons.${pair.pReason}`) : formatP(pair.pValue),
+          ...(adjusted ? [formatP(pair.adjustedPValue)] : []),
           t(pair.significant === null ? "multivariate.unavailable" : pair.significant ? "multivariate.correlation.significant" : "multivariate.correlation.notSignificant"),
         ] }))} />
       <AnalysisTable title={t("multivariate.missing")} columns={[
@@ -89,8 +109,9 @@ export function MultivariateCorrelationAnalysisResults({ item, dataset, runtime,
         </div>
       </AnalysisFrame>
       <AnalysisMethods>
+        {pairwiseNote && <AnalysisText>{t("multivariate.correlation.warnings.pairwiseNotPsd")}</AnalysisText>}
         <AnalysisText>{t("multivariate.correlation.methodNotes")}</AnalysisText>
-        <AnalysisText>{t("multivariate.correlation.intervalNotes", { confidence: item.definition.confidenceLevel * 100 })}</AnalysisText>
+        <AnalysisText>{t("multivariate.correlation.intervalNotes", { confidence })}</AnalysisText>
         <AnalysisText>{t("multivariate.correlation.limits")}</AnalysisText>
       </AnalysisMethods>
     </AnalysisStack>;

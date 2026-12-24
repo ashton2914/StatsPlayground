@@ -86,12 +86,15 @@
     "correlation": {
       "title": "Correlation Analysis", "methods": { "pearson": "Pearson r", "spearman": "Spearman ρ", "kendall": "Kendall τ-b" },
       "pairwise": "Complete pairs", "listwise": "Complete rows", "adjustment": "Multiple comparisons", "unadjusted": "None", "holm": "Holm",
-      "summary": "{{rows}} rows; {{complete}} complete across all variables. {{pairs}} unique pairs.",
-      "evidence": "{{left}} and {{right}}: coefficient {{coefficient}} ({{inference}}).",
+      "summary": "{{rows}} rows; {{complete}} complete across all variables. Unique pairs: {{pairs}}.",
+      "possibleIds": "Possible ID columns: {{names}}. New studies leave these unchecked by default. Select them only if meaningful, for example as run order.",
+      "evidence": "{{left}} and {{right}}: {{method}} = {{coefficient}}{{interval}}, N = {{n}}.",
+      "intervalSummary": ", {{confidence}}% CI: {{limits}}",
+      "slope": "For change per unit, use Fit Y by X. If {{y}} is the response (Y) and {{x}} the predictor (X), the fitted slope estimates the change in mean Y per unit of X. Pearson r has no units.",
       "significant": "Significant", "notSignificant": "Not significant",
       "association": "The sign gives direction. Values closer to ±1 indicate stronger association, not causation. Significance alone does not establish practical importance.",
       "coefficients": "Correlation coefficients", "counts": "Pair counts", "heatmap": "Correlation heatmap", "inference": "Pairwise inference",
-      "columns": { "pair": "Variables", "coefficient": "Coefficient", "n": "N", "p": "Two-sided p", "adjustedP": "Decision p", "interval": "Confidence interval", "decision": "Decision" },
+      "columns": { "pair": "Variables", "n": "N", "p": "Two-sided p", "adjustedP": "Adjusted p (Holm)", "interval": "Confidence interval", "decision": "Decision" },
       "scatterplots": "Scatterplot matrix", "displaySubset": "Plot variables (choose 2–4)", "displayNotice": "Plot source: {{count}} rows ({{sampled}}). Each plot uses available pairs. Statistics use all eligible data.",
       "warnings": {
         "unadjustedTests": "Unadjusted p-values: testing many pairs increases the chance of false positives.",
