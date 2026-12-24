@@ -3,3 +3,11 @@
 .sp-multivariate-roles { display: flex; flex-wrap: wrap; gap: 8px 16px; max-height: 180px; overflow: auto; min-width: 0; border: 1px solid var(--border-default); }
 .sp-multivariate-scatter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; min-width: 0; }
 .sp-multivariate-scatter > * { min-width: 0; }
+.sp-pca-controls, .sp-multivariate-scope-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sp-multivariate-dialog:has(.sp-multivariate-scope-footer) { max-width: 580px; }
+.sp-multivariate-scope-footer { justify-content: flex-end; padding: 0 18px 14px; }
+.sp-multivariate-scope-footer > div { flex: 1 1 280px; }
+@media (max-width: 580px) {
+  .sp-multivariate-scope-footer > div { flex-basis: 100%; }
+}
+.sp-pca-plots, .sp-pca-details { width: 100%; min-width: 0; }

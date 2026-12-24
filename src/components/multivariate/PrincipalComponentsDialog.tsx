@@ -6,6 +6,8 @@ import { NumericDialog, type NumericDialogProps } from "./CorrelationDialog";
 export function PrincipalComponentsDialog(props: NumericDialogProps<PrincipalComponentsDefinition>) {
   const { t } = useTranslation();
   return <NumericDialog {...props} title={t("multivariate.pca.title")} invalid={t("multivariate.pca.invalid")}
+    runLabel={t("multivariate.pca.run")}
+    worksheetSummary={d => t("multivariate.pca.scope", { variables: d.variables.length, rows: props.dataset.rowCount })}
     create={createPrincipalComponentsDefinition} validate={isPrincipalComponentsDefinition}>
     {(d, set, disabled) => <>
       <Select label={t("multivariate.pca.basis")} value={d.basis} disabled={disabled}

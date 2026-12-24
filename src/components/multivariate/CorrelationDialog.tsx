@@ -12,6 +12,8 @@ import "./multivariate.css";
 
 type Editor<D> = { sourceDatasetId: string; definition: D };
 export interface NumericDialogProps<D> {
+  runLabel?: string;
+  worksheetSummary?: (definition: D) => ReactNode;
   initialColumnCount?: number;
   defaultCandidate?: (field: MultivariateField) => boolean;
   dataset: DatasetMeta; defaultName: string; initialValue?: Editor<D>;
@@ -33,6 +35,7 @@ export function NumericDialog<D extends { variables: MultivariateField[] }>(prop
 }
 
 export function RoleDialog<D>({
+  runLabel, worksheetSummary,
   dataset, defaultName, initialValue, onCancel, onSubmit, create, validate, title, invalid, children, selected, categorical = false, initialColumnCount = 2, defaultCandidate,
 }: NumericDialogProps<D> & {
   create: (fields: MultivariateField[]) => D; validate: (definition: D) => boolean;
@@ -96,15 +99,18 @@ export function RoleDialog<D>({
       <div className="sp-dialog-title" id={titleId}>{title}</div>
       <div className="sp-dialog-body">
         <Field label={t("msa.name")}><TextField value={name} onChange={(e) => setName(e.target.value)} disabled={busy || !!initialValue} required /></Field>
-        <p>{t("multivariate.worksheetScope")}</p>
+        {!worksheetSummary && <p>{t("multivariate.worksheetScope")}</p>}
         {loading && <p role="status">{t("common.loading")}</p>}
         {children(definition, setDefinition, busy || loading, fields)}
         {!loading && !valid && <p role="alert">{invalid}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
-      <div className="sp-dialog-footer">
+      <div className={worksheetSummary ? "sp-dialog-footer sp-multivariate-scope-footer" : "sp-dialog-footer"}>
+        {worksheetSummary && <div aria-live="polite">{!loading && worksheetSummary(definition)}</div>}
         <Button type="button" disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
-        <Button type="submit" variant="primary" disabled={busy || loading || !valid || !name.trim()}>{t(busy ? "multivariate.running" : "common.apply")}</Button>
+        <Button type="submit" variant="primary" disabled={busy || loading || !valid || !name.trim()}>
+          {busy ? t("multivariate.running") : !initialValue && runLabel ? runLabel : t("common.apply")}
+        </Button>
       </div>
     </form>
   </div>;
