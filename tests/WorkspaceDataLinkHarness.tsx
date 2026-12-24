@@ -31,7 +31,7 @@ export function WorkspaceDataLinkHarness({ readOnly = false, linkedTable = false
     const uninstall = installProjectRecordMutationSink((mutation) => {
       if (mutation.kind !== "settings") return;
       for (const setting of mutation.settings) {
-        if (setting.key === key) sessionStorage.setItem(key, JSON.stringify(setting.value));
+        if (setting.key === key || setting.key === "doeDocuments") sessionStorage.setItem(setting.key, JSON.stringify(setting.value));
       }
     });
 
@@ -53,7 +53,11 @@ export function WorkspaceDataLinkHarness({ readOnly = false, linkedTable = false
       summaries: linkedTable ? {
         returns: { id: "returns", kind: "table", name: "returns", folder: "", revision: 1, dependencies: [] },
       } : {},
-      settings: { [key]: { status: "ready", revision: 1, record: { key, revision: 1, value: drafts } } },
+      settings: {
+        doeDocuments: { status: "ready", revision: 1, record: {
+          key: "doeDocuments", revision: 1, value: JSON.parse(sessionStorage.getItem("doeDocuments") ?? "[]"),
+        } },
+        [key]: { status: "ready", revision: 1, record: { key, revision: 1, value: drafts } } },
     });
     useProjectStore.setState({ project: { name: "Fixture", filePath: "", createdAt: "2026-12-09" } });
     project.installPersistence(owner, readOnly);
